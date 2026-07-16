@@ -2,6 +2,8 @@ import cors from 'cors'
 import express from 'express'
 import { config } from './config.js'
 import { checkDatabaseConnection, db } from './db.js'
+import { apiRouter } from './routes.js'
+import { initDatabase } from './schema.js'
 
 const app = express()
 
@@ -21,6 +23,8 @@ app.get('/health/db', async (_req, res, next) => {
   }
 })
 
+app.use('/api', apiRouter)
+
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error)
   res.status(500).json({ message: 'Внутренняя ошибка сервера' })
@@ -28,6 +32,7 @@ app.use((error: unknown, _req: express.Request, res: express.Response, _next: ex
 
 async function bootstrap() {
   await checkDatabaseConnection()
+  await initDatabase()
 
   app.listen(config.port, () => {
     console.log(`API запущен на http://localhost:${config.port}`)

@@ -17,7 +17,9 @@ export function AppLayout() {
       <div className="shell__body">
         <AppHeader />
         <main className="page">
-          <Outlet />
+          <div className="motion-page" key={location.pathname}>
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

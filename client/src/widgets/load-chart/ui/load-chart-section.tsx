@@ -29,6 +29,10 @@ const chartData = {
 const chartOptions: ChartOptions<'bar'> = {
   responsive: true,
   maintainAspectRatio: false,
+  animation: {
+    duration: 900,
+    easing: 'easeOutQuart',
+  },
   plugins: {
     legend: { display: false },
     tooltip: {

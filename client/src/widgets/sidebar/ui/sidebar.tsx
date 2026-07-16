@@ -25,7 +25,11 @@ export function Sidebar() {
               isActive ? 'sidebar__link sidebar__link--active' : 'sidebar__link'
             }
           >
-            <img alt="" className="sidebar__icon" src={item.icon} />
+            <img
+              alt=""
+              className={item.path === '/' ? 'sidebar__icon sidebar__icon--home' : 'sidebar__icon'}
+              src={item.icon}
+            />
             <span>{item.label}</span>
           </NavLink>
         ))}

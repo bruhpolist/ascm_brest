@@ -3,8 +3,12 @@ import { AppLayout } from '../layouts/app-layout'
 import { useAuth } from '../../features/auth/model/use-auth'
 import { DashboardPage } from '../../pages/dashboard/ui/dashboard-page'
 import { LoginPage } from '../../pages/login/ui/login-page'
+import { LoggingPage } from '../../pages/logging/ui/logging-page'
+import { MapsPage } from '../../pages/maps/ui/maps-page'
 import { NotFoundPage } from '../../pages/not-found/ui/not-found-page'
 import { PlaceholderPage } from '../../pages/placeholder/ui/placeholder-page'
+import { RolesPage } from '../../pages/roles/ui/roles-page'
+import { UsersPage } from '../../pages/users/ui/users-page'
 
 function LoginRoute() {
   const { isAuthenticated } = useAuth()
@@ -27,15 +31,15 @@ export function AppRouter() {
         <Route index element={<DashboardPage />} />
         <Route
           path="users"
-          element={<PlaceholderPage title="Пользователи" description="Управление учетными записями и активностью персонала." />}
+          element={<UsersPage />}
         />
         <Route
           path="roles"
-          element={<PlaceholderPage title="Роли и права" description="Матрица разрешений и ролевой доступ к системе." />}
+          element={<RolesPage />}
         />
         <Route
           path="audit"
-          element={<PlaceholderPage title="Аудит действий" description="Журнал изменений, входов и операторских действий." />}
+          element={<LoggingPage />}
         />
         <Route
           path="security"
@@ -51,7 +55,7 @@ export function AppRouter() {
         />
         <Route
           path="maps"
-          element={<PlaceholderPage title="Карты" description="География объектов и пространственное отображение инфраструктуры." />}
+          element={<MapsPage />}
         />
         <Route
           path="statistics"
@@ -67,7 +71,7 @@ export function AppRouter() {
         />
         <Route
           path="logging"
-          element={<PlaceholderPage title="Логирование" description="Технические журналы, трассировка и служебные записи." />}
+          element={<LoggingPage />}
         />
       </Route>
 

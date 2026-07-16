@@ -1,10 +1,12 @@
 import { figmaAssets } from '../../../shared/config/figma-assets'
+import { CountUpNumber } from '../../../shared/ui/count-up-number'
 
 type KpiCard = {
   title: string
-  value: string
+  value: number
   icon: string
   tone: 'blue' | 'violet' | 'green' | 'red'
+  decimals?: number
   hint?: string
   unit?: string
   trend?: string
@@ -13,7 +15,7 @@ type KpiCard = {
 const kpiCards: KpiCard[] = [
   {
     title: 'Всего подстанций',
-    value: '8',
+    value: 8,
     hint: '5 в работе',
     icon: figmaAssets.overview.stations,
     tone: 'blue',
@@ -21,7 +23,8 @@ const kpiCards: KpiCard[] = [
   },
   {
     title: 'Суммарная мощность',
-    value: '770.8',
+    value: 770.8,
+    decimals: 1,
     unit: 'МВА',
     icon: figmaAssets.overview.power,
     tone: 'violet',
@@ -29,14 +32,14 @@ const kpiCards: KpiCard[] = [
   },
   {
     title: 'В работе',
-    value: '8',
+    value: 8,
     hint: '1 с предупреждениями',
     icon: figmaAssets.overview.work,
     tone: 'green',
   },
   {
     title: 'Активных сигналов',
-    value: '8',
+    value: 8,
     hint: '5 в работе',
     icon: figmaAssets.overview.signals,
     tone: 'red',
@@ -68,14 +71,18 @@ export function OverviewSection() {
           </div>
           <div className="dispatcher-card__row">
             <span>Аварий сейчас</span>
-            <strong className="is-danger">12</strong>
+            <strong className="is-danger">
+              <CountUpNumber value={12} />
+            </strong>
           </div>
         </div>
 
         <div className="dispatcher-card__progress">
           <div className="dispatcher-card__row dispatcher-card__row--compact">
             <span>Нагрузка</span>
-            <strong>100%</strong>
+            <strong>
+              <CountUpNumber value={100} />%
+            </strong>
           </div>
           <div className="dispatcher-card__track">
             <div className="dispatcher-card__value" />
@@ -94,7 +101,9 @@ export function OverviewSection() {
             </div>
 
             <div className="kpi-card__value-line">
-              <strong>{card.value}</strong>
+              <strong>
+                <CountUpNumber decimals={card.decimals} value={card.value} />
+              </strong>
               {card.unit ? <em>{card.unit}</em> : null}
             </div>
 

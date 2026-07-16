@@ -1,33 +1,26 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Bell, LogOut } from 'lucide-react'
+import { useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../features/auth/model/use-auth'
-import { figmaAssets } from '../../../shared/config/figma-assets'
-
-const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-})
-
-const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
-  hour: '2-digit',
-  minute: '2-digit',
-})
+import { appRoutes } from '../../../shared/config/routes'
 
 export function AppHeader() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [now, setNow] = useState(() => new Date())
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => setNow(new Date()), 60000)
-    return () => window.clearInterval(intervalId)
-  }, [])
+  const location = useLocation()
 
   const fullName = useMemo(
     () => [user?.firstName, user?.lastName].filter(Boolean).join(' '),
     [user],
   )
+  const initials = `${user?.firstName?.charAt(0) ?? ''}${user?.lastName?.charAt(0) ?? ''}`
+  const currentRoute = useMemo(() => {
+    const matchedRoute = appRoutes.find((route) =>
+      route.path === '/' ? location.pathname === '/' : location.pathname.startsWith(route.path),
+    )
+
+    return matchedRoute ?? appRoutes[0]
+  }, [location.pathname])
 
   function handleLogout() {
     logout()
@@ -36,33 +29,41 @@ export function AppHeader() {
 
   return (
     <header className="app-header">
-      <div className="app-header__user">
-        <div className="app-header__avatar">{user?.firstName.charAt(0) + user?.lastName.charAt(0)}</div>
-        <div className="app-header__user-copy">
-          <strong>{fullName}</strong>
-          <span>{user?.position}</span>
-        </div>
+      <div className="app-header__breadcrumbs" aria-label="Хлебные крошки">
+        <img
+          alt=""
+          className={
+            currentRoute.path === '/'
+              ? 'app-header__breadcrumbs-icon app-header__breadcrumbs-icon--home'
+              : 'app-header__breadcrumbs-icon'
+          }
+          src={currentRoute.icon}
+        />
+        <span className="app-header__breadcrumbs-separator">/</span>
+        <span className="app-header__breadcrumbs-current">{currentRoute.label}</span>
       </div>
 
       <div className="app-header__controls">
-        <div className="app-header__chip">
-          <img alt="" className="app-header__chip-icon" src={figmaAssets.header.calendarClock} />
-          <span>{dateFormatter.format(now)}</span>
-          <img alt="" className="app-header__chip-dot" src={figmaAssets.header.dot} />
-          <span className="app-header__chip-time">{timeFormatter.format(now)}</span>
-        </div>
-
-        <div className="app-header__divider" />
-
         <button className="app-header__action app-header__action--notifications" type="button">
-          <img alt="" src={figmaAssets.header.notifications} />
+          <Bell size={14} />
           <span>Уведомления</span>
           <span className="app-header__counter">9</span>
         </button>
 
-        <button className="app-header__action" type="button" onClick={handleLogout}>
-          <img alt="" src={figmaAssets.header.logout} />
-          <span>Выход</span>
+        <div className="app-header__divider" />
+
+        <div className="app-header__user">
+          <div className="app-header__avatar">{initials}</div>
+          <div className="app-header__user-copy">
+            <strong>{fullName}</strong>
+            <span>{user?.position}</span>
+          </div>
+        </div>
+
+        <div className="app-header__divider" />
+
+        <button className="app-header__logout" type="button" onClick={handleLogout} aria-label="Выход">
+          <LogOut size={14} />
         </button>
       </div>
     </header>
