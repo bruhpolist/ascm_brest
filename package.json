@@ -1,0 +1,11 @@
+{
+  "name": "ascm-brest",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "docker compose up -d postgres && npm --prefix server run dev & npm --prefix client run dev",
+    "db:up": "docker compose up -d postgres",
+    "client:dev": "npm --prefix client run dev",
+    "server:dev": "npm --prefix server run dev"
+  }
+}

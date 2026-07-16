@@ -1,0 +1,46 @@
+import cors from 'cors'
+import express from 'express'
+import { config } from './config.js'
+import { checkDatabaseConnection, db } from './db.js'
+
+const app = express()
+
+app.use(cors({ origin: config.clientOrigin }))
+app.use(express.json())
+
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok' })
+})
+
+app.get('/health/db', async (_req, res, next) => {
+  try {
+    const row = await checkDatabaseConnection()
+    res.json({ status: 'ok', databaseTime: row.now })
+  } catch (error) {
+    next(error)
+  }
+})
+
+app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(error)
+  res.status(500).json({ message: 'Внутренняя ошибка сервера' })
+})
+
+async function bootstrap() {
+  await checkDatabaseConnection()
+
+  app.listen(config.port, () => {
+    console.log(`API запущен на http://localhost:${config.port}`)
+  })
+}
+
+process.on('SIGINT', async () => {
+  await db.end()
+  process.exit(0)
+})
+
+bootstrap().catch((error) => {
+  console.error('Не удалось запустить API')
+  console.error(error)
+  process.exit(1)
+})
