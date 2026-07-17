@@ -7,7 +7,7 @@ import { initDatabase } from './schema.js'
 
 const app = express()
 
-app.use(cors({ origin: config.clientOrigin }))
+app.use(cors({ origin: config.clientOrigin, credentials: true }))
 app.use(express.json())
 
 app.get('/health', (_req, res) => {

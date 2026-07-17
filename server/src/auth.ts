@@ -1,0 +1,210 @@
+import crypto from 'node:crypto'
+import type { NextFunction, Request, Response } from 'express'
+import { config } from './config.js'
+import { db } from './db.js'
+
+export type AuthenticatedUser = {
+  id: string
+  fullName: string
+  email: string
+  position: string
+  permissions: Record<string, unknown>
+}
+
+export type SecuritySettings = {
+  passwordMinLength: number
+  passwordRequireUppercase: boolean
+  passwordRequireDigits: boolean
+  passwordRequireSpecial: boolean
+  passwordExpiresDays: number
+  passwordHistoryCount: number
+  twoFactorEnabled: boolean
+  twoFactorMethod: string
+  sessionIdleTimeoutMinutes: number
+  maxParallelSessions: number
+  blockOnSessionLimit: boolean
+  failedAttemptsLimit: number
+  lockoutDurationMinutes: number
+  ipWhitelistEnabled: boolean
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      authUser?: AuthenticatedUser
+    }
+  }
+}
+
+const sessionTtlMs = config.authSessionTtlDays * 24 * 60 * 60 * 1000
+
+function hashToken(token: string) {
+  return crypto.createHash('sha256').update(token).digest('hex')
+}
+
+function parseCookies(cookieHeader: string | undefined) {
+  return Object.fromEntries(
+    (cookieHeader ?? '')
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const separatorIndex = part.indexOf('=')
+        if (separatorIndex === -1) return [part, '']
+        return [part.slice(0, separatorIndex), decodeURIComponent(part.slice(separatorIndex + 1))]
+      }),
+  )
+}
+
+function getSessionToken(req: Request) {
+  return parseCookies(req.headers.cookie)[config.authCookieName]
+}
+
+export function setAuthCookie(res: Response, token: string) {
+  res.cookie(config.authCookieName, token, {
+    httpOnly: true,
+    secure: config.authCookieSecure,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: sessionTtlMs,
+  })
+}
+
+export function clearAuthCookie(res: Response) {
+  res.clearCookie(config.authCookieName, {
+    httpOnly: true,
+    secure: config.authCookieSecure,
+    sameSite: 'lax',
+    path: '/',
+  })
+}
+
+export function getClientIp(req: Request) {
+  const forwardedFor = req.headers['x-forwarded-for']
+  const rawIp = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor?.split(',')[0]
+  return (rawIp || req.socket.remoteAddress || 'unknown').trim()
+}
+
+export async function getSecuritySettings(): Promise<SecuritySettings> {
+  const result = await db.query<SecuritySettings>(`
+    select
+      password_min_length as "passwordMinLength",
+      password_require_uppercase as "passwordRequireUppercase",
+      password_require_digits as "passwordRequireDigits",
+      password_require_special as "passwordRequireSpecial",
+      password_expires_days as "passwordExpiresDays",
+      password_history_count as "passwordHistoryCount",
+      two_factor_enabled as "twoFactorEnabled",
+      two_factor_method as "twoFactorMethod",
+      session_idle_timeout_minutes as "sessionIdleTimeoutMinutes",
+      max_parallel_sessions as "maxParallelSessions",
+      block_on_session_limit as "blockOnSessionLimit",
+      failed_attempts_limit as "failedAttemptsLimit",
+      lockout_duration_minutes as "lockoutDurationMinutes",
+      ip_whitelist_enabled as "ipWhitelistEnabled"
+    from security_settings
+    where id = true
+  `)
+
+  return result.rows[0]
+}
+
+export function validatePasswordPolicy(password: string, settings: SecuritySettings) {
+  const errors: string[] = []
+
+  if (password.length < settings.passwordMinLength) {
+    errors.push(`Минимальная длина пароля: ${settings.passwordMinLength} символов`)
+  }
+
+  if (settings.passwordRequireUppercase && !/[A-ZА-ЯЁ]/.test(password)) {
+    errors.push('Пароль должен содержать заглавную букву')
+  }
+
+  if (settings.passwordRequireDigits && !/\d/.test(password)) {
+    errors.push('Пароль должен содержать цифру')
+  }
+
+  if (settings.passwordRequireSpecial && !/[^A-Za-zА-Яа-яЁё0-9]/.test(password)) {
+    errors.push('Пароль должен содержать спецсимвол')
+  }
+
+  return errors
+}
+
+export async function createSession(userId: string, req?: Request) {
+  const token = crypto.randomBytes(32).toString('base64url')
+  const tokenHash = hashToken(token)
+  const ipAddress = req ? getClientIp(req) : null
+  const userAgent = req?.headers['user-agent'] ?? null
+
+  await db.query(
+    `
+      insert into user_sessions (user_id, token_hash, expires_at, ip_address, user_agent)
+      values ($1, $2, now() + ($3::text || ' days')::interval, $4, $5)
+    `,
+    [userId, tokenHash, String(config.authSessionTtlDays), ipAddress, userAgent],
+  )
+
+  return token
+}
+
+export async function destroySession(req: Request) {
+  const token = getSessionToken(req)
+  if (!token) return
+
+  await db.query('delete from user_sessions where token_hash = $1', [hashToken(token)])
+}
+
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = getSessionToken(req)
+
+    if (!token) {
+      res.status(401).json({ message: 'Требуется авторизация' })
+      return
+    }
+
+    const result = await db.query<AuthenticatedUser>(
+      `
+        select
+          u.id,
+          u.full_name as "fullName",
+          u.email,
+          coalesce(r.name, 'Пользователь') as "position",
+          coalesce(r.permissions, '{}'::jsonb) as "permissions"
+        from user_sessions s
+        join users u on u.id = s.user_id
+        left join roles r on r.id = u.role_id
+        cross join security_settings ss
+        where s.token_hash = $1
+          and s.expires_at > now()
+          and s.last_seen_at > now() - (ss.session_idle_timeout_minutes::text || ' minutes')::interval
+          and u.status <> 'blocked'
+        limit 1
+      `,
+      [hashToken(token)],
+    )
+
+    const user = result.rows[0]
+    if (!user) {
+      clearAuthCookie(res)
+      res.status(401).json({ message: 'Сессия истекла или недействительна' })
+      return
+    }
+
+    req.authUser = user
+    await db.query('update user_sessions set last_seen_at = now() where token_hash = $1', [hashToken(token)])
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.authUser?.position !== 'Администратор') {
+    res.status(403).json({ message: 'Недостаточно прав' })
+    return
+  }
+
+  next()
+}
