@@ -1,3 +1,5 @@
+import { PageContainer } from '../../../shared/ui/page-container'
+
 type PlaceholderPageProps = {
   title: string
   description: string
@@ -5,7 +7,7 @@ type PlaceholderPageProps = {
 
 export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
   return (
-    <section className="placeholder-page">
+    <PageContainer className="placeholder-page">
       <div className="page-heading">
         <div>
           <p className="eyebrow">Раздел</p>
@@ -17,6 +19,6 @@ export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
         <strong>{title}</strong>
         <p>{description}</p>
       </div>
-    </section>
+    </PageContainer>
   )
 }

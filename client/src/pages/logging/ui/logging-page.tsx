@@ -1,5 +1,7 @@
 import { Download } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { apiFetch } from '../../../shared/api/http'
+import { PageContainer } from '../../../shared/ui/page-container'
 import {
   demoLogs,
   eventTypeOptions,
@@ -55,6 +57,8 @@ function normalizeLog(log: Partial<AuditLog>, index: number): AuditLog {
     object: log.object ?? '',
     ipAddress: log.ipAddress ?? '',
     status: log.status ?? 'success',
+    denialReason: log.denialReason,
+    denialReasonCode: log.denialReasonCode,
   }
 }
 
@@ -150,10 +154,9 @@ export function LoggingPage() {
     if (eventType !== 'all') params.set('eventType', eventType)
     if (object !== 'all') params.set('object', object)
 
-    fetch(`http://127.0.0.1:4000/api/logs?${params.toString()}`, {
+    apiFetch<Array<Partial<AuditLog>>>(`/logs?${params.toString()}`, {
       signal: controller.signal,
     })
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((items: Array<Partial<AuditLog>>) => setLogs(items.map(normalizeLog)))
       .catch((error: unknown) => {
         if ((error as { name?: string }).name !== 'AbortError') {
@@ -192,55 +195,53 @@ export function LoggingPage() {
   }
 
   return (
-    <section className="-mx-10 -mb-[60px] -mt-9 px-[35px] pb-[108px] pt-7 max-[900px]:px-6">
-      <div className="mx-auto max-w-[1631px]">
-        <header className="flex min-h-14 items-start justify-between gap-6 max-[780px]:flex-col">
-          <div>
-            <h1 className="m-0 text-[30px] font-semibold leading-9 text-[#111827]">Аудит действий</h1>
-            <p className="m-0 text-[14px] leading-5 text-[#6b7280]">
-              Журнал действий пользователей, событий устройств и изменений объектов
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#d8e0ea] bg-white px-4 text-[13px] font-semibold text-[#111827] transition hover:border-[#111827]"
-              onClick={handleCsvExport}
-              type="button"
-            >
-              <Download size={16} />
-              Экспорт CSV
-            </button>
-            <button
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#d8e0ea] bg-white px-4 text-[13px] font-semibold text-[#111827] transition hover:border-[#111827]"
-              onClick={handleExcelExport}
-              type="button"
-            >
-              <Download size={16} />
-              Экспорт XLSX
-            </button>
-          </div>
-        </header>
-
-        <section className="mt-[21px] rounded-lg border border-[#e5e7eb] bg-white px-[21px] py-[18px]">
-          <div className="mb-3 text-[14px] font-semibold leading-5 text-[#26364d]">Фильтры</div>
-          <div className="flex flex-wrap items-end gap-3">
-            <FiltersSelect
-              label="Период"
-              onChange={(value) => setPeriod(value as AuditPeriodFilter)}
-              options={auditPeriodOptions}
-              value={period}
-            />
-            <FiltersSelect label="Пользователь" onChange={setUser} options={auditUserOptions} value={user} />
-            <FiltersSelect label="Тип события" onChange={setEventType} options={eventOptions} value={eventType} wide />
-            <FiltersSelect label="Объект" onChange={setObject} options={auditObjectOptions} value={object} wide />
-          </div>
-        </section>
-
-        <div className="motion-section mt-[21px]" key={`${period}-${user}-${eventType}-${object}`}>
-          <LogsTable logs={visibleLogs} />
+    <PageContainer className="logging-page">
+      <header className="flex min-h-14 items-start justify-between gap-6 max-[780px]:flex-col">
+        <div>
+          <h1 className="m-0 text-[30px] font-semibold leading-9 text-[#111827]">Логирование</h1>
+          <p className="m-0 text-[14px] leading-5 text-[#6b7280]">
+            Журнал действий пользователей, событий устройств и изменений объектов
+          </p>
         </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#d8e0ea] bg-white px-4 text-[13px] font-semibold text-[#111827] transition hover:border-[#111827]"
+            onClick={handleCsvExport}
+            type="button"
+          >
+            <Download size={16} />
+            Экспорт CSV
+          </button>
+          <button
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#d8e0ea] bg-white px-4 text-[13px] font-semibold text-[#111827] transition hover:border-[#111827]"
+            onClick={handleExcelExport}
+            type="button"
+          >
+            <Download size={16} />
+            Экспорт XLSX
+          </button>
+        </div>
+      </header>
+
+      <section className="mt-[21px] rounded-lg border border-[#e5e7eb] bg-white px-[21px] py-[18px]">
+        <div className="mb-3 text-[14px] font-semibold leading-5 text-[#26364d]">Фильтры</div>
+        <div className="flex flex-wrap items-end gap-3">
+          <FiltersSelect
+            label="Период"
+            onChange={(value) => setPeriod(value as AuditPeriodFilter)}
+            options={auditPeriodOptions}
+            value={period}
+          />
+          <FiltersSelect label="Пользователь" onChange={setUser} options={auditUserOptions} value={user} />
+          <FiltersSelect label="Тип события" onChange={setEventType} options={eventOptions} value={eventType} wide />
+          <FiltersSelect label="Объект" onChange={setObject} options={auditObjectOptions} value={object} wide />
+        </div>
+      </section>
+
+      <div className="motion-section mt-[21px]" key={`${period}-${user}-${eventType}-${object}`}>
+        <LogsTable logs={visibleLogs} />
       </div>
-    </section>
+    </PageContainer>
   )
 }

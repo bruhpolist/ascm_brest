@@ -2,15 +2,16 @@ import { X } from 'lucide-react'
 import type { FormEvent } from 'react'
 import type {
   SystemUser,
+  SystemUserAccountStatus,
   SystemUserRole,
-  SystemUserStatus,
 } from '../../../../widgets/users-table/model/users'
-import { roleOptions } from '../../../../entities/role/model/roles'
+import { roleOptions as defaultRoleOptions } from '../../../../entities/role/model/roles'
 import { useModalPresence } from '../../../../shared/lib/use-modal-presence'
 
 type CreateUserModalProps = {
   isOpen: boolean
   user?: SystemUser | null
+  roleOptions?: SystemUserRole[]
   onClose: () => void
   onSubmit?: (payload: UserFormPayload) => void
 }
@@ -19,18 +20,17 @@ export type UserFormPayload = {
   fullName: string
   email: string
   role: SystemUserRole
-  status: SystemUserStatus
+  status: SystemUserAccountStatus
   lastLogin: string
 }
 
-const statuses: Array<{ value: SystemUserStatus; label: string }> = [
-  { value: 'active', label: 'Активен' },
-  { value: 'inactive-2d', label: 'Неактивен 2д' },
-  { value: 'inactive-7d', label: 'Неактивен 7д+' },
+const statuses: Array<{ value: SystemUserAccountStatus; label: string }> = [
+  { value: 'active', label: 'Включен' },
+  { value: 'inactive', label: 'Отключен' },
   { value: 'blocked', label: 'Заблокирован' },
 ]
 
-export function CreateUserModal({ isOpen, user, onClose, onSubmit }: CreateUserModalProps) {
+export function CreateUserModal({ isOpen, roleOptions = defaultRoleOptions, user, onClose, onSubmit }: CreateUserModalProps) {
   const { isExiting, shouldRender } = useModalPresence(isOpen)
 
   if (!shouldRender) {
@@ -45,7 +45,7 @@ export function CreateUserModal({ isOpen, user, onClose, onSubmit }: CreateUserM
       fullName: String(formData.get('fullName') ?? ''),
       email: String(formData.get('email') ?? ''),
       role: String(formData.get('role') ?? roleOptions[0]) as SystemUserRole,
-      status: String(formData.get('status') ?? statuses[0].value) as SystemUserStatus,
+      status: String(formData.get('status') ?? statuses[0].value) as SystemUserAccountStatus,
       lastLogin: String(formData.get('lastLogin') ?? ''),
     })
     onClose()
@@ -104,10 +104,10 @@ export function CreateUserModal({ isOpen, user, onClose, onSubmit }: CreateUserM
           </label>
 
           <label className="grid gap-1.5 text-[14px] font-medium leading-5 text-[#111827]">
-            <span>Статус</span>
+            <span>Состояние аккаунта</span>
             <select
               className="h-10 rounded-md border border-[#e5e7eb] bg-white px-3 text-[14px] text-[#111827] outline-none"
-              defaultValue={user?.status}
+              defaultValue={user?.accountStatus}
               name="status"
             >
               {statuses.map((status) => (

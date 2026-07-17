@@ -22,8 +22,8 @@ export function AppHeader() {
     return matchedRoute ?? appRoutes[0]
   }, [location.pathname])
 
-  function handleLogout() {
-    logout()
+  async function handleLogout() {
+    await logout()
     navigate('/login', { replace: true })
   }
 

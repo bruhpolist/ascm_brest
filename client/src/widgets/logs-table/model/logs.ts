@@ -1,5 +1,11 @@
 export type AuditStatus = 'success' | 'error' | 'warning'
 
+export type AuditDenialReasonCode =
+  | 'insufficient_permissions'
+  | 'invalid_password_attempts'
+  | 'session_expired'
+  | 'unknown'
+
 export type AuditLog = {
   id: string
   auditId: number
@@ -9,6 +15,8 @@ export type AuditLog = {
   object: string
   ipAddress: string
   status: AuditStatus
+  denialReason?: string
+  denialReasonCode?: AuditDenialReasonCode
 }
 
 export type AuditPeriodFilter = 'all' | 'today' | '7d' | '30d'
@@ -61,9 +69,32 @@ export const objectOptions = [
 ] as const
 
 export const statusLabels: Record<AuditStatus, string> = {
-  success: 'Успех',
-  error: 'Ошибка',
+  success: 'Успешно',
+  error: 'Отказано',
   warning: 'Внимание',
+}
+
+export const denialReasonLabels: Record<AuditDenialReasonCode, string> = {
+  insufficient_permissions: 'Недостаточно прав',
+  invalid_password_attempts: 'Неверный пароль (×3)',
+  session_expired: 'Сессия истекла',
+  unknown: 'Причина отказа не определена',
+}
+
+export function getReadableDenialReason(log: Pick<AuditLog, 'denialReason' | 'denialReasonCode' | 'status'>) {
+  if (log.status !== 'error') {
+    return ''
+  }
+
+  if (log.denialReasonCode) {
+    return denialReasonLabels[log.denialReasonCode]
+  }
+
+  if (log.denialReason) {
+    return log.denialReason
+  }
+
+  return denialReasonLabels.unknown
 }
 
 export const demoLogs: AuditLog[] = [
@@ -105,7 +136,8 @@ export const demoLogs: AuditLog[] = [
     event: 'Включение',
     object: 'ТП №2 г. Брест (адрес 2036)',
     ipAddress: '192.168.10.111',
-    status: 'success',
+    status: 'error',
+    denialReasonCode: 'insufficient_permissions',
   },
   {
     id: 'audit-1393',
@@ -125,7 +157,8 @@ export const demoLogs: AuditLog[] = [
     event: 'Отключение',
     object: 'ТП №2 г. Брест (адрес 2031)',
     ipAddress: '192.168.10.111',
-    status: 'success',
+    status: 'error',
+    denialReasonCode: 'invalid_password_attempts',
   },
   {
     id: 'audit-1391',

@@ -4,8 +4,12 @@ import { AppHeader } from '../../widgets/app-header/ui/app-header'
 import { Sidebar } from '../../widgets/sidebar/ui/sidebar'
 
 export function AppLayout() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isAuthLoading } = useAuth()
   const location = useLocation()
+
+  if (isAuthLoading) {
+    return null
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location }} />

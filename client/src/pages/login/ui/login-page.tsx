@@ -4,10 +4,14 @@ import { useAuth } from '../../../features/auth/model/use-auth'
 import { LoginForm } from '../../../features/auth/ui/login-form'
 
 export function LoginPage() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isAuthLoading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/'
+
+  if (isAuthLoading) {
+    return null
+  }
 
   if (isAuthenticated) {
     return <Navigate to={from} replace />
@@ -28,7 +32,7 @@ export function LoginPage() {
 
         <div className="auth-panel__content">
           <h1>Вход в систему</h1>
-          <p>Используйте любые непустые логин и пароль. Для удобства поля уже заполнены.</p>
+          <p>Войдите под пользователем из базы данных или зарегистрируйте новую учетную запись.</p>
         </div>
 
         <LoginForm onSuccess={() => navigate(from, { replace: true })} />

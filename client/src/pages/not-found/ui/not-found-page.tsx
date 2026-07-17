@@ -1,12 +1,20 @@
 import { Link } from 'react-router-dom'
 
-export function NotFoundPage() {
+type NotFoundPageProps = {
+  description?: string
+  title?: string
+}
+
+export function NotFoundPage({
+  description = 'Данный ресурс отсутствует',
+  title = 'Страница не найдена',
+}: NotFoundPageProps) {
   return (
     <main className="not-found-page">
       <section className="empty-state empty-state--center">
         <span className="not-found-page__code">404</span>
-        <strong>Страница не найдена</strong>
-        <p>Такого раздела нет или ссылка устарела.</p>
+        <strong>{title}</strong>
+        <p>{description}</p>
         <Link className="button button--primary" to="/">
           На главную
         </Link>

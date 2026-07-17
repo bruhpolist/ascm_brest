@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '../layouts/app-layout'
 import { useAuth } from '../../features/auth/model/use-auth'
@@ -8,18 +9,39 @@ import { MapsPage } from '../../pages/maps/ui/maps-page'
 import { NotFoundPage } from '../../pages/not-found/ui/not-found-page'
 import { PlaceholderPage } from '../../pages/placeholder/ui/placeholder-page'
 import { RolesPage } from '../../pages/roles/ui/roles-page'
+import { SecurityPage } from '../../pages/security/ui/security-page'
+import { StatisticsPage } from '../../pages/statistics/ui/statistics-page'
 import { UsersPage } from '../../pages/users/ui/users-page'
 
 function LoginRoute() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isAuthLoading } = useAuth()
   const location = useLocation()
   const from = (location.state as { from?: Location } | null)?.from?.pathname ?? '/'
+
+  if (isAuthLoading) {
+    return null
+  }
 
   if (isAuthenticated) {
     return <Navigate to={from} replace />
   }
 
   return <LoginPage />
+}
+
+function AdminRoute({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+
+  if (user?.position !== 'Администратор') {
+    return (
+      <NotFoundPage
+        description="У вас нету прав доступа к этой странице"
+        title="Доступ ограничен"
+      />
+    )
+  }
+
+  return children
 }
 
 export function AppRouter() {
@@ -31,19 +53,15 @@ export function AppRouter() {
         <Route index element={<DashboardPage />} />
         <Route
           path="users"
-          element={<UsersPage />}
+          element={<AdminRoute><UsersPage /></AdminRoute>}
         />
         <Route
           path="roles"
-          element={<RolesPage />}
-        />
-        <Route
-          path="audit"
-          element={<LoggingPage />}
+          element={<AdminRoute><RolesPage /></AdminRoute>}
         />
         <Route
           path="security"
-          element={<PlaceholderPage title="Безопасность" description="Настройки политики доступа, защиты и критичных операций." />}
+          element={<AdminRoute><SecurityPage /></AdminRoute>}
         />
         <Route
           path="integrations"
@@ -59,7 +77,7 @@ export function AppRouter() {
         />
         <Route
           path="statistics"
-          element={<PlaceholderPage title="Статистика" description="Агрегированные метрики работы системы и оборудования." />}
+          element={<StatisticsPage />}
         />
         <Route
           path="monitoring"
@@ -71,11 +89,11 @@ export function AppRouter() {
         />
         <Route
           path="logging"
-          element={<LoggingPage />}
+          element={<AdminRoute><LoggingPage /></AdminRoute>}
         />
       </Route>
 
-      <Route path="*" element={<NotFoundPage />} />
+      <Route path="*" element={<NotFoundPage description="Данный ресурс отсутствует" />} />
     </Routes>
   )
 }
