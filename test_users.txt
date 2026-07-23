@@ -33,17 +33,27 @@
    ФИО: Морозов Виктор Александрович
    Статус: заблокирован
 
-7. Наблюдатель
+7. Инженер
+   Email: petrov.engineer@scada.ru
+   Пароль: dispatcher
+   ФИО: Петров Петр Петрович
+
+8. Инженер
+   Email: ivanov.engineer@scada.ru
+   Пароль: dispatcher
+   ФИО: Иванов Иван Иванович
+
+9. Наблюдатель
    Email: smirnova@scada.ru
    Пароль: dispatcher
    ФИО: Смирнова Ольга Николаевна
 
-8. Наблюдатель
+10. Наблюдатель
    Email: gromova@scada.ru
    Пароль: dispatcher
    ФИО: Громова Елена Викторовна
 
-9. Не определено
+11. Не определено
    Email: orlova@scada.ru
    Пароль: dispatcher
    ФИО: Орлова Наталья Сергеевна

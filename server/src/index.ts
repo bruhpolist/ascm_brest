@@ -1,14 +1,18 @@
+import http from 'node:http'
 import cors from 'cors'
 import express from 'express'
 import { config } from './config.js'
 import { checkDatabaseConnection, db } from './db.js'
+import { initRealtime } from './realtime.js'
 import { apiRouter } from './routes.js'
 import { initDatabase } from './schema.js'
 
 const app = express()
+const server = http.createServer(app)
+initRealtime(server)
 
 app.use(cors({ origin: config.clientOrigin, credentials: true }))
-app.use(express.json())
+app.use(express.json({ limit: '3mb' }))
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' })
@@ -34,7 +38,7 @@ async function bootstrap() {
   await checkDatabaseConnection()
   await initDatabase()
 
-  app.listen(config.port, () => {
+  server.listen(config.port, () => {
     console.log(`API запущен на http://localhost:${config.port}`)
   })
 }

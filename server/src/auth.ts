@@ -5,6 +5,7 @@ import { db } from './db.js'
 
 export type AuthenticatedUser = {
   id: string
+  avatarUrl: string | null
   fullName: string
   email: string
   position: string
@@ -16,6 +17,7 @@ export type SecuritySettings = {
   passwordRequireUppercase: boolean
   passwordRequireDigits: boolean
   passwordRequireSpecial: boolean
+  allowedEmailDomain: string
   passwordExpiresDays: number
   passwordHistoryCount: number
   twoFactorEnabled: boolean
@@ -92,6 +94,7 @@ export async function getSecuritySettings(): Promise<SecuritySettings> {
       password_require_uppercase as "passwordRequireUppercase",
       password_require_digits as "passwordRequireDigits",
       password_require_special as "passwordRequireSpecial",
+      allowed_email_domain as "allowedEmailDomain",
       password_expires_days as "passwordExpiresDays",
       password_history_count as "passwordHistoryCount",
       two_factor_enabled as "twoFactorEnabled",
@@ -131,6 +134,38 @@ export function validatePasswordPolicy(password: string, settings: SecuritySetti
   return errors
 }
 
+export function validateEmailPolicy(email: string, settings: SecuritySettings) {
+  const allowedDomain = settings.allowedEmailDomain.trim().toLowerCase()
+
+  if (!allowedDomain) {
+    return []
+  }
+
+  const [, domain = ''] = email.trim().toLowerCase().split('@')
+
+  if (!domain) {
+    return ['Укажите корректный email']
+  }
+
+  const normalizedAllowedDomain = allowedDomain.startsWith('@') ? allowedDomain.slice(1) : allowedDomain
+
+  if (normalizedAllowedDomain.includes('.')) {
+    if (domain !== normalizedAllowedDomain) {
+      return [`Разрешена регистрация только с email в домене @${normalizedAllowedDomain}`]
+    }
+
+    return []
+  }
+
+  const domainName = domain.split('.')[0] ?? ''
+
+  if (domainName !== normalizedAllowedDomain) {
+    return [`Разрешена регистрация только с email в домене @${normalizedAllowedDomain}`]
+  }
+
+  return []
+}
+
 export async function createSession(userId: string, req?: Request) {
   const token = crypto.randomBytes(32).toString('base64url')
   const tokenHash = hashToken(token)
@@ -155,6 +190,31 @@ export async function destroySession(req: Request) {
   await db.query('delete from user_sessions where token_hash = $1', [hashToken(token)])
 }
 
+export async function getSessionContext(req: Request) {
+  const token = getSessionToken(req)
+  if (!token) return null
+
+  const result = await db.query<AuthenticatedUser & { sessionId: string }>(
+    `
+      select
+        s.id as "sessionId",
+        u.id,
+        u.full_name as "fullName",
+        u.email,
+        coalesce(r.name, 'Пользователь') as "position",
+        coalesce(r.permissions, '{}'::jsonb) as "permissions"
+      from user_sessions s
+      join users u on u.id = s.user_id
+      left join roles r on r.id = u.role_id
+      where s.token_hash = $1
+      limit 1
+    `,
+    [hashToken(token)],
+  )
+
+  return result.rows[0] ?? null
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     const token = getSessionToken(req)
@@ -168,6 +228,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       `
         select
           u.id,
+          u.avatar_url as "avatarUrl",
           u.full_name as "fullName",
           u.email,
           coalesce(r.name, 'Пользователь') as "position",
@@ -178,7 +239,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         cross join security_settings ss
         where s.token_hash = $1
           and s.expires_at > now()
-          and s.last_seen_at > now() - (ss.session_idle_timeout_minutes::text || ' minutes')::interval
+          and (
+            r.name = 'Администратор'
+            or s.last_seen_at > now() - (ss.session_idle_timeout_minutes::text || ' minutes')::interval
+          )
           and u.status <> 'blocked'
         limit 1
       `,
@@ -207,4 +271,26 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
 
   next()
+}
+
+export function hasPermission(user: AuthenticatedUser | undefined, moduleName: string, action: string) {
+  if (!user) return false
+  if (user.position === 'Администратор') return true
+
+  const permissions = user.permissions as { all?: boolean } & Record<string, unknown>
+  if (permissions.all === true) return true
+
+  const modulePermissions = permissions[moduleName]
+  return Array.isArray(modulePermissions) && modulePermissions.includes(action)
+}
+
+export function requirePermission(moduleName: string, action: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!hasPermission(req.authUser, moduleName, action)) {
+      res.status(403).json({ message: 'Недостаточно прав' })
+      return
+    }
+
+    next()
+  }
 }

@@ -25,6 +25,7 @@ create table if not exists users (
 
 alter table users add column if not exists password_hash text;
 alter table users add column if not exists password_changed_at timestamptz not null default now();
+alter table users add column if not exists avatar_url text;
 
 update users
 set password_hash = crypt('dispatcher', gen_salt('bf'))
@@ -55,6 +56,7 @@ create table if not exists security_settings (
   password_require_uppercase boolean not null default true,
   password_require_digits boolean not null default true,
   password_require_special boolean not null default true,
+  allowed_email_domain text not null default '',
   password_expires_days integer not null default 90,
   password_history_count integer not null default 5,
   two_factor_enabled boolean not null default false,
@@ -75,6 +77,7 @@ on conflict (id) do nothing;
 
 create table if not exists auth_ip_blocks (
   id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade,
   ip_address text not null,
   email text,
   reason text not null,
@@ -82,8 +85,13 @@ create table if not exists auth_ip_blocks (
   created_at timestamptz not null default now()
 );
 
+alter table auth_ip_blocks add column if not exists user_id uuid references users(id) on delete cascade;
+
 create index if not exists auth_ip_blocks_lookup_idx
 on auth_ip_blocks (ip_address, email, blocked_until);
+
+create index if not exists auth_ip_blocks_user_id_idx
+on auth_ip_blocks (user_id, blocked_until);
 
 create table if not exists auth_failed_attempts (
   id uuid primary key default gen_random_uuid(),
@@ -148,6 +156,11 @@ alter table logs add column if not exists actor_login text not null default 'adm
 alter table logs add column if not exists object_name text not null default '';
 alter table logs add column if not exists ip_address text not null default '192.168.10.111';
 alter table logs add column if not exists status text not null default 'success';
+alter table logs add column if not exists denial_reason text;
+alter table logs add column if not exists denial_reason_code text;
+alter table logs add column if not exists details jsonb not null default '{}'::jsonb;
+
+alter table security_settings add column if not exists allowed_email_domain text not null default '';
 
 create unique index if not exists logs_message_created_at_unique_idx
 on logs (message, created_at);
@@ -155,6 +168,118 @@ on logs (message, created_at);
 create unique index if not exists logs_audit_number_unique_idx
 on logs (audit_number)
 where audit_number is not null;
+
+create table if not exists alarms (
+  id uuid primary key default gen_random_uuid(),
+  external_key text not null unique,
+  title text not null,
+  severity text not null default 'Авария',
+  accent text not null default 'red',
+  priority text not null default 'Средняя',
+  device_label text,
+  device_value text,
+  parameter_line text,
+  description text not null default '',
+  status text not null default 'Активна',
+  acknowledgement text,
+  occurred_at timestamptz not null default now(),
+  confirmed_at timestamptz,
+  closed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table alarms add column if not exists priority text not null default 'Средняя';
+
+update alarms
+set priority = case
+  when accent = 'red' then 'Критичная'
+  when accent = 'yellow' then 'Высокая'
+  else 'Средняя'
+end
+where priority is null or priority = '';
+
+create table if not exists alarm_timeline (
+  id uuid primary key default gen_random_uuid(),
+  alarm_id uuid not null references alarms(id) on delete cascade,
+  external_key text not null unique,
+  action text not null,
+  title text not null,
+  description text not null default '',
+  actor_user_id uuid references users(id) on delete set null,
+  actor_name text not null,
+  actor_role text not null,
+  occurred_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists alarms_status_idx on alarms(status);
+create index if not exists alarms_priority_idx on alarms(priority);
+create index if not exists alarms_occurred_at_idx on alarms(occurred_at desc);
+create index if not exists alarm_timeline_alarm_id_idx on alarm_timeline(alarm_id, occurred_at);
+
+create table if not exists repairs (
+  id uuid primary key default gen_random_uuid(),
+  external_key text not null unique,
+  substation text not null,
+  equipment text not null,
+  repair_type text not null,
+  planned_date date not null,
+  start_time time not null,
+  end_time time not null,
+  duration_label text not null,
+  priority text not null,
+  reason text not null,
+  impact text not null,
+  status text not null default 'planned',
+  executor_name text,
+  comments_count integer not null default 0,
+  created_by uuid references users(id) on delete set null,
+  updated_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint repairs_status_check check (status in ('planned', 'in-progress', 'completed')),
+  constraint repairs_priority_check check (priority in ('Критический', 'Высокий', 'Средний', 'Низкий'))
+);
+
+create index if not exists repairs_status_idx on repairs(status);
+create index if not exists repairs_planned_date_idx on repairs(planned_date);
+
+create table if not exists warnings (
+  id uuid primary key default gen_random_uuid(),
+  external_key text not null unique,
+  severity text not null,
+  title text not null,
+  event_time text not null,
+  description text not null,
+  equipment text not null,
+  location text not null,
+  actions jsonb not null default '[]'::jsonb,
+  active boolean not null default true,
+  resolved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint warnings_severity_check check (severity in ('critical', 'warning', 'info'))
+);
+
+create index if not exists warnings_active_idx on warnings(active);
+create index if not exists warnings_updated_at_idx on warnings(updated_at desc);
+
+create table if not exists configuration_data_sections (
+  id text primary key,
+  title text not null,
+  description text not null default '',
+  payload jsonb not null default '{}'::jsonb,
+  completion_status text not null default 'draft',
+  sort_order integer not null default 0,
+  updated_by uuid references users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  constraint configuration_data_sections_status_check check (completion_status in ('draft', 'in-progress', 'ready'))
+);
+
+create index if not exists configuration_data_sections_sort_idx
+on configuration_data_sections(sort_order);
 `
 
 const seedSql = `
@@ -181,6 +306,8 @@ values
   ('Смирнова Ольга Николаевна', 'smirnova@scada.ru', (select id from role_refs where name = 'Наблюдатель'), 'inactive', '2026-02-25 12:10:00+03', crypt('dispatcher', gen_salt('bf'))),
   ('Козлов Дмитрий Иванович', 'kozlov@scada.ru', (select id from role_refs where name = 'Инженер'), 'active', '2026-02-24 09:44:00+03', crypt('dispatcher', gen_salt('bf'))),
   ('Морозов Виктор Александрович', 'morozov@scada.ru', (select id from role_refs where name = 'Инженер'), 'blocked', '2026-02-19 11:30:00+03', crypt('dispatcher', gen_salt('bf'))),
+  ('Петров Петр Петрович', 'petrov.engineer@scada.ru', (select id from role_refs where name = 'Инженер'), 'active', '2026-07-21 09:20:00+03', crypt('dispatcher', gen_salt('bf'))),
+  ('Иванов Иван Иванович', 'ivanov.engineer@scada.ru', (select id from role_refs where name = 'Инженер'), 'active', '2026-07-21 10:05:00+03', crypt('dispatcher', gen_salt('bf'))),
   ('Орлова Наталья Сергеевна', 'orlova@scada.ru', (select id from role_refs where name = 'Не определено'), 'active', null, crypt('dispatcher', gen_salt('bf'))),
   ('Савицкий Павел Андреевич', 'savitsky@scada.ru', (select id from role_refs where name = 'Администратор'), 'active', '2026-02-27 10:15:00+03', crypt('dispatcher', gen_salt('bf'))),
   ('Громова Елена Викторовна', 'gromova@scada.ru', (select id from role_refs where name = 'Наблюдатель'), 'inactive', '2026-02-21 13:05:00+03', crypt('dispatcher', gen_salt('bf')))
@@ -191,6 +318,16 @@ set full_name = excluded.full_name,
     last_login_at = excluded.last_login_at,
     password_hash = coalesce(users.password_hash, excluded.password_hash),
     updated_at = now();
+
+insert into warnings (external_key, severity, title, event_time, description, equipment, location, actions, active, resolved_at)
+values
+  ('feeder-av-4-temperature', 'critical', 'Критическая температура на фидере АВ-4', '14:28', 'Температура достигла 72°C (норма до 60°C). Рекомендуется снизить нагрузку или провести проверку оборудования.', 'АВ-4', 'ПС-2', '["Снизить нагрузку", "Запланировать ремонт"]'::jsonb, true, null),
+  ('tp-5-overload-forecast', 'warning', 'Прогноз перегрузки на ТП-5', '14:15', 'Ожидается перегрузка на 8% в период с 18:00 до 21:00 из-за высокой температуры воздуха (+28°C).', 'ПС-5', 'ПС-5', '["Перераспределить нагрузку", "Просмотреть прогноз"]'::jsonb, true, null),
+  ('tsn-2-temperature', 'warning', 'Повышенная температура трансформатора ТСН-2', '13:45', 'Температура обмотки 68°C, масла 78°C. Нагрузка 95% от номинальной. Рекомендуется мониторинг.', 'ТСН-2', 'ПС-3', '["Мониторить", "Снизить нагрузку"]'::jsonb, true, null),
+  ('tp-7-maintenance', 'info', 'Плановое обслуживание ТП-7', '12:00', 'Запланировано плановое обслуживание на 20.06.2024 с 09:00 до 15:00. Нагрузка будет перераспределена.', 'ТП-7', 'ТП-7', '["Просмотреть план"]'::jsonb, true, null),
+  ('repair-completed-ps-1', 'info', 'Плановый ремонт завершён', '11:35', 'Завершён плановый ремонт трансформатора ТСН-3. Оборудование введено в эксплуатацию.', 'ТСН-3', 'ПС-1', '[]'::jsonb, false, now() - interval '1 hour'),
+  ('load-normalized-av-2', 'warning', 'Нагрузка фидера АВ-2 нормализована', '10:20', 'После перераспределения нагрузка снизилась до 72% от номинальной.', 'АВ-2', 'ПС-2', '[]'::jsonb, false, now() - interval '3 hours')
+on conflict (external_key) do nothing;
 
 insert into substations (code, name, voltage_kv, status)
 values
@@ -242,6 +379,391 @@ values
   ((select id from device_refs where code = 'ПС-08' limit 1), (select id from sub_refs where code = 'ПС-08'), 53.805000, 27.525000, 'red'),
   (null, (select id from sub_refs where code = 'ПС-10'), 53.774000, 27.601000, 'green')
 on conflict do nothing;
+
+insert into alarms (
+  external_key,
+  title,
+  severity,
+  accent,
+  priority,
+  device_label,
+  device_value,
+  parameter_line,
+  description,
+  status,
+  acknowledgement,
+  occurred_at,
+  confirmed_at,
+  closed_at
+)
+values
+  (
+    'alarm-confirmed',
+    'АВАРИЯ ПОДТВЕРЖДЕНА ДИСПЕТЧЕРОМ',
+    'Авария',
+    'blue',
+    'Средняя',
+    'Устройство:',
+    'ПС-05',
+    null,
+    'Диспетчер взял аварию в работу',
+    'Подтверждена',
+    null,
+    now() - interval '2 hours',
+    now() - interval '2 hours',
+    null
+  ),
+  (
+    'new-critical-alarm',
+    'НОВАЯ АВАРИЯ',
+    'Авария',
+    'red',
+    'Критичная',
+    'Устройство:',
+    'ПС-05',
+    'Параметр: Температура трансформатора 95°C (порог: 85°C)',
+    'Превышение температурного порога',
+    'Активна',
+    'Не подтверждена',
+    now() - interval '4 hours',
+    null,
+    null
+  ),
+  (
+    'device-temp',
+    'НОВАЯ АВАРИЯ',
+    'Авария',
+    'red',
+    'Критичная',
+    'Устройство:',
+    'ПС-05',
+    'Параметр: Температура трансформатора 95°C (порог: 85°C)',
+    'Превышение температурного порога',
+    'Активна',
+    'Не подтверждена',
+    now() - interval '5 hours',
+    null,
+    null
+  ),
+  (
+    'voltage-cleared',
+    'АВАРИЯ ЗАКРЫТА АВТОМАТИЧЕСКИ',
+    'Авария',
+    'green',
+    'Средняя',
+    'Устройство:',
+    'ПС-03',
+    'Параметр: Напряжение',
+    'Параметры вернулись в норму',
+    'Закрыта',
+    null,
+    now() - interval '8 hours',
+    null,
+    now() - interval '8 hours'
+  ),
+  (
+    'voltage-spike',
+    'НОВАЯ АВАРИЯ',
+    'Авария',
+    'green',
+    'Средняя',
+    'Устройство:',
+    'ПС-03',
+    'Параметр: Напряжение 240В (порог: 220В ±10%)',
+    'Кратковременное превышение напряжения',
+    'Закрыта',
+    null,
+    now() - interval '8 hours 5 minutes',
+    null,
+    now() - interval '8 hours'
+  )
+on conflict (external_key) do update
+set title = excluded.title,
+    severity = excluded.severity,
+    accent = excluded.accent,
+    priority = excluded.priority,
+    device_label = excluded.device_label,
+    device_value = excluded.device_value,
+    parameter_line = excluded.parameter_line,
+    description = excluded.description,
+    status = excluded.status,
+    acknowledgement = excluded.acknowledgement,
+    occurred_at = excluded.occurred_at,
+    confirmed_at = coalesce(alarms.confirmed_at, excluded.confirmed_at),
+    closed_at = coalesce(alarms.closed_at, excluded.closed_at),
+    updated_at = now();
+
+with alarm_refs as (
+  select id, external_key from alarms
+),
+user_refs as (
+  select u.id, u.full_name, coalesce(r.name, 'Пользователь') as role_name
+  from users u
+  left join roles r on r.id = u.role_id
+)
+insert into alarm_timeline (
+  alarm_id,
+  external_key,
+  action,
+  title,
+  description,
+  actor_user_id,
+  actor_name,
+  actor_role,
+  occurred_at
+)
+values
+  (
+    (select id from alarm_refs where external_key = 'alarm-confirmed'),
+    'alarm-confirmed-created',
+    'created',
+    'Авария создана',
+    'Зафиксировано превышение температурного порога трансформатора.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '4 hours'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'alarm-confirmed'),
+    'alarm-confirmed-confirmed',
+    'confirmed',
+    'Подтверждена диспетчером',
+    'Диспетчер проверил параметры и подтвердил аварийное состояние.',
+    (select id from user_refs where full_name = 'Иванов Алексей Петрович'),
+    'Иванов А.П.',
+    'Диспетчер',
+    now() - interval '2 hours'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'alarm-confirmed'),
+    'alarm-confirmed-assigned',
+    'assigned',
+    'Взята в работу',
+    'Авария передана в обработку ответственной смене.',
+    (select id from user_refs where full_name = 'Иванов Алексей Петрович'),
+    'Иванов А.П.',
+    'Диспетчер',
+    now() - interval '1 hour 59 minutes'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'new-critical-alarm'),
+    'new-critical-alarm-created',
+    'created',
+    'Авария создана',
+    'Температура трансформатора достигла 95°C при пороге 85°C.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '4 hours'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'device-temp'),
+    'device-temp-created',
+    'created',
+    'Авария создана',
+    'Зафиксировано превышение температурного порога на ПС-05.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '5 hours'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'voltage-cleared'),
+    'voltage-cleared-created',
+    'created',
+    'Авария создана',
+    'Напряжение вышло за допустимый диапазон.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '8 hours 5 minutes'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'voltage-cleared'),
+    'voltage-cleared-closed',
+    'closed',
+    'Закрыта автоматически',
+    'Параметры вернулись в норму без вмешательства диспетчера.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '8 hours'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'voltage-spike'),
+    'voltage-spike-created',
+    'created',
+    'Авария создана',
+    'Напряжение достигло 240В при допустимом диапазоне 220В ±10%.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '8 hours 5 minutes'
+  ),
+  (
+    (select id from alarm_refs where external_key = 'voltage-spike'),
+    'voltage-spike-closed',
+    'closed',
+    'Закрыта автоматически',
+    'Кратковременное превышение завершилось, параметры стабилизировались.',
+    null,
+    'АСЦМ',
+    'Система мониторинга',
+    now() - interval '8 hours'
+  )
+on conflict (external_key) do update
+set title = excluded.title,
+    description = excluded.description,
+    actor_user_id = excluded.actor_user_id,
+    actor_name = excluded.actor_name,
+    actor_role = excluded.actor_role,
+    occurred_at = excluded.occurred_at;
+
+insert into repairs (
+  external_key,
+  substation,
+  equipment,
+  repair_type,
+  planned_date,
+  start_time,
+  end_time,
+  duration_label,
+  priority,
+  reason,
+  impact,
+  status,
+  executor_name,
+  comments_count
+)
+values
+  (
+    'repair-av-4',
+    'ТП-2',
+    'АВ-4',
+    'Текущий',
+    '2026-07-22',
+    '02:00',
+    '06:00',
+    '4 часа',
+    'Критический',
+    'Критическая температура 72°C',
+    'Перераспределение на АВ-2, АВ-3',
+    'planned',
+    null,
+    0
+  ),
+  (
+    'repair-tsn-2',
+    'ТП-1',
+    'ТСН-2',
+    'Средний',
+    '2026-07-23',
+    '01:00',
+    '07:00',
+    '6 часов',
+    'Высокий',
+    'Повышенный износ, риск отказа 23%',
+    'Работа от резервного ТСН-1',
+    'planned',
+    null,
+    0
+  ),
+  (
+    'repair-vl-110-5',
+    'ТП-5',
+    'ВЛ-110-5',
+    'Текущий',
+    '2026-07-24',
+    '01:00',
+    '07:00',
+    '6 часов',
+    'Средний',
+    'Плановое обслуживание опор',
+    'Снижение пропускной способности на 30%',
+    'planned',
+    null,
+    0
+  ),
+  (
+    'repair-vr-3',
+    'ТП-1',
+    'ВР-3',
+    'Осмотр',
+    '2026-07-25',
+    '00:00',
+    '08:00',
+    '8 часов',
+    'Средний',
+    'Плановое техобслуживание',
+    'Работа от ВР-1, ВР-2',
+    'planned',
+    null,
+    0
+  ),
+  (
+    'repair-current-tsn-1',
+    'ТП-1',
+    'ТСН-1',
+    'Текущий',
+    '2026-07-22',
+    '09:00',
+    '18:00',
+    '5 дней',
+    'Средний',
+    'Замена масла, проверка обмоток, калибровка датчиков',
+    'Работа по резервной схеме',
+    'in-progress',
+    'Петров Петр Петрович',
+    3
+  ),
+  (
+    'repair-tsn-1-completed',
+    'ТП-1',
+    'ТСН-1',
+    'Осмотр',
+    '2026-07-23',
+    '09:00',
+    '18:00',
+    '5 дней',
+    'Низкий',
+    'Замена масла, проверка обмоток, калибровка датчиков',
+    'Работа по резервной схеме',
+    'completed',
+    'Петров Петр Петрович',
+    0
+  ),
+  (
+    'repair-av-7-completed',
+    'ТП-3',
+    'АВ-7',
+    'Устранение перегрузки',
+    '2026-07-24',
+    '02:00',
+    '04:00',
+    '2 часа',
+    'Низкий',
+    'Перераспределение нагрузки, проверка контактов',
+    'Нагрузка вернулась к штатному уровню',
+    'completed',
+    'Иванов Иван Иванович',
+    0
+  )
+on conflict (external_key) do update
+set substation = excluded.substation,
+    equipment = excluded.equipment,
+    repair_type = excluded.repair_type,
+    planned_date = excluded.planned_date,
+    start_time = excluded.start_time,
+    end_time = excluded.end_time,
+    duration_label = excluded.duration_label,
+    priority = excluded.priority,
+    reason = excluded.reason,
+    impact = excluded.impact,
+    status = excluded.status,
+    executor_name = excluded.executor_name,
+    comments_count = excluded.comments_count,
+    updated_at = now();
 
 insert into logs (audit_number, actor_login, entity_type, action, message, object_name, ip_address, status, severity, created_at)
 values
