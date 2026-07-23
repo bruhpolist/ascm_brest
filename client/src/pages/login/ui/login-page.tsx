@@ -4,7 +4,7 @@ import { useAuth } from '../../../features/auth/model/use-auth'
 import { LoginForm } from '../../../features/auth/ui/login-form'
 
 export function LoginPage() {
-  const { isAuthenticated, isAuthLoading } = useAuth()
+  const { isAuthenticated, isAuthLoading, sessionNotice } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/'
@@ -35,7 +35,13 @@ export function LoginPage() {
           <p>Войдите под пользователем из базы данных или зарегистрируйте новую учетную запись.</p>
         </div>
 
-        <LoginForm onSuccess={() => navigate(from, { replace: true })} />
+        {sessionNotice ? (
+          <div className="login-form__notice">
+            {sessionNotice}
+          </div>
+        ) : null}
+
+        <LoginForm onSuccess={(path) => navigate(path ?? from, { replace: true })} />
       </section>
     </main>
   )

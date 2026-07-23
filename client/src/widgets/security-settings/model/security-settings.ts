@@ -11,6 +11,14 @@ export type SecuritySettingRow =
       description?: string
     }
   | {
+      type: 'text'
+      key: keyof SecuritySettings
+      label: string
+      value: string
+      placeholder?: string
+      description?: string
+    }
+  | {
       type: 'switch'
       key: keyof SecuritySettings
       label: string
@@ -38,6 +46,7 @@ export type SecuritySettings = {
   passwordRequireUppercase: boolean
   passwordRequireDigits: boolean
   passwordRequireSpecial: boolean
+  allowedEmailDomain: string
   passwordExpiresDays: number
   passwordHistoryCount: number
   twoFactorEnabled: boolean
@@ -55,6 +64,7 @@ export const defaultSecuritySettings: SecuritySettings = {
   passwordRequireUppercase: true,
   passwordRequireDigits: true,
   passwordRequireSpecial: true,
+  allowedEmailDomain: '',
   passwordExpiresDays: 90,
   passwordHistoryCount: 5,
   twoFactorEnabled: false,
@@ -79,6 +89,14 @@ export function getSecuritySettingCards(settings: SecuritySettings): SecuritySet
       { type: 'switch', key: 'passwordRequireUppercase', label: 'Заглавные буквы', enabled: settings.passwordRequireUppercase },
       { type: 'switch', key: 'passwordRequireDigits', label: 'Цифры обязательны', enabled: settings.passwordRequireDigits },
       { type: 'switch', key: 'passwordRequireSpecial', label: 'Спецсимволы', enabled: settings.passwordRequireSpecial },
+      {
+        type: 'text',
+        key: 'allowedEmailDomain',
+        label: 'Домен email',
+        description: 'Например: scada, gmail или company.com',
+        placeholder: 'scada',
+        value: settings.allowedEmailDomain,
+      },
       { type: 'number', key: 'passwordExpiresDays', label: 'Срок действия', value: String(settings.passwordExpiresDays), unit: 'дней' },
       {
         type: 'number',

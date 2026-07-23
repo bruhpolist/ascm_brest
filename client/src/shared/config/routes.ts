@@ -1,21 +1,42 @@
-import { figmaAssets } from './figma-assets'
+import configurationsIcon from '../../assets/figma/sidebar/configurations.svg'
+import devicesIcon from '../../assets/figma/sidebar/devices.svg'
+import homeIcon from '../../assets/figma/sidebar/home.svg'
+import integrationsIcon from '../../assets/figma/sidebar/integrations.svg'
+import loggingIcon from '../../assets/figma/sidebar/logging.svg'
+import mapsIcon from '../../assets/figma/sidebar/maps.svg'
+import monitoringIcon from '../../assets/figma/sidebar/monitoring.svg'
+import rolesIcon from '../../assets/figma/sidebar/roles.svg'
+import securityIcon from '../../assets/figma/sidebar/security.svg'
+import statisticsIcon from '../../assets/figma/sidebar/statistics.svg'
+import usersIcon from '../../assets/figma/sidebar/users.svg'
+
+export type AppRoute = {
+  path: string
+  label: string
+  icon: string
+  adminOnly?: boolean
+  hideInSidebar?: boolean
+}
 
 export const appRoutes = [
-  { path: '/', label: 'Главная', icon: figmaAssets.sidebar.icons[0] },
-  { path: '/users', label: 'Пользователи', icon: figmaAssets.sidebar.icons[1], adminOnly: true },
-  { path: '/roles', label: 'Роли и права', icon: figmaAssets.sidebar.icons[2], adminOnly: true },
-  { path: '/security', label: 'Безопасность', icon: figmaAssets.sidebar.icons[4], adminOnly: true },
-  { path: '/integrations', label: 'Интеграции', icon: figmaAssets.sidebar.icons[5] },
-  { path: '/devices', label: 'Устройства', icon: figmaAssets.sidebar.icons[6] },
-  { path: '/maps', label: 'Карты', icon: figmaAssets.sidebar.icons[7] },
-  { path: '/statistics', label: 'Статистика', icon: figmaAssets.sidebar.icons[8] },
-  { path: '/monitoring', label: 'Мониторинг', icon: figmaAssets.sidebar.icons[9] },
-  { path: '/configurations', label: 'Конфигурации', icon: figmaAssets.sidebar.icons[10] },
-  { path: '/logging', label: 'Логирование', icon: figmaAssets.sidebar.icons[11], adminOnly: true },
-] as const
+  { path: '/', label: 'Главная', icon: homeIcon },
+  { path: '/alarms', label: 'Аварии', icon: monitoringIcon },
+  { path: '/users', label: 'Пользователи', icon: usersIcon, adminOnly: true },
+  { path: '/roles', label: 'Роли и права', icon: rolesIcon, adminOnly: true },
+  { path: '/security', label: 'Безопасность', icon: securityIcon, adminOnly: true },
+  { path: '/integrations', label: 'Интеграции', icon: integrationsIcon },
+  { path: '/devices', label: 'Устройства', icon: devicesIcon },
+  { path: '/maps', label: 'Карты', icon: mapsIcon },
+  { path: '/constructor', label: 'Конструктор', icon: configurationsIcon },
+  { path: '/statistics', label: 'Статистика', icon: statisticsIcon },
+  { path: '/profile', label: 'Личный кабинет', icon: usersIcon, hideInSidebar: true },
+  { path: '/monitoring', label: 'Мониторинг', icon: monitoringIcon },
+  { path: '/configurations', label: 'Конфигурации', icon: configurationsIcon },
+  { path: '/logging', label: 'Логирование', icon: loggingIcon, adminOnly: true },
+] as const satisfies readonly AppRoute[]
 
 export type AppRoutePath = (typeof appRoutes)[number]['path']
 
-export function canAccessRoute(route: (typeof appRoutes)[number], userRole?: string) {
+export function canAccessRoute(route: AppRoute, userRole?: string) {
   return !('adminOnly' in route && route.adminOnly) || userRole === 'Администратор'
 }

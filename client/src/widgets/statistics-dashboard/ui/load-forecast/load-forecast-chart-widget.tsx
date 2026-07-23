@@ -1,0 +1,146 @@
+import { useMemo, useState } from 'react'
+import {
+  CategoryScale,
+  Chart as ChartJS,
+  Filler,
+  Legend,
+  LinearScale,
+  LineElement,
+  PointElement,
+  type ChartData,
+  type ChartOptions,
+  Tooltip,
+} from 'chart.js'
+import { Line } from 'react-chartjs-2'
+import {
+  loadForecastPeriods,
+  loadForecastSeries,
+  type LoadForecastPeriod,
+} from '../../model/statistics-data'
+import { LoadForecastInsight } from './load-forecast-insight'
+
+ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip, Legend)
+
+const chartOptions: ChartOptions<'line'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: {
+    duration: 1000,
+    easing: 'easeOutQuart',
+  },
+  plugins: {
+    legend: {
+      align: 'start',
+      position: 'bottom',
+      labels: {
+        boxHeight: 8,
+        boxWidth: 14,
+        color: '#4b5563',
+        font: { family: 'Inter, Segoe UI, sans-serif', size: 14 },
+        padding: 18,
+        usePointStyle: true,
+      },
+    },
+    tooltip: {
+      backgroundColor: '#fff',
+      borderColor: '#d1d5db',
+      borderWidth: 1,
+      bodyColor: '#1f2937',
+      displayColors: false,
+      titleColor: '#111827',
+      callbacks: {
+        label(context) {
+          return `${context.dataset.label}: ${context.parsed.y} МВт`
+        },
+      },
+    },
+  },
+  scales: {
+    x: {
+      border: { color: '#e5e7eb' },
+      grid: { color: '#edf2f7' },
+      ticks: {
+        color: '#9ca3af',
+        font: { family: 'Inter, Segoe UI, sans-serif', size: 12 },
+      },
+    },
+    y: {
+      min: 0,
+      max: 6000,
+      border: { color: '#e5e7eb' },
+      grid: { color: '#edf2f7' },
+      ticks: {
+        stepSize: 1500,
+        color: '#9ca3af',
+        font: { family: 'Inter, Segoe UI, sans-serif', size: 12 },
+      },
+    },
+  },
+}
+
+export function LoadForecastChartWidget() {
+  const [activePeriod, setActivePeriod] = useState<LoadForecastPeriod>('hour')
+  const series = loadForecastSeries[activePeriod]
+
+  const chartData = useMemo<ChartData<'line'>>(
+    () => ({
+      labels: series.map((item) => item.label),
+      datasets: [
+        {
+          label: 'Фактическая нагрузка (МВт)',
+          data: series.map((item) => item.actual),
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37, 99, 235, 0.18)',
+          borderWidth: 2,
+          fill: true,
+          pointHoverRadius: 4,
+          pointRadius: 0,
+          tension: 0.42,
+        },
+        {
+          label: 'Прогноз (МВт)',
+          data: series.map((item) => item.forecast),
+          borderColor: '#22c55e',
+          backgroundColor: 'rgba(34, 197, 94, 0.08)',
+          borderDash: [6, 6],
+          borderWidth: 2,
+          fill: false,
+          pointHoverRadius: 4,
+          pointRadius: 0,
+          tension: 0.42,
+        },
+      ],
+    }),
+    [series],
+  )
+
+  return (
+    <section className="load-forecast-graph motion-section">
+      <header className="load-forecast-graph__header">
+        <h2>Общая нагрузка системы</h2>
+        <div className="load-forecast-graph__tabs" aria-label="Период прогноза">
+          {loadForecastPeriods.map((period) => (
+            <button
+              className={
+                period.id === activePeriod
+                  ? 'load-forecast-graph__tab load-forecast-graph__tab--active'
+                  : 'load-forecast-graph__tab'
+              }
+              key={period.id}
+              onClick={() => setActivePeriod(period.id)}
+              type="button"
+            >
+              {period.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="load-forecast-graph__canvas">
+        <Line data={chartData} options={chartOptions} />
+      </div>
+
+      <LoadForecastInsight />
+    </section>
+  )
+}

@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { apiFetch } from '../../../shared/api/http'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apiFetch, connectRealtime } from '../../../shared/api/http'
 import { PageContainer } from '../../../shared/ui/page-container'
 import {
   demoLogs,
@@ -20,7 +20,10 @@ type SelectOption = {
 
 const eventOptions: SelectOption[] = [
   { value: 'all', label: 'Тип события' },
-  ...eventTypeOptions.map((event) => ({ value: event, label: event })),
+  ...eventTypeOptions.map((event) => ({
+    value: event === 'Авторизация' ? 'auth' : event,
+    label: event,
+  })),
 ]
 
 const auditUserOptions: SelectOption[] = [
@@ -74,7 +77,10 @@ function filterLogs(logs: AuditLog[], period: AuditPeriodFilter, user: string, e
       (period === '7d' && createdAt >= new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)) ||
       (period === '30d' && createdAt >= new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000))
     const matchesUser = user === 'all' || log.user === user
-    const matchesEvent = eventType === 'all' || log.event === eventType
+    const matchesEvent =
+      eventType === 'all' ||
+      log.event === eventType ||
+      (eventType === 'auth' && ['Вошел в аккаунт', 'Вышел из аккаунта', 'Зарегистрировался'].includes(log.event))
     const matchesObject = object === 'all' || log.object === object
 
     return matchesPeriod && matchesUser && matchesEvent && matchesObject
@@ -145,8 +151,7 @@ export function LoggingPage() {
   const [eventType, setEventType] = useState('all')
   const [object, setObject] = useState('all')
 
-  useEffect(() => {
-    const controller = new AbortController()
+  const loadLogs = useCallback((signal?: AbortSignal) => {
     const params = new URLSearchParams()
 
     if (period !== 'all') params.set('period', period)
@@ -154,8 +159,8 @@ export function LoggingPage() {
     if (eventType !== 'all') params.set('eventType', eventType)
     if (object !== 'all') params.set('object', object)
 
-    apiFetch<Array<Partial<AuditLog>>>(`/logs?${params.toString()}`, {
-      signal: controller.signal,
+    return apiFetch<Array<Partial<AuditLog>>>(`/logs?${params.toString()}`, {
+      signal,
     })
       .then((items: Array<Partial<AuditLog>>) => setLogs(items.map(normalizeLog)))
       .catch((error: unknown) => {
@@ -163,9 +168,20 @@ export function LoggingPage() {
           setLogs(filterLogs(demoLogs, period, user, eventType, object))
         }
       })
+  }, [eventType, object, period, user])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadLogs(controller.signal)
 
     return () => controller.abort()
-  }, [eventType, object, period, user])
+  }, [loadLogs])
+
+  useEffect(() => connectRealtime((event) => {
+    if (event.type === 'auth:changed') {
+      loadLogs()
+    }
+  }), [loadLogs])
 
   const visibleLogs = useMemo(
     () => filterLogs(logs, period, user, eventType, object),

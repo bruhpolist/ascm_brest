@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { systemEvents } from '../model/events'
+import { systemEvents, type SystemEvent } from '../model/events'
+import { AlarmTimelineModal } from './alarm-timeline-modal'
 import { EventCard } from './event-card'
 import { EventsFilters } from './events-filters'
 import { EventsSummaryGrid } from './events-summary-grid'
@@ -7,6 +8,7 @@ import { EventsSummaryGrid } from './events-summary-grid'
 export function SystemEventsSection() {
   const [query, setQuery] = useState('')
   const [type, setType] = useState('Все')
+  const [timelineEvent, setTimelineEvent] = useState<SystemEvent | null>(null)
 
   const normalizedQuery = query.trim().toLowerCase()
   const filteredEvents = systemEvents.filter((event) => {
@@ -32,9 +34,13 @@ export function SystemEventsSection() {
 
       <div className="system-events__list">
         {filteredEvents.map((event) => (
-          <EventCard event={event} key={event.id} />
+          <EventCard event={event} key={event.id} onOpenTimeline={setTimelineEvent} />
         ))}
       </div>
+
+      {timelineEvent ? (
+        <AlarmTimelineModal event={timelineEvent} onClose={() => setTimelineEvent(null)} />
+      ) : null}
     </section>
   )
 }

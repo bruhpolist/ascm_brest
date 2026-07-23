@@ -2,12 +2,16 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '../layouts/app-layout'
 import { useAuth } from '../../features/auth/model/use-auth'
+import { AlarmsPage } from '../../pages/alarms/ui/alarms-page'
+import { ConfigurationsPage } from '../../pages/configurations/ui/configurations-page'
+import { ConstructorPage } from '../../pages/constructor/ui/constructor-page'
 import { DashboardPage } from '../../pages/dashboard/ui/dashboard-page'
 import { LoginPage } from '../../pages/login/ui/login-page'
 import { LoggingPage } from '../../pages/logging/ui/logging-page'
 import { MapsPage } from '../../pages/maps/ui/maps-page'
 import { NotFoundPage } from '../../pages/not-found/ui/not-found-page'
 import { PlaceholderPage } from '../../pages/placeholder/ui/placeholder-page'
+import { ProfilePage } from '../../pages/profile/ui/profile-page'
 import { RolesPage } from '../../pages/roles/ui/roles-page'
 import { SecurityPage } from '../../pages/security/ui/security-page'
 import { StatisticsPage } from '../../pages/statistics/ui/statistics-page'
@@ -44,6 +48,38 @@ function AdminRoute({ children }: { children: ReactNode }) {
   return children
 }
 
+function AlarmsRoute() {
+  const { user } = useAuth()
+  const allowedRoles = ['Администратор', 'Диспетчер', 'Инженер', 'Наблюдатель']
+
+  if (!user || !allowedRoles.includes(user.position)) {
+    return (
+      <NotFoundPage
+        description="У вас нету прав доступа к этой странице"
+        title="Доступ ограничен"
+      />
+    )
+  }
+
+  return <AlarmsPage />
+}
+
+function ConfigurationsRoute() {
+  const { user } = useAuth()
+  const allowedRoles = ['Администратор', 'Диспетчер', 'Инженер']
+
+  if (!user || !allowedRoles.includes(user.position)) {
+    return (
+      <NotFoundPage
+        description="У вас нету прав доступа к этой странице"
+        title="Доступ ограничен"
+      />
+    )
+  }
+
+  return <ConfigurationsPage />
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -51,6 +87,10 @@ export function AppRouter() {
 
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
+        <Route
+          path="alarms"
+          element={<AlarmsRoute />}
+        />
         <Route
           path="users"
           element={<AdminRoute><UsersPage /></AdminRoute>}
@@ -76,8 +116,16 @@ export function AppRouter() {
           element={<MapsPage />}
         />
         <Route
+          path="constructor"
+          element={<ConstructorPage />}
+        />
+        <Route
           path="statistics"
           element={<StatisticsPage />}
+        />
+        <Route
+          path="profile"
+          element={<ProfilePage />}
         />
         <Route
           path="monitoring"
@@ -85,7 +133,7 @@ export function AppRouter() {
         />
         <Route
           path="configurations"
-          element={<PlaceholderPage title="Конфигурации" description="Параметры контуров, шаблоны и системные настройки." />}
+          element={<ConfigurationsRoute />}
         />
         <Route
           path="logging"

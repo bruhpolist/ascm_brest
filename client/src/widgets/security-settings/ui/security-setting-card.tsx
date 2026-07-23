@@ -35,6 +35,15 @@ export function SecuritySettingCard({ card, onChange }: SecuritySettingCardProps
               />
             ) : null}
 
+            {row.type === 'text' ? (
+              <input
+                className="security-text-field"
+                onChange={(event) => onChange(row.key, event.target.value)}
+                placeholder={row.placeholder}
+                value={row.value}
+              />
+            ) : null}
+
             {row.type === 'switch' ? (
               <SecuritySwitch
                 enabled={row.enabled}

@@ -2,7 +2,7 @@ import type { RoleName } from '../../../entities/role/model/roles'
 
 export type SystemUserRole = RoleName
 
-export type SystemUserStatus = 'active' | 'inactive-2d' | 'inactive-7d' | 'blocked'
+export type SystemUserStatus = 'active' | 'inactive-2d' | 'inactive-7d' | 'blocked' | 'temporarily-blocked'
 export type SystemUserAccountStatus = 'active' | 'inactive' | 'blocked'
 
 export type SystemUser = {
@@ -13,6 +13,9 @@ export type SystemUser = {
   role: SystemUserRole
   accountStatus: SystemUserAccountStatus
   status: SystemUserStatus
+  statusLabel?: string
+  statusReason?: string
+  temporaryBlockedUntil?: string
   lastLogin: string
   avatarTone: 'green' | 'amber' | 'violet' | 'rose' | 'cyan' | 'lime' | 'orange' | 'blue'
 }
@@ -22,6 +25,7 @@ export const userStatusLabels: Record<SystemUserStatus, string> = {
   'inactive-2d': 'Неактивен 2д',
   'inactive-7d': 'Неактивен 7д+',
   blocked: 'Заблокирован',
+  'temporarily-blocked': 'Временно заблокирован',
 }
 
 export const users: SystemUser[] = [

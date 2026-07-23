@@ -1,9 +1,13 @@
 export type AuditStatus = 'success' | 'error' | 'warning'
 
 export type AuditDenialReasonCode =
+  | 'account_blocked_by_admin'
   | 'insufficient_permissions'
+  | 'invalid_credentials'
   | 'invalid_password_attempts'
+  | 'ip_temporarily_blocked'
   | 'session_expired'
+  | 'session_limit_exceeded'
   | 'unknown'
 
 export type AuditLog = {
@@ -31,6 +35,7 @@ export const periodOptions: Array<{ value: AuditPeriodFilter; label: string }> =
 export const userOptions = ['admin', 'gai', 'smart_city'] as const
 
 export const eventTypeOptions = [
+  'Авторизация',
   'Включение',
   'Отключение',
   'Редактирование параметра',
@@ -75,9 +80,13 @@ export const statusLabels: Record<AuditStatus, string> = {
 }
 
 export const denialReasonLabels: Record<AuditDenialReasonCode, string> = {
+  account_blocked_by_admin: 'Аккаунт заблокирован администратором',
   insufficient_permissions: 'Недостаточно прав',
+  invalid_credentials: 'Неверный email или пароль',
   invalid_password_attempts: 'Неверный пароль (×3)',
+  ip_temporarily_blocked: 'Вход временно заблокирован',
   session_expired: 'Сессия истекла',
+  session_limit_exceeded: 'Превышен лимит сессий',
   unknown: 'Причина отказа не определена',
 }
 

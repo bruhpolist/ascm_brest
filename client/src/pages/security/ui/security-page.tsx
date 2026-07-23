@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PageContainer } from '../../../shared/ui/page-container'
-import { apiFetch } from '../../../shared/api/http'
+import { apiFetch, connectRealtime } from '../../../shared/api/http'
 import {
   mapActiveSession,
   type ActiveSession,
@@ -25,12 +25,24 @@ export function SecurityPage() {
     )
   }
 
+  function loadSettings() {
+    return apiFetch<SecuritySettings>('/security/settings').then(setSettings)
+  }
+
   useEffect(() => {
-    apiFetch<SecuritySettings>('/security/settings')
-      .then(setSettings)
-      .catch(() => undefined)
+    loadSettings().catch(() => undefined)
     loadSessions().catch(() => undefined)
   }, [])
+
+  useEffect(() => connectRealtime((event) => {
+    if (event.type === 'auth:changed') {
+      loadSessions().catch(() => undefined)
+    }
+
+    if (event.type === 'security:changed') {
+      loadSettings().catch(() => undefined)
+    }
+  }), [])
 
   function handleSettingChange(key: keyof SecuritySettings, value: boolean | number | string) {
     setSettings((currentSettings) => ({

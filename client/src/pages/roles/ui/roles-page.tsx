@@ -9,7 +9,7 @@ import {
   type RoleAccess,
   type RoleName,
 } from '../../../entities/role/model/roles'
-import { apiFetch } from '../../../shared/api/http'
+import { apiFetch, connectRealtime } from '../../../shared/api/http'
 import { PageContainer } from '../../../shared/ui/page-container'
 import { RolesList } from '../../../widgets/roles-list/ui/roles-list'
 
@@ -66,6 +66,12 @@ export function RolesPage() {
   useEffect(() => {
     Promise.all([loadRoles(), loadUsers()]).catch(() => undefined)
   }, [loadRoles, loadUsers])
+
+  useEffect(() => connectRealtime((event) => {
+    if (event.type === 'auth:changed') {
+      Promise.all([loadRoles(), loadUsers()]).catch(() => undefined)
+    }
+  }), [loadRoles, loadUsers])
 
   async function handleRoleChange(user: RoleUser, roleId: string) {
     const role = roles.find((item) => item.id === roleId)

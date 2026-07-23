@@ -16,8 +16,13 @@ export type AuthContextValue = {
   user: User | null
   isAuthenticated: boolean
   isAuthLoading: boolean
-  login: (payload: LoginPayload) => Promise<boolean>
-  register: (payload: RegisterPayload) => Promise<boolean>
+  sessionNotice: string
+  clearSessionNotice: () => void
+  login: (payload: LoginPayload) => Promise<
+    | { success: true }
+    | { success: false; blockedUntil?: string; message: string; reason?: string }
+  >
+  register: (payload: RegisterPayload) => Promise<{ success: true } | { success: false; message: string }>
   logout: () => Promise<void>
 }
 

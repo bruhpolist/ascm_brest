@@ -3,7 +3,7 @@ import { CountUpNumber } from '../../../shared/ui/count-up-number'
 import { useOpenMeteoWeather } from '../model/use-open-meteo-weather'
 
 export function WeatherCard() {
-  const weather = useOpenMeteoWeather()
+  const { weather } = useOpenMeteoWeather()
 
   return (
     <aside className="statistics-weather-card">

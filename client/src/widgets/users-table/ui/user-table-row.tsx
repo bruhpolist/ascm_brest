@@ -32,6 +32,7 @@ const statusToneClass = {
   'inactive-2d': 'text-[#f5aa27]',
   'inactive-7d': 'text-[#6b7280]',
   blocked: 'text-[#ff5c58]',
+  'temporarily-blocked': 'text-[#f59e0b]',
 } as const
 
 function useCloseOnOutsideClick<T extends HTMLElement>(isOpen: boolean, onClose: () => void) {
@@ -194,9 +195,17 @@ export function UserTableRow({
 
       <RoleSelect onChange={onRoleChange} options={roleOptions} value={user.role} />
 
-      <div className={`flex items-center gap-[5px] text-[14px] leading-[18px] ${statusToneClass[user.status]}`}>
+      <div
+        className={`group relative flex w-fit items-center gap-[5px] text-[14px] leading-[18px] ${statusToneClass[user.status]}`}
+        title={user.statusReason}
+      >
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
-        <span>{userStatusLabels[user.status]}</span>
+        <span>{user.statusLabel ?? userStatusLabels[user.status]}</span>
+        {user.statusReason ? (
+          <span className="pointer-events-none absolute left-0 top-7 z-40 w-[240px] rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-[12px] leading-4 text-[#4b5563] opacity-0 shadow-[0_12px_32px_rgba(15,23,42,0.14)] transition group-hover:opacity-100">
+            {user.statusReason}
+          </span>
+        ) : null}
       </div>
 
       <div className="text-[14px] leading-[18px] text-[#6b7280]">{user.lastLogin}</div>
@@ -210,7 +219,7 @@ export function UserTableRow({
       </button>
 
       <ActionsMenu
-        isBlocked={user.accountStatus === 'blocked'}
+        isBlocked={user.accountStatus === 'blocked' || user.status === 'temporarily-blocked'}
         onBlockToggle={onBlockToggle}
         onDelete={onDelete}
         userName={user.fullName}

@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
-import { LockKeyhole, LogIn, Mail, User, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Eye, EyeOff, LockKeyhole, LogIn, Mail, User, UserPlus } from 'lucide-react'
 import { useAuth } from '../model/use-auth'
 
 type LoginFormProps = {
-  onSuccess: () => void
+  onSuccess: (path?: string) => void
 }
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
@@ -15,12 +15,45 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     password: 'dispatcher',
   })
   const [error, setError] = useState('')
+  const [lockoutUntil, setLockoutUntil] = useState<string | null>(null)
+  const [now, setNow] = useState(0)
   const [isSubmitting, setSubmitting] = useState(false)
+  const [isPasswordVisible, setPasswordVisible] = useState(false)
+
+  useEffect(() => {
+    if (!lockoutUntil) {
+      return undefined
+    }
+
+    const intervalId = window.setInterval(() => {
+      const currentTime = Date.now()
+      setNow(currentTime)
+
+      if (new Date(lockoutUntil).getTime() <= currentTime) {
+        setLockoutUntil(null)
+      }
+    }, 1000)
+
+    return () => window.clearInterval(intervalId)
+  }, [lockoutUntil])
+
+  const lockoutRemaining = useMemo(() => {
+    if (!lockoutUntil) {
+      return null
+    }
+
+    const remainingMs = Math.max(0, new Date(lockoutUntil).getTime() - now)
+    const totalSeconds = Math.ceil(remainingMs / 1000)
+    const minutes = Math.floor(totalSeconds / 60)
+    const seconds = totalSeconds % 60
+
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }, [lockoutUntil, now])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
-    const isSuccess =
+    const result =
       mode === 'login'
         ? await login({ login: credentials.login, password: credentials.password })
         : await register({
@@ -30,13 +63,21 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           })
     setSubmitting(false)
 
-    if (!isSuccess) {
-      setError(mode === 'login' ? 'Неверный email или пароль' : 'Не удалось зарегистрировать пользователя')
+    if (!result.success) {
+      const blockedUntil =
+        'blockedUntil' in result && typeof result.blockedUntil === 'string'
+          ? result.blockedUntil
+          : null
+
+      setError(result.message)
+      setNow(Date.now())
+      setLockoutUntil(blockedUntil)
       return
     }
 
     setError('')
-    onSuccess()
+    setLockoutUntil(null)
+    onSuccess(mode === 'register' ? '/' : undefined)
   }
 
   return (
@@ -79,16 +120,31 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           <LockKeyhole size={18} />
           <input
             value={credentials.password}
-            type="password"
+            type={isPasswordVisible ? 'text' : 'password'}
             onChange={(event) =>
               setCredentials((current) => ({ ...current, password: event.target.value }))
             }
-            autoComplete="current-password"
+            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
           />
+          <button
+            aria-label={isPasswordVisible ? 'Скрыть пароль' : 'Показать пароль'}
+            className="field__visibility"
+            onClick={() => setPasswordVisible((current) => !current)}
+            type="button"
+          >
+            {isPasswordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
         </div>
       </label>
 
       {error ? <p className="login-form__error">{error}</p> : null}
+
+      {lockoutUntil && lockoutRemaining ? (
+        <div className="login-lockout-timer" role="status">
+          <span>До разблокировки</span>
+          <strong>{lockoutRemaining}</strong>
+        </div>
+      ) : null}
 
       <button className="button button--primary" type="submit">
         {mode === 'login' ? <LogIn size={18} /> : <UserPlus size={18} />}
@@ -99,6 +155,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         className="login-form__mode"
         onClick={() => {
           setError('')
+          setLockoutUntil(null)
           setMode((currentMode) => {
             const nextMode = currentMode === 'login' ? 'register' : 'login'
             setCredentials((currentCredentials) => ({

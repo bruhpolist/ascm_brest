@@ -52,13 +52,15 @@ export function AppHeader() {
 
         <div className="app-header__divider" />
 
-        <div className="app-header__user">
-          <div className="app-header__avatar">{initials}</div>
+        <button className="app-header__user" onClick={() => navigate('/profile')} type="button">
+          <div className="app-header__avatar">
+            {user?.avatarUrl ? <img alt="" src={user.avatarUrl} /> : initials}
+          </div>
           <div className="app-header__user-copy">
             <strong>{fullName}</strong>
             <span>{user?.position}</span>
           </div>
-        </div>
+        </button>
 
         <div className="app-header__divider" />
 

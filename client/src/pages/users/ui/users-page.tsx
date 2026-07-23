@@ -5,7 +5,7 @@ import {
   type UserFormPayload,
 } from '../../../features/users/create-user/ui/create-user-modal'
 import { PageContainer } from '../../../shared/ui/page-container'
-import { apiFetch } from '../../../shared/api/http'
+import { apiFetch, connectRealtime } from '../../../shared/api/http'
 import type { AccessRole } from '../../../entities/role/model/roles'
 import type {
   SystemUser,
@@ -26,6 +26,8 @@ type ApiUser = {
   lastLoginAt: string | null
   roleId: string | null
   roleName: SystemUserRole | null
+  temporaryBlockedUntil: string | null
+  temporaryBlockReason: string | null
 }
 
 const avatarTones: SystemUser['avatarTone'][] = ['green', 'amber', 'violet', 'rose', 'cyan', 'lime', 'orange', 'blue']
@@ -41,19 +43,54 @@ function formatLastLogin(value: string | null) {
   }).format(new Date(value))
 }
 
-function mapUserStatus(user: ApiUser): SystemUserStatus {
-  const { isOnline, lastLoginAt, status } = user
+function formatBlockUntil(value: string | null) {
+  if (!value) return null
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value))
+}
 
-  if (status === 'blocked') return 'blocked'
-  if (isOnline) return 'active'
-  if (!lastLoginAt) return 'inactive-7d'
+function mapUserStatus(user: ApiUser): { label?: string; status: SystemUserStatus } {
+  const { isOnline, lastLoginAt, status, temporaryBlockedUntil } = user
+
+  if (status === 'blocked') return { status: 'blocked' }
+  if (temporaryBlockedUntil) return { status: 'temporarily-blocked' }
+  if (isOnline) return { status: 'active' }
+  if (!lastLoginAt) return { label: 'Неактивен (недавно)', status: 'inactive-2d' }
 
   const inactiveDays = (Date.now() - new Date(lastLoginAt).getTime()) / 86_400_000
+  const fullDays = Math.max(0, Math.floor(inactiveDays))
 
-  return inactiveDays >= 7 ? 'inactive-7d' : 'inactive-2d'
+  if (fullDays === 0) {
+    return { label: 'Неактивен (недавно)', status: 'inactive-2d' }
+  }
+
+  if (fullDays >= 30) {
+    return { label: 'Неактивен больше месяца', status: 'inactive-7d' }
+  }
+
+  if (fullDays >= 7) {
+    return { status: 'inactive-7d' }
+  }
+
+  return { label: `Неактивен ${fullDays}д`, status: 'inactive-2d' }
+}
+
+function mapTemporaryBlockReason(reason: string | null) {
+  if (reason === 'failed_attempts') return 'Много неверных попыток входа'
+  if (reason === 'session_limit') return 'Превышен лимит параллельных сессий для аккаунта'
+  if (reason === 'idle_timeout') return 'Блокировка из-за бездействия'
+  if (reason) return reason
+  return 'Причина временной блокировки не определена'
 }
 
 function mapApiUser(user: ApiUser, index: number): SystemUser {
+  const userStatus = mapUserStatus(user)
+
   return {
     id: user.id,
     fullName: user.fullName,
@@ -61,7 +98,18 @@ function mapApiUser(user: ApiUser, index: number): SystemUser {
     roleId: user.roleId ?? undefined,
     role: user.roleName ?? 'Не определено',
     accountStatus: user.status,
-    status: mapUserStatus(user),
+    status: userStatus.status,
+    statusLabel: userStatus.label,
+    statusReason:
+      userStatus.status === 'temporarily-blocked'
+        ? [
+            mapTemporaryBlockReason(user.temporaryBlockReason),
+            formatBlockUntil(user.temporaryBlockedUntil)
+              ? `До ${formatBlockUntil(user.temporaryBlockedUntil)}`
+              : null,
+          ].filter(Boolean).join('. ')
+        : undefined,
+    temporaryBlockedUntil: user.temporaryBlockedUntil ?? undefined,
     lastLogin: formatLastLogin(user.lastLoginAt),
     avatarTone: avatarTones[index % avatarTones.length],
   }
@@ -92,6 +140,38 @@ export function UsersPage() {
     ]).catch(() => undefined)
   }, [])
 
+  useEffect(() => connectRealtime((event) => {
+    if (event.type === 'auth:changed') {
+      loadUsers().catch(() => undefined)
+    }
+  }), [])
+
+  useEffect(() => {
+    const nearestBlockEndAt = users.reduce<number | null>((nearest, user) => {
+      if (user.status !== 'temporarily-blocked' || !user.temporaryBlockedUntil) {
+        return nearest
+      }
+
+      const blockEndAt = new Date(user.temporaryBlockedUntil).getTime()
+
+      if (!Number.isFinite(blockEndAt) || blockEndAt <= Date.now()) {
+        return nearest
+      }
+
+      return nearest === null ? blockEndAt : Math.min(nearest, blockEndAt)
+    }, null)
+
+    if (nearestBlockEndAt === null) {
+      return undefined
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      loadUsers().catch(() => undefined)
+    }, Math.max(1000, nearestBlockEndAt - Date.now() + 1000))
+
+    return () => window.clearTimeout(timeoutId)
+  }, [users])
+
   const filteredUsers = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
 
@@ -115,7 +195,7 @@ export function UsersPage() {
         email: payload.email,
         roleId: role?.id,
         status: payload.status,
-        password: 'Dispatcher1!',
+        password: payload.password,
       },
     })
     await loadUsers()
@@ -132,6 +212,8 @@ export function UsersPage() {
       json: {
         fullName: payload.fullName,
         email: payload.email,
+        newPassword: payload.newPassword,
+        oldPassword: payload.oldPassword,
         roleId: role?.id,
         status: payload.status,
       },
@@ -162,9 +244,13 @@ export function UsersPage() {
   }
 
   async function handleBlockToggle(user: SystemUser) {
-    await updateUserAccount(user, {
-      accountStatus: user.accountStatus === 'blocked' ? 'active' : 'blocked',
-    })
+    if (user.accountStatus === 'blocked' || user.status === 'temporarily-blocked') {
+      await apiFetch(`/users/${user.id}/unblock`, { method: 'POST' })
+      await loadUsers()
+      return
+    }
+
+    await updateUserAccount(user, { accountStatus: 'blocked' })
   }
 
   async function handleDeleteUser(user: SystemUser) {
