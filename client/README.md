@@ -1,75 +1,41 @@
-# React + TypeScript + Vite
+# ASCM Brest Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite клиент системы мониторинга электросетевой инфраструктуры.
 
-Currently, two official plugins are available:
+## Стек
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React 19 + TypeScript
+- Vite
+- React Router
+- Tailwind CSS
+- Chart.js для графиков
+- Leaflet для карты
+- lucide-react для иконок
 
-## React Compiler
+## Структура
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+src/app/       # роутинг и общий layout
+src/pages/     # страницы приложения
+src/widgets/   # крупные экраны и рабочие блоки
+src/features/  # сценарии пользователя
+src/entities/  # доменные типы
+src/shared/    # api-клиент, ui-kit, config, утилиты
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Личный кабинет
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- верхние вкладки: `Профиль и настройки`, `Рабочий пульт`, `Умная лента`, `Мини-календарь`;
+- внутри профиля: мои ремонты, персональные настройки, избранное и роль;
+- персональные настройки используют кастомные селекты и grouped-секции `Аварии`, `Ремонты`, `Устройства`;
+- `Рабочий пульт` собран как набор рабочих виджетов: метрики смены, ближайший ремонт, быстрые действия, график статусов;
+- `Умная лента` показывает уведомления в реальном времени и фильтруется по типам событий;
+- `Мини-календарь` показывает компактную шкалу смен и ремонтных работ.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Запуск
 
+```bash
+npm run dev
 ```
+
+Клиент ожидает API на `http://localhost:4000`.
