@@ -1,5 +1,5 @@
 export type EventSeverity = 'Авария' | 'Связь' | 'Аутентификация'
-export type EventStatus = 'Активна' | 'Закрыта' | 'Подтверждена'
+export type EventStatus = 'Активна' | 'Закрыта' | 'Принята'
 
 export type AlarmTimelineItem = {
   id: string
@@ -9,13 +9,14 @@ export type AlarmTimelineItem = {
   date: string
   actor: string
   role: string
-  status: 'created' | 'confirmed' | 'assigned' | 'closed'
+  status: 'created' | 'confirmed' | 'assigned' | 'closed' | 'priority_changed'
 }
 
 export type SystemEvent = {
   id: string
   time: string
   date: string
+  occurredAt?: string
   lastActionAt?: string
   lastActionDate?: string
   lastActionTime?: string
@@ -46,7 +47,7 @@ export const systemEvents: SystemEvent[] = [
     deviceLabel: 'Устройство:',
     deviceValue: 'ПС-05',
     description: 'Диспетчер взял аварию в работу',
-    status: 'Подтверждена',
+    status: 'Принята',
     userLine: 'Пользователь: Иванов А.П.',
     timeline: [
       {

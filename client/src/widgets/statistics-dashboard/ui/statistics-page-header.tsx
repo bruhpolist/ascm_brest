@@ -1,5 +1,8 @@
 import { Download, RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { ExportFormatModal, type ExportFormat } from '../../../shared/ui/export-format-modal'
+import { exportStatisticsOverview } from '../lib/statistics-export'
 
 type StatisticsPageHeaderProps = {
   actions?: ReactNode
@@ -23,6 +26,13 @@ export function StatisticsPageHeader({
   subtitle = formatCurrentDate(),
   title = 'Обзор системы',
 }: StatisticsPageHeaderProps) {
+  const [isExportModalOpen, setExportModalOpen] = useState(false)
+
+  function handleExport(format: ExportFormat) {
+    exportStatisticsOverview(format)
+    setExportModalOpen(false)
+  }
+
   return (
     <header className="statistics-page-header">
       <div>
@@ -33,7 +43,7 @@ export function StatisticsPageHeader({
       <div className="statistics-page-header__actions">
         {actions ?? (
           <>
-            <button className="statistics-button statistics-button--secondary" type="button">
+            <button className="statistics-button statistics-button--secondary" onClick={() => setExportModalOpen(true)} type="button">
               <Download aria-hidden="true" size={16} strokeWidth={2} />
               <span>Экспорт данных</span>
             </button>
@@ -44,6 +54,13 @@ export function StatisticsPageHeader({
           </>
         )}
       </div>
+
+      <ExportFormatModal
+        description="Скачать сводку статистики, прогнозы и показатели оборудования."
+        isOpen={isExportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        onSelect={handleExport}
+      />
     </header>
   )
 }

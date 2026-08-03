@@ -159,6 +159,16 @@ alter table logs add column if not exists status text not null default 'success'
 alter table logs add column if not exists denial_reason text;
 alter table logs add column if not exists denial_reason_code text;
 alter table logs add column if not exists details jsonb not null default '{}'::jsonb;
+alter table logs add column if not exists scope text not null default 'audit';
+
+update logs
+set scope = 'auth'
+where entity_type = 'auth';
+
+update logs
+set scope = 'audit'
+where entity_type <> 'auth'
+  and (scope not in ('auth', 'audit') or scope is null);
 
 alter table security_settings add column if not exists allowed_email_domain text not null default '';
 
@@ -190,6 +200,10 @@ create table if not exists alarms (
 );
 
 alter table alarms add column if not exists priority text not null default 'Средняя';
+
+update alarms
+set status = 'Принята'
+where status = 'Подтверждена';
 
 update alarms
 set priority = case
@@ -244,6 +258,133 @@ create table if not exists repairs (
 
 create index if not exists repairs_status_idx on repairs(status);
 create index if not exists repairs_planned_date_idx on repairs(planned_date);
+
+create table if not exists repair_comments (
+  id uuid primary key default gen_random_uuid(),
+  repair_id uuid not null references repairs(id) on delete cascade,
+  author_user_id uuid references users(id) on delete set null,
+  author_name text not null,
+  message text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists repair_comments_repair_id_idx
+on repair_comments(repair_id, created_at);
+
+create table if not exists notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade,
+  alarm_id uuid references alarms(id) on delete cascade,
+  repair_id uuid references repairs(id) on delete cascade,
+  log_id uuid references logs(id) on delete set null,
+  type text not null,
+  title text not null,
+  message text not null,
+  priority text not null default 'Средняя',
+  status text not null default 'unread',
+  payload jsonb not null default '{}'::jsonb,
+  read_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint notifications_type_check check (type in (
+    'alarm_created',
+    'alarm_updated',
+    'alarm_priority_changed',
+    'repair_assigned',
+    'repair_status_changed',
+    'repair_comment',
+    'audit_device_action',
+    'backup_failed',
+    'system'
+  )),
+  constraint notifications_priority_check check (priority in ('Критичная', 'Высокая', 'Средняя', 'Низкая')),
+  constraint notifications_status_check check (status in ('unread', 'read', 'archived'))
+);
+
+create index if not exists notifications_user_created_at_idx
+on notifications(user_id, created_at desc);
+
+create index if not exists notifications_alarm_id_idx
+on notifications(alarm_id, created_at desc);
+
+create index if not exists notifications_repair_id_idx
+on notifications(repair_id, created_at desc);
+
+create table if not exists user_notification_settings (
+  user_id uuid primary key references users(id) on delete cascade,
+  enabled boolean not null default true,
+  alarm_priorities text[] not null default array['Критичная', 'Высокая']::text[],
+  notify_new_alarms boolean not null default true,
+  notify_alarm_updates boolean not null default true,
+  notify_assigned_repairs boolean not null default true,
+  notify_repair_comments boolean not null default true,
+  notify_repair_status_changes boolean not null default true,
+  notify_audit_device_actions boolean not null default false,
+  quiet_hours_enabled boolean not null default false,
+  quiet_hours_start time not null default '22:00',
+  quiet_hours_end time not null default '07:00',
+  channel_in_app boolean not null default true,
+  subscribed_alarm_ids uuid[] not null default '{}'::uuid[],
+  subscribed_device_ids uuid[] not null default '{}'::uuid[],
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  constraint user_notification_settings_alarm_priorities_check check (
+    alarm_priorities <@ array['Критичная', 'Высокая', 'Средняя', 'Низкая']::text[]
+  )
+);
+
+create table if not exists user_workspace_settings (
+  user_id uuid primary key references users(id) on delete cascade,
+  shift_start time not null default '08:00',
+  shift_end time not null default '20:00',
+  work_days smallint[] not null default array[1, 2, 3, 4, 5]::smallint[],
+  shift_event_priorities text[] not null default array['Критичная', 'Высокая']::text[],
+  shift_only_my_repairs boolean not null default false,
+  shift_only_my_alarms boolean not null default false,
+  repairs_show_mine_first boolean not null default true,
+  repairs_auto_filter_in_progress boolean not null default false,
+  repairs_hide_completed_older_than_days integer not null default 30,
+  repairs_comment_template text not null default '',
+  repairs_start_notifications_enabled boolean not null default false,
+  repairs_notify_before_minutes integer not null default 10,
+  repairs_notification_scope text not null default 'mine',
+  alarms_default_sort text not null default 'criticality',
+  alarms_auto_refresh boolean not null default true,
+  alarms_critical_sound boolean not null default true,
+  alarms_close_confirmation text not null default 'critical',
+  alarms_expand_timeline boolean not null default false,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  constraint user_workspace_settings_work_days_check check (
+    work_days <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]
+  ),
+  constraint user_workspace_settings_shift_event_priorities_check check (
+    shift_event_priorities <@ array['Критичная', 'Высокая', 'Средняя', 'Низкая']::text[]
+  ),
+  constraint user_workspace_settings_repairs_hide_days_check check (
+    repairs_hide_completed_older_than_days between 0 and 365
+  ),
+  constraint user_workspace_settings_repairs_notify_before_check check (
+    repairs_notify_before_minutes in (10, 20, 30)
+  ),
+  constraint user_workspace_settings_repairs_notification_scope_check check (
+    repairs_notification_scope in ('all', 'mine')
+  ),
+  constraint user_workspace_settings_alarms_default_sort_check check (
+    alarms_default_sort in ('criticality', 'time', 'status')
+  ),
+  constraint user_workspace_settings_alarms_close_confirmation_check check (
+    alarms_close_confirmation in ('always', 'critical')
+  )
+);
+
+alter table user_workspace_settings
+add column if not exists repairs_start_notifications_enabled boolean not null default false;
+
+alter table user_workspace_settings
+add column if not exists repairs_notify_before_minutes integer not null default 10;
+
+alter table user_workspace_settings
+add column if not exists repairs_notification_scope text not null default 'mine';
 
 create table if not exists warnings (
   id uuid primary key default gen_random_uuid(),
@@ -318,6 +459,14 @@ set full_name = excluded.full_name,
     last_login_at = excluded.last_login_at,
     password_hash = coalesce(users.password_hash, excluded.password_hash),
     updated_at = now();
+
+insert into user_notification_settings (user_id)
+select id from users
+on conflict (user_id) do nothing;
+
+insert into user_workspace_settings (user_id)
+select id from users
+on conflict (user_id) do nothing;
 
 insert into warnings (external_key, severity, title, event_time, description, equipment, location, actions, active, resolved_at)
 values
@@ -399,83 +548,83 @@ insert into alarms (
 values
   (
     'alarm-confirmed',
-    'АВАРИЯ ПОДТВЕРЖДЕНА ДИСПЕТЧЕРОМ',
+    'Таймаут соединения с устройством',
     'Авария',
-    'blue',
-    'Средняя',
+    'yellow',
+    'Высокая',
     'Устройство:',
-    'ПС-05',
+    'ПС-09',
+    'Параметр: Связь с устройством',
+    'Устройство не отвечает в течение 30 секунд.',
+    'Принята',
     null,
-    'Диспетчер взял аварию в работу',
-    'Подтверждена',
-    null,
-    now() - interval '2 hours',
-    now() - interval '2 hours',
+    now() - interval '3 hours 5 minutes',
+    now() - interval '2 hours 55 minutes',
     null
   ),
   (
     'new-critical-alarm',
-    'НОВАЯ АВАРИЯ',
+    'Низкое давление масла в трансформаторе',
     'Авария',
     'red',
     'Критичная',
     'Устройство:',
-    'ПС-05',
-    'Параметр: Температура трансформатора 95°C (порог: 85°C)',
-    'Превышение температурного порога',
+    'ПС-08',
+    'Параметр: Давление масла 0.15 МПа (порог: 0.2 МПа)',
+    'Давление 0.15 МПа, порог: 0.2 МПа. Риск выхода трансформатора из строя.',
     'Активна',
     'Не подтверждена',
-    now() - interval '4 hours',
+    now() - interval '2 hours 5 minutes',
     null,
     null
   ),
   (
     'device-temp',
-    'НОВАЯ АВАРИЯ',
+    'Превышение температуры трансформатора',
     'Авария',
     'red',
     'Критичная',
     'Устройство:',
     'ПС-05',
-    'Параметр: Температура трансформатора 95°C (порог: 85°C)',
-    'Превышение температурного порога',
+    'Параметр: Температура трансформатора 90°C (порог: 87°C)',
+    'Температура 90°C, допустимый порог: 87°C.',
     'Активна',
     'Не подтверждена',
-    now() - interval '5 hours',
+    now() - interval '6 hours 15 minutes',
     null,
     null
   ),
   (
     'voltage-cleared',
-    'АВАРИЯ ЗАКРЫТА АВТОМАТИЧЕСКИ',
+    'Перегрузка распределительной шины',
     'Авария',
-    'green',
+    'blue',
     'Средняя',
     'Устройство:',
     'ПС-03',
-    'Параметр: Напряжение',
-    'Параметры вернулись в норму',
-    'Закрыта',
+    'Параметр: Нагрузка распределительной шины',
+    'Нагрузка достигла 91% от номинальной мощности.',
+    'Принята',
     null,
-    now() - interval '8 hours',
-    null,
-    now() - interval '8 hours'
+    now() - interval '1 hour 50 minutes',
+    now() - interval '1 hour 40 minutes',
+    null
   ),
   (
     'voltage-spike',
-    'НОВАЯ АВАРИЯ',
+    'Нестабильное напряжение питания',
     'Авария',
-    'green',
-    'Средняя',
+    'yellow',
+    'Высокая',
     'Устройство:',
-    'ПС-03',
-    'Параметр: Напряжение 240В (порог: 220В ±10%)',
-    'Кратковременное превышение напряжения',
-    'Закрыта',
+    'ПС-11',
+    'Параметр: Напряжение питания 9.8 кВ (норма: 10.0–10.5 кВ)',
+    'Напряжение 9.8 кВ при норме 10.0–10.5 кВ. Отклонение -2%.',
+    'Активна',
+    'Не подтверждена',
+    now() - interval '5 hours 35 minutes',
     null,
-    now() - interval '8 hours 5 minutes',
-    null,
-    now() - interval '8 hours'
+    null
   )
 on conflict (external_key) do update
 set title = excluded.title,
@@ -489,9 +638,22 @@ set title = excluded.title,
     status = excluded.status,
     acknowledgement = excluded.acknowledgement,
     occurred_at = excluded.occurred_at,
-    confirmed_at = coalesce(alarms.confirmed_at, excluded.confirmed_at),
-    closed_at = coalesce(alarms.closed_at, excluded.closed_at),
+    confirmed_at = excluded.confirmed_at,
+    closed_at = excluded.closed_at,
     updated_at = now();
+
+delete from alarm_timeline
+where alarm_id in (
+  select id
+  from alarms
+  where external_key in (
+    'alarm-confirmed',
+    'new-critical-alarm',
+    'device-temp',
+    'voltage-cleared',
+    'voltage-spike'
+  )
+);
 
 with alarm_refs as (
   select id, external_key from alarms
@@ -518,22 +680,22 @@ values
     'alarm-confirmed-created',
     'created',
     'Авария создана',
-    'Зафиксировано превышение температурного порога трансформатора.',
+    'Зафиксирован таймаут соединения с устройством ПС-09.',
     null,
     'АСЦМ',
     'Система мониторинга',
-    now() - interval '4 hours'
+    now() - interval '3 hours 5 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'alarm-confirmed'),
     'alarm-confirmed-confirmed',
     'confirmed',
     'Подтверждена диспетчером',
-    'Диспетчер проверил параметры и подтвердил аварийное состояние.',
+    'Диспетчер принял аварию в работу.',
     (select id from user_refs where full_name = 'Иванов Алексей Петрович'),
     'Иванов А.П.',
     'Диспетчер',
-    now() - interval '2 hours'
+    now() - interval '2 hours 55 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'alarm-confirmed'),
@@ -544,76 +706,67 @@ values
     (select id from user_refs where full_name = 'Иванов Алексей Петрович'),
     'Иванов А.П.',
     'Диспетчер',
-    now() - interval '1 hour 59 minutes'
+    now() - interval '2 hours 54 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'new-critical-alarm'),
     'new-critical-alarm-created',
     'created',
     'Авария создана',
-    'Температура трансформатора достигла 95°C при пороге 85°C.',
+    'Давление масла в трансформаторе снизилось до 0.15 МПа.',
     null,
     'АСЦМ',
     'Система мониторинга',
-    now() - interval '4 hours'
+    now() - interval '2 hours 5 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'device-temp'),
     'device-temp-created',
     'created',
     'Авария создана',
-    'Зафиксировано превышение температурного порога на ПС-05.',
+    'Температура трансформатора достигла 90°C при допустимом пороге 87°C.',
     null,
     'АСЦМ',
     'Система мониторинга',
-    now() - interval '5 hours'
+    now() - interval '6 hours 15 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'voltage-cleared'),
     'voltage-cleared-created',
     'created',
     'Авария создана',
-    'Напряжение вышло за допустимый диапазон.',
+    'Нагрузка распределительной шины достигла 91% от номинальной мощности.',
     null,
     'АСЦМ',
     'Система мониторинга',
-    now() - interval '8 hours 5 minutes'
+    now() - interval '1 hour 50 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'voltage-cleared'),
-    'voltage-cleared-closed',
-    'closed',
-    'Закрыта автоматически',
-    'Параметры вернулись в норму без вмешательства диспетчера.',
-    null,
-    'АСЦМ',
-    'Система мониторинга',
-    now() - interval '8 hours'
+    'voltage-cleared-confirmed',
+    'confirmed',
+    'Подтверждена диспетчером',
+    'Диспетчер принял аварию в работу.',
+    (select id from user_refs where full_name = 'Козлов Дмитрий Иванович'),
+    'Козлов Д.И.',
+    'Диспетчер',
+    now() - interval '1 hour 40 minutes'
   ),
   (
     (select id from alarm_refs where external_key = 'voltage-spike'),
     'voltage-spike-created',
     'created',
     'Авария создана',
-    'Напряжение достигло 240В при допустимом диапазоне 220В ±10%.',
+    'Напряжение питания снизилось до 9.8 кВ при норме 10.0–10.5 кВ.',
     null,
     'АСЦМ',
     'Система мониторинга',
-    now() - interval '8 hours 5 minutes'
-  ),
-  (
-    (select id from alarm_refs where external_key = 'voltage-spike'),
-    'voltage-spike-closed',
-    'closed',
-    'Закрыта автоматически',
-    'Кратковременное превышение завершилось, параметры стабилизировались.',
-    null,
-    'АСЦМ',
-    'Система мониторинга',
-    now() - interval '8 hours'
+    now() - interval '5 hours 35 minutes'
   )
 on conflict (external_key) do update
-set title = excluded.title,
+set alarm_id = excluded.alarm_id,
+    action = excluded.action,
+    title = excluded.title,
     description = excluded.description,
     actor_user_id = excluded.actor_user_id,
     actor_name = excluded.actor_name,
@@ -765,25 +918,25 @@ set substation = excluded.substation,
     comments_count = excluded.comments_count,
     updated_at = now();
 
-insert into logs (audit_number, actor_login, entity_type, action, message, object_name, ip_address, status, severity, created_at)
+insert into logs (audit_number, actor_login, entity_type, action, message, object_name, ip_address, status, severity, scope, created_at)
 values
-  (1397, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2036)', 'ТП №4 г. Брест (адрес 2036)', '192.168.10.111', 'success', 'success', '2026-07-16 14:56:00+03'),
-  (1396, 'admin', 'device', 'Отключение', 'Отключение: ТП №4 г. Брест (адрес 2035)', 'ТП №4 г. Брест (адрес 2035)', '192.168.10.111', 'success', 'success', '2026-07-16 14:48:24+03'),
-  (1395, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2032)', 'ТП №4 г. Брест (адрес 2032)', '192.168.10.111', 'success', 'success', '2026-07-16 04:46:31+03'),
-  (1394, 'admin', 'device', 'Включение', 'Включение: ТП №2 г. Брест (адрес 2036)', 'ТП №2 г. Брест (адрес 2036)', '192.168.10.111', 'success', 'success', '2026-07-16 04:41:18+03'),
-  (1393, 'admin', 'device', 'Включение', 'Включение: ТП №2 г. Брест (адрес 2032)', 'ТП №2 г. Брест (адрес 2032)', '192.168.10.111', 'success', 'success', '2026-07-16 03:59:33+03'),
-  (1392, 'admin', 'device', 'Отключение', 'Отключение: ТП №2 г. Брест (адрес 2031)', 'ТП №2 г. Брест (адрес 2031)', '192.168.10.111', 'success', 'success', '2026-07-16 01:12:15+03'),
-  (1391, 'admin', 'device', 'Отключение', 'Отключение: ТП №4 г. Брест (адрес 2031)', 'ТП №4 г. Брест (адрес 2031)', '192.168.10.111', 'success', 'success', '2026-07-16 00:58:10+03'),
-  (1390, 'admin', 'device', 'Отключение', 'Отключение: ТП №2 г. Брест (адрес 2035)', 'ТП №2 г. Брест (адрес 2035)', '192.168.10.111', 'success', 'success', '2026-07-16 00:51:30+03'),
-  (1389, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2040)', 'ТП №4 г. Брест (адрес 2040)', '192.168.10.111', 'success', 'success', '2026-07-14 01:56:26+03'),
-  (1388, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2036)', 'ТП №4 г. Брест (адрес 2036)', '192.168.10.111', 'success', 'success', '2026-07-14 01:56:21+03'),
-  (1387, 'admin', 'device', 'Включение', 'Включение: ТП №1 г. Брест (адрес 2032)', 'ТП №1 г. Брест (адрес 2032)', '192.168.10.111', 'success', 'success', '2026-07-14 01:56:01+03'),
-  (1386, 'admin', 'device', 'Отключение', 'Отключение: ТП №1 г. Брест (адрес 2031)', 'ТП №1 г. Брест (адрес 2031)', '192.168.10.111', 'success', 'success', '2026-07-14 01:37:25+03'),
-  (1385, 'admin', 'device', 'Отключение', 'Отключение: ТП №4 г. Брест (адрес 2039)', 'ТП №4 г. Брест (адрес 2039)', '192.168.10.111', 'success', 'success', '2026-07-14 00:50:33+03'),
-  (1384, 'gai', 'device', 'Редактирование параметра', 'Редактирование параметра: 0,6 кВ запасной выключатель (ЗВ) ячейка №1', '0,6 кВ запасной выключатель (ЗВ) ячейка №1', '192.168.10.112', 'success', 'success', '2026-07-13 18:42:10+03'),
-  (1383, 'smart_city', 'substation', 'Редактирование подстанции', 'Редактирование подстанции: ТП №4 г. Брест (адрес 2036)', 'ТП №4 г. Брест (адрес 2036)', '192.168.10.113', 'success', 'success', '2026-07-13 17:15:45+03'),
-  (1382, 'admin', 'device', 'Создание устройства', 'Создание устройства: 0,6 кВ катодный выключатель №1 (КВ 1) ячейка №1', '0,6 кВ катодный выключатель №1 (КВ 1) ячейка №1', '192.168.10.111', 'success', 'success', '2026-07-12 10:22:00+03'),
-  (1381, 'gai', 'device', 'Удаление устройства', 'Удаление устройства: 0,6 кВ линейный выключатель (ЛВ 2) ячейка №2, Ф-32', '0,6 кВ линейный выключатель (ЛВ 2) ячейка №2, Ф-32', '192.168.10.112', 'success', 'success', '2026-07-11 09:18:30+03')
+  (1397, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2036)', 'ТП №4 г. Брест (адрес 2036)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 14:56:00+03'),
+  (1396, 'admin', 'device', 'Отключение', 'Отключение: ТП №4 г. Брест (адрес 2035)', 'ТП №4 г. Брест (адрес 2035)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 14:48:24+03'),
+  (1395, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2032)', 'ТП №4 г. Брест (адрес 2032)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 04:46:31+03'),
+  (1394, 'admin', 'device', 'Включение', 'Включение: ТП №2 г. Брест (адрес 2036)', 'ТП №2 г. Брест (адрес 2036)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 04:41:18+03'),
+  (1393, 'admin', 'device', 'Включение', 'Включение: ТП №2 г. Брест (адрес 2032)', 'ТП №2 г. Брест (адрес 2032)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 03:59:33+03'),
+  (1392, 'admin', 'device', 'Отключение', 'Отключение: ТП №2 г. Брест (адрес 2031)', 'ТП №2 г. Брест (адрес 2031)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 01:12:15+03'),
+  (1391, 'admin', 'device', 'Отключение', 'Отключение: ТП №4 г. Брест (адрес 2031)', 'ТП №4 г. Брест (адрес 2031)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 00:58:10+03'),
+  (1390, 'admin', 'device', 'Отключение', 'Отключение: ТП №2 г. Брест (адрес 2035)', 'ТП №2 г. Брест (адрес 2035)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-16 00:51:30+03'),
+  (1389, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2040)', 'ТП №4 г. Брест (адрес 2040)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-14 01:56:26+03'),
+  (1388, 'admin', 'device', 'Включение', 'Включение: ТП №4 г. Брест (адрес 2036)', 'ТП №4 г. Брест (адрес 2036)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-14 01:56:21+03'),
+  (1387, 'admin', 'device', 'Включение', 'Включение: ТП №1 г. Брест (адрес 2032)', 'ТП №1 г. Брест (адрес 2032)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-14 01:56:01+03'),
+  (1386, 'admin', 'device', 'Отключение', 'Отключение: ТП №1 г. Брест (адрес 2031)', 'ТП №1 г. Брест (адрес 2031)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-14 01:37:25+03'),
+  (1385, 'admin', 'device', 'Отключение', 'Отключение: ТП №4 г. Брест (адрес 2039)', 'ТП №4 г. Брест (адрес 2039)', '192.168.10.111', 'success', 'success', 'audit', '2026-07-14 00:50:33+03'),
+  (1384, 'gai', 'device', 'Редактирование параметра', 'Редактирование параметра: 0,6 кВ запасной выключатель (ЗВ) ячейка №1', '0,6 кВ запасной выключатель (ЗВ) ячейка №1', '192.168.10.112', 'success', 'success', 'audit', '2026-07-13 18:42:10+03'),
+  (1383, 'smart_city', 'substation', 'Редактирование подстанции', 'Редактирование подстанции: ТП №4 г. Брест (адрес 2036)', 'ТП №4 г. Брест (адрес 2036)', '192.168.10.113', 'success', 'success', 'audit', '2026-07-13 17:15:45+03'),
+  (1382, 'admin', 'device', 'Создание устройства', 'Создание устройства: 0,6 кВ катодный выключатель №1 (КВ 1) ячейка №1', '0,6 кВ катодный выключатель №1 (КВ 1) ячейка №1', '192.168.10.111', 'success', 'success', 'audit', '2026-07-12 10:22:00+03'),
+  (1381, 'gai', 'device', 'Удаление устройства', 'Удаление устройства: 0,6 кВ линейный выключатель (ЛВ 2) ячейка №2, Ф-32', '0,6 кВ линейный выключатель (ЛВ 2) ячейка №2, Ф-32', '192.168.10.112', 'success', 'success', 'audit', '2026-07-11 09:18:30+03')
 on conflict (audit_number) where audit_number is not null do update
 set actor_login = excluded.actor_login,
     entity_type = excluded.entity_type,
@@ -793,6 +946,7 @@ set actor_login = excluded.actor_login,
     ip_address = excluded.ip_address,
     status = excluded.status,
     severity = excluded.severity,
+    scope = excluded.scope,
     created_at = excluded.created_at;
 `
 

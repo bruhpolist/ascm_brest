@@ -1,70 +1,147 @@
-import { figmaAssets } from '../../../shared/config/figma-assets'
+import { ChevronDown, Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 type EventsFiltersProps = {
+  device: string
+  period: string
   query: string
-  type: string
+  setDevice: (value: string) => void
+  setPeriod: (value: string) => void
   setQuery: (value: string) => void
   setType: (value: string) => void
+  setUser: (value: string) => void
+  type: string
+  user: string
 }
 
-const compactFields = [
-  { label: 'Период', value: 'За сегодня' },
-  { label: 'Устройство', value: 'Все устройства' },
-  { label: 'Пользователь', value: 'Все пользователи' },
-] as const
+type FilterOption = {
+  label: string
+  value: string
+}
+
+const periodOptions: FilterOption[] = [
+  { label: 'За сегодня', value: 'today' },
+  { label: 'Последние 7 дней', value: '7d' },
+  { label: 'Последние 30 дней', value: '30d' },
+  { label: 'За всё время', value: 'all' },
+]
+
+const typeOptions: FilterOption[] = [
+  { label: 'Все', value: 'Все' },
+  { label: 'Авария', value: 'Авария' },
+  { label: 'Связь', value: 'Связь' },
+]
+
+const deviceOptions: FilterOption[] = [
+  { label: 'Все устройства', value: 'all' },
+  { label: 'ПС-03', value: 'ПС-03' },
+  { label: 'ПС-05', value: 'ПС-05' },
+  { label: 'ПС-08', value: 'ПС-08' },
+  { label: 'ПС-09', value: 'ПС-09' },
+  { label: 'ПС-11', value: 'ПС-11' },
+]
+
+const userOptions: FilterOption[] = [
+  { label: 'Все пользователи', value: 'all' },
+  { label: 'Администратор', value: 'Администратор' },
+  { label: 'Диспетчер', value: 'Диспетчер' },
+  { label: 'Система мониторинга', value: 'Система мониторинга' },
+]
+
+function EventsFilterSelect({
+  label,
+  onChange,
+  options,
+  value,
+}: {
+  label: string
+  onChange: (value: string) => void
+  options: FilterOption[]
+  value: string
+}) {
+  const [isOpen, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const selectedLabel = options.find((option) => option.value === value)?.label ?? options[0]?.label ?? ''
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown)
+    return () => window.removeEventListener('pointerdown', handlePointerDown)
+  }, [isOpen])
+
+  return (
+    <div className="events-filter-field" ref={rootRef}>
+      <span>{label}</span>
+      <button
+        aria-expanded={isOpen}
+        className={isOpen ? 'events-filter-select events-filter-select--open' : 'events-filter-select'}
+        onClick={() => setOpen((current) => !current)}
+        type="button"
+      >
+        <em>{selectedLabel}</em>
+        <ChevronDown aria-hidden="true" size={16} strokeWidth={2} />
+      </button>
+
+      {isOpen ? (
+        <div className="events-filter-menu">
+          {options.map((option) => (
+            <button
+              className={option.value === value ? 'events-filter-menu__option events-filter-menu__option--active' : 'events-filter-menu__option'}
+              key={option.value}
+              onClick={() => {
+                onChange(option.value)
+                setOpen(false)
+              }}
+              type="button"
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 export function EventsFilters({
+  device,
+  period,
   query,
-  type,
+  setDevice,
+  setPeriod,
   setQuery,
   setType,
+  setUser,
+  type,
+  user,
 }: EventsFiltersProps) {
   return (
     <section className="events-filters">
       <div className="events-filters__title">Фильтры и поиск</div>
 
       <div className="events-filters__grid">
-        <label className="events-filters__field">
-          <span>{compactFields[0].label}</span>
-          <button className="events-filters__button" type="button">
-            <span>{compactFields[0].value}</span>
-            <img alt="" src={figmaAssets.filters.chevron} />
-          </button>
-        </label>
-
-        <label className="events-filters__field">
-          <span>Тип событий</span>
-          <select
-            className="events-filters__select"
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="Все">Все</option>
-            <option value="Авария">Авария</option>
-            <option value="Связь">Связь</option>
-            <option value="Аутентификация">Аутентификация</option>
-          </select>
-        </label>
-
-        {compactFields.slice(1).map((field) => (
-          <label className="events-filters__field" key={field.label}>
-            <span>{field.label}</span>
-            <button className="events-filters__button" type="button">
-              <span>{field.value}</span>
-              <img alt="" src={figmaAssets.filters.chevron} />
-            </button>
-          </label>
-        ))}
+        <EventsFilterSelect label="Период" onChange={setPeriod} options={periodOptions} value={period} />
+        <EventsFilterSelect label="Тип событий" onChange={setType} options={typeOptions} value={type} />
+        <EventsFilterSelect label="Устройство" onChange={setDevice} options={deviceOptions} value={device} />
+        <EventsFilterSelect label="Пользователь" onChange={setUser} options={userOptions} value={user} />
       </div>
 
-      <label className="events-filters__search">
+      <label className="events-filter-search">
         <span>Поиск по тексту события</span>
-        <div className="events-filters__search-input">
-          <img alt="" src={figmaAssets.filters.search} />
+        <div className="events-filter-search__control">
+          <Search aria-hidden="true" size={18} strokeWidth={2} />
           <input
-            value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Введите текст для поиска..."
+            type="search"
+            value={query}
           />
         </div>
       </label>

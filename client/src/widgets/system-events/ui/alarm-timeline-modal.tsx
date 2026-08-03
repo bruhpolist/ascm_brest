@@ -13,6 +13,7 @@ const timelineLabels: Record<AlarmTimelineItem['status'], string> = {
   closed: 'Закрыта',
   confirmed: 'Подтверждена',
   created: 'Создана',
+  priority_changed: 'Приоритет',
 }
 
 export function AlarmTimelineModal({ event, onClose }: AlarmTimelineModalProps) {

@@ -14,7 +14,7 @@ import {
   validatePasswordPolicy,
 } from './auth.js'
 import { db } from './db.js'
-import { broadcastRealtime } from './realtime.js'
+import { broadcastRealtime, broadcastRealtimeToUser } from './realtime.js'
 
 export const apiRouter = Router()
 
@@ -162,6 +162,29 @@ function mapRepair(row: {
   }
 }
 
+function mapRepairComment(row: {
+  authorName: string
+  createdAt: string | Date
+  id: string
+  message: string
+}) {
+  const createdAt = row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt)
+
+  return {
+    authorName: row.authorName,
+    createdAt,
+    id: row.id,
+    message: row.message,
+    timeLabel: new Intl.DateTimeFormat('ru-RU', {
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      month: '2-digit',
+      timeZone: 'Europe/Minsk',
+    }).format(createdAt),
+  }
+}
+
 function mapWarning(row: {
   actions: string[] | null
   active: boolean
@@ -190,6 +213,283 @@ function mapWarning(row: {
     title: row.title,
     updatedAt: row.updatedAt,
   }
+}
+
+type NotificationSettingsRow = {
+  alarmPriorities: string[]
+  channelInApp: boolean
+  enabled: boolean
+  notifyAlarmUpdates: boolean
+  notifyAssignedRepairs: boolean
+  notifyAuditDeviceActions: boolean
+  notifyNewAlarms: boolean
+  notifyRepairComments: boolean
+  notifyRepairStatusChanges: boolean
+  quietHoursEnabled: boolean
+  quietHoursEnd: string
+  quietHoursStart: string
+  subscribedAlarmIds: string[]
+  subscribedDeviceIds: string[]
+}
+
+type WorkspaceSettingsRow = {
+  alarmsAutoRefresh: boolean
+  alarmsCloseConfirmation: string
+  alarmsCriticalSound: boolean
+  alarmsDefaultSort: string
+  alarmsExpandTimeline: boolean
+  repairsAutoFilterInProgress: boolean
+  repairsCommentTemplate: string
+  repairsHideCompletedOlderThanDays: number
+  repairsNotificationScope: string
+  repairsNotifyBeforeMinutes: number
+  repairsShowMineFirst: boolean
+  repairsStartNotificationsEnabled: boolean
+  shiftEnd: string
+  shiftEventPriorities: string[]
+  shiftOnlyMyAlarms: boolean
+  shiftOnlyMyRepairs: boolean
+  shiftStart: string
+  workDays: number[]
+}
+
+type NotificationRow = {
+  id: string
+  alarmId: string | null
+  repairId: string | null
+  title: string
+  message: string
+  priority: string
+  notificationType: string
+  status: string
+  createdAt: Date | string
+}
+
+const alarmPriorityOptions = ['Критичная', 'Высокая', 'Средняя', 'Низкая'] as const
+const alarmDefaultSortOptions = ['criticality', 'time', 'status'] as const
+const alarmCloseConfirmationOptions = ['always', 'critical'] as const
+const repairsNotifyBeforeOptions = [10, 20, 30] as const
+const repairsNotificationScopeOptions = ['all', 'mine'] as const
+
+function mapNotificationSettings(row: NotificationSettingsRow) {
+  return {
+    alarmPriorities: row.alarmPriorities,
+    channelInApp: row.channelInApp,
+    enabled: row.enabled,
+    notifyAlarmUpdates: row.notifyAlarmUpdates,
+    notifyAssignedRepairs: row.notifyAssignedRepairs,
+    notifyAuditDeviceActions: row.notifyAuditDeviceActions,
+    notifyNewAlarms: row.notifyNewAlarms,
+    notifyRepairComments: row.notifyRepairComments,
+    notifyRepairStatusChanges: row.notifyRepairStatusChanges,
+    quietHoursEnabled: row.quietHoursEnabled,
+    quietHoursEnd: normalizeRepairTime(row.quietHoursEnd),
+    quietHoursStart: normalizeRepairTime(row.quietHoursStart),
+    subscribedAlarmIds: row.subscribedAlarmIds,
+    subscribedDeviceIds: row.subscribedDeviceIds,
+  }
+}
+
+function parseBoolean(value: unknown, fallback: boolean) {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function parseUuidArray(value: unknown) {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is string => typeof item === 'string' && /^[0-9a-f-]{36}$/i.test(item))
+}
+
+function parseAlarmPriorities(value: unknown) {
+  if (!Array.isArray(value)) return ['Критичная', 'Высокая']
+  const priorities = value.filter((item): item is string => alarmPriorityOptions.includes(item as typeof alarmPriorityOptions[number]))
+  return priorities.length > 0 ? priorities : ['Критичная', 'Высокая']
+}
+
+function parseWorkDays(value: unknown) {
+  if (!Array.isArray(value)) return [1, 2, 3, 4, 5]
+  const days = value
+    .map((item) => Number(item))
+    .filter((item) => Number.isInteger(item) && item >= 1 && item <= 7)
+  return Array.from(new Set(days)).sort((a, b) => a - b)
+}
+
+function parseBoundedInteger(value: unknown, fallback: number, min: number, max: number) {
+  const numberValue = Number(value)
+  if (!Number.isInteger(numberValue)) return fallback
+  return Math.min(max, Math.max(min, numberValue))
+}
+
+function parseNumberEnum<const Option extends number>(
+  value: unknown,
+  options: readonly Option[],
+  fallback: Option,
+) {
+  const numberValue = Number(value)
+  return options.includes(numberValue as Option) ? numberValue as Option : fallback
+}
+
+function parseStringEnum<const Option extends string>(
+  value: unknown,
+  options: readonly Option[],
+  fallback: Option,
+) {
+  return typeof value === 'string' && options.includes(value as Option) ? value as Option : fallback
+}
+
+function parseQuietHoursTime(value: unknown, fallback: string) {
+  if (typeof value !== 'string') return fallback
+  const normalized = normalizeRepairTime(value)
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(normalized) ? normalized : fallback
+}
+
+function mapWorkspaceSettings(row: WorkspaceSettingsRow) {
+  return {
+    alarmsAutoRefresh: row.alarmsAutoRefresh,
+    alarmsCloseConfirmation: row.alarmsCloseConfirmation,
+    alarmsCriticalSound: row.alarmsCriticalSound,
+    alarmsDefaultSort: row.alarmsDefaultSort,
+    alarmsExpandTimeline: row.alarmsExpandTimeline,
+    repairsAutoFilterInProgress: row.repairsAutoFilterInProgress,
+    repairsCommentTemplate: row.repairsCommentTemplate,
+    repairsHideCompletedOlderThanDays: row.repairsHideCompletedOlderThanDays,
+    repairsNotificationScope: row.repairsNotificationScope,
+    repairsNotifyBeforeMinutes: row.repairsNotifyBeforeMinutes,
+    repairsShowMineFirst: row.repairsShowMineFirst,
+    repairsStartNotificationsEnabled: row.repairsStartNotificationsEnabled,
+    shiftEnd: normalizeRepairTime(row.shiftEnd),
+    shiftEventPriorities: row.shiftEventPriorities,
+    shiftOnlyMyAlarms: row.shiftOnlyMyAlarms,
+    shiftOnlyMyRepairs: row.shiftOnlyMyRepairs,
+    shiftStart: normalizeRepairTime(row.shiftStart),
+    workDays: row.workDays,
+  }
+}
+
+function mapNotification(row: NotificationRow) {
+  return {
+    id: row.id,
+    alarmId: row.alarmId,
+    repairId: row.repairId,
+    title: row.title,
+    message: row.message,
+    priority: row.priority,
+    notificationType: row.notificationType,
+    status: row.status,
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+  }
+}
+
+function broadcastLogsChanged(scope: 'auth' | 'audit') {
+  broadcastRealtime({ type: 'logs:changed', scope })
+}
+
+function broadcastAlarmDataChanged() {
+  broadcastRealtime({ type: 'alarms:changed' })
+  broadcastRealtime({ type: 'logs:changed', scope: 'audit' })
+  broadcastRealtime({ type: 'system-events:changed' })
+}
+
+async function createConfiguredNotifications({
+  alarmId = null,
+  message,
+  priority = 'Средняя',
+  repairId = null,
+  targetExecutorName = null,
+  title,
+  type,
+}: {
+  alarmId?: string | null
+  message: string
+  priority?: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая'
+  repairId?: string | null
+  targetExecutorName?: string | null
+  title: string
+  type: 'alarm_created' | 'alarm_updated' | 'alarm_priority_changed' | 'repair_assigned' | 'repair_status_changed' | 'repair_comment'
+}) {
+  const notifications = await db.query<NotificationRow & { userId: string }>(
+    `
+      insert into notifications (user_id, alarm_id, repair_id, type, title, message, priority)
+      select
+        u.id,
+        $1::uuid,
+        $2::uuid,
+        $3,
+        $4,
+        $5,
+        $6
+      from users u
+      join user_notification_settings s on s.user_id = u.id
+      where s.enabled
+        and s.channel_in_app
+        and (
+          not s.quiet_hours_enabled
+          or case
+            when s.quiet_hours_start <= s.quiet_hours_end then
+              (now() at time zone 'Europe/Minsk')::time not between s.quiet_hours_start and s.quiet_hours_end
+            else
+              (now() at time zone 'Europe/Minsk')::time > s.quiet_hours_end
+              and (now() at time zone 'Europe/Minsk')::time < s.quiet_hours_start
+          end
+        )
+        and (
+          ($3 = 'alarm_created' and s.notify_new_alarms and $6 = any(s.alarm_priorities))
+          or ($3 in ('alarm_updated', 'alarm_priority_changed') and s.notify_alarm_updates and $6 = any(s.alarm_priorities))
+          or (
+            $3 = 'repair_assigned'
+            and s.notify_assigned_repairs
+            and (
+              $7::text is null
+              or u.full_name = $7::text
+              or split_part(u.full_name, ' ', 1) || ' ' || left(split_part(u.full_name, ' ', 2), 1) || '.' || left(split_part(u.full_name, ' ', 3), 1) || '.' = $7::text
+            )
+          )
+          or (
+            $3 = 'repair_status_changed'
+            and s.notify_repair_status_changes
+            and (
+              $7::text is null
+              or u.full_name = $7::text
+              or split_part(u.full_name, ' ', 1) || ' ' || left(split_part(u.full_name, ' ', 2), 1) || '.' || left(split_part(u.full_name, ' ', 3), 1) || '.' = $7::text
+            )
+          )
+          or (
+            $3 = 'repair_comment'
+            and s.notify_repair_comments
+            and (
+              $7::text is null
+              or u.full_name = $7::text
+              or split_part(u.full_name, ' ', 1) || ' ' || left(split_part(u.full_name, ' ', 2), 1) || '.' || left(split_part(u.full_name, ' ', 3), 1) || '.' = $7::text
+            )
+          )
+        )
+      returning
+        user_id as "userId",
+        id,
+        alarm_id as "alarmId",
+        repair_id as "repairId",
+        title,
+        message,
+        priority,
+        type as "notificationType",
+        status,
+        created_at as "createdAt"
+    `,
+    [alarmId, repairId, type, title, message, priority, targetExecutorName],
+  )
+
+  await Promise.all(notifications.rows.map(async (notification) => {
+    const unread = await db.query<{ count: string }>(
+      `select count(*)::text as count from notifications where user_id = $1 and status = 'unread'`,
+      [notification.userId],
+    )
+
+    broadcastRealtimeToUser(notification.userId, {
+      type: 'notifications:new',
+      notification: mapNotification(notification),
+      unreadCount: Number(unread.rows[0]?.count ?? 0),
+      userId: notification.userId,
+    })
+  }))
 }
 
 async function writeAuthLog({
@@ -225,9 +525,10 @@ async function writeAuthLog({
         severity,
         denial_reason,
         denial_reason_code,
+        scope,
         created_at
       )
-      values ($1, $2, 'auth', $3, $4, 'Аккаунт', $5, $6, $7, $8, $9, now())
+      values ($1, $2, 'auth', $3, $4, 'Аккаунт', $5, $6, $7, $8, $9, 'auth', now())
     `,
     [
       userId,
@@ -241,6 +542,7 @@ async function writeAuthLog({
       denialReasonCode,
     ],
   )
+  broadcastLogsChanged('auth')
 }
 
 apiRouter.post('/auth/register', async (req, res, next) => {
@@ -627,6 +929,422 @@ apiRouter.get('/profile', async (req, res, next) => {
   }
 })
 
+apiRouter.get('/profile/notification-settings', async (req, res, next) => {
+  try {
+    const result = await db.query<NotificationSettingsRow>(
+      `
+        insert into user_notification_settings (user_id)
+        values ($1)
+        on conflict (user_id) do update
+        set user_id = excluded.user_id
+        returning
+          enabled,
+          alarm_priorities as "alarmPriorities",
+          notify_new_alarms as "notifyNewAlarms",
+          notify_alarm_updates as "notifyAlarmUpdates",
+          notify_assigned_repairs as "notifyAssignedRepairs",
+          notify_repair_comments as "notifyRepairComments",
+          notify_repair_status_changes as "notifyRepairStatusChanges",
+          notify_audit_device_actions as "notifyAuditDeviceActions",
+          quiet_hours_enabled as "quietHoursEnabled",
+          quiet_hours_start as "quietHoursStart",
+          quiet_hours_end as "quietHoursEnd",
+          channel_in_app as "channelInApp",
+          subscribed_alarm_ids as "subscribedAlarmIds",
+          subscribed_device_ids as "subscribedDeviceIds"
+      `,
+      [req.authUser!.id],
+    )
+
+    res.json(mapNotificationSettings(result.rows[0]))
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.put('/profile/notification-settings', async (req, res, next) => {
+  try {
+    const payload = req.body as Record<string, unknown>
+    const settings = {
+      alarmPriorities: parseAlarmPriorities(payload.alarmPriorities),
+      channelInApp: parseBoolean(payload.channelInApp, true),
+      enabled: parseBoolean(payload.enabled, true),
+      notifyAlarmUpdates: parseBoolean(payload.notifyAlarmUpdates, true),
+      notifyAssignedRepairs: parseBoolean(payload.notifyAssignedRepairs, true),
+      notifyAuditDeviceActions: parseBoolean(payload.notifyAuditDeviceActions, false),
+      notifyNewAlarms: parseBoolean(payload.notifyNewAlarms, true),
+      notifyRepairComments: parseBoolean(payload.notifyRepairComments, true),
+      notifyRepairStatusChanges: parseBoolean(payload.notifyRepairStatusChanges, true),
+      quietHoursEnabled: parseBoolean(payload.quietHoursEnabled, false),
+      quietHoursEnd: parseQuietHoursTime(payload.quietHoursEnd, '07:00'),
+      quietHoursStart: parseQuietHoursTime(payload.quietHoursStart, '22:00'),
+      subscribedAlarmIds: parseUuidArray(payload.subscribedAlarmIds),
+      subscribedDeviceIds: parseUuidArray(payload.subscribedDeviceIds),
+    }
+
+    const result = await db.query<NotificationSettingsRow>(
+      `
+        insert into user_notification_settings (
+          user_id,
+          enabled,
+          alarm_priorities,
+          notify_new_alarms,
+          notify_alarm_updates,
+          notify_assigned_repairs,
+          notify_repair_comments,
+          notify_repair_status_changes,
+          notify_audit_device_actions,
+          quiet_hours_enabled,
+          quiet_hours_start,
+          quiet_hours_end,
+          channel_in_app,
+          subscribed_alarm_ids,
+          subscribed_device_ids
+        )
+        values ($1, $2, $3::text[], $4, $5, $6, $7, $8, $9, $10, $11::time, $12::time, $13, $14::uuid[], $15::uuid[])
+        on conflict (user_id) do update
+        set enabled = excluded.enabled,
+            alarm_priorities = excluded.alarm_priorities,
+            notify_new_alarms = excluded.notify_new_alarms,
+            notify_alarm_updates = excluded.notify_alarm_updates,
+            notify_assigned_repairs = excluded.notify_assigned_repairs,
+            notify_repair_comments = excluded.notify_repair_comments,
+            notify_repair_status_changes = excluded.notify_repair_status_changes,
+            notify_audit_device_actions = excluded.notify_audit_device_actions,
+            quiet_hours_enabled = excluded.quiet_hours_enabled,
+            quiet_hours_start = excluded.quiet_hours_start,
+            quiet_hours_end = excluded.quiet_hours_end,
+            channel_in_app = excluded.channel_in_app,
+            subscribed_alarm_ids = excluded.subscribed_alarm_ids,
+            subscribed_device_ids = excluded.subscribed_device_ids,
+            updated_at = now()
+        returning
+          enabled,
+          alarm_priorities as "alarmPriorities",
+          notify_new_alarms as "notifyNewAlarms",
+          notify_alarm_updates as "notifyAlarmUpdates",
+          notify_assigned_repairs as "notifyAssignedRepairs",
+          notify_repair_comments as "notifyRepairComments",
+          notify_repair_status_changes as "notifyRepairStatusChanges",
+          notify_audit_device_actions as "notifyAuditDeviceActions",
+          quiet_hours_enabled as "quietHoursEnabled",
+          quiet_hours_start as "quietHoursStart",
+          quiet_hours_end as "quietHoursEnd",
+          channel_in_app as "channelInApp",
+          subscribed_alarm_ids as "subscribedAlarmIds",
+          subscribed_device_ids as "subscribedDeviceIds"
+      `,
+      [
+        req.authUser!.id,
+        settings.enabled,
+        settings.alarmPriorities,
+        settings.notifyNewAlarms,
+        settings.notifyAlarmUpdates,
+        settings.notifyAssignedRepairs,
+        settings.notifyRepairComments,
+        settings.notifyRepairStatusChanges,
+        settings.notifyAuditDeviceActions,
+        settings.quietHoursEnabled,
+        settings.quietHoursStart,
+        settings.quietHoursEnd,
+        settings.channelInApp,
+        settings.subscribedAlarmIds,
+        settings.subscribedDeviceIds,
+      ],
+    )
+
+    await writeAuthLog({
+      action: 'login',
+      email: req.authUser!.email,
+      ipAddress: getClientIp(req),
+      message: 'Обновил настройки уведомлений',
+      userId: req.authUser!.id,
+    })
+    res.json(mapNotificationSettings(result.rows[0]))
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.get('/profile/notifications', async (req, res, next) => {
+  try {
+    const limit = Math.min(30, Math.max(1, Number(req.query.limit ?? 10) || 10))
+    const result = await db.query<NotificationRow>(
+      `
+        select
+          id,
+          alarm_id as "alarmId",
+          repair_id as "repairId",
+          title,
+          message,
+          priority,
+          type as "notificationType",
+          status,
+          created_at as "createdAt"
+        from notifications
+        where user_id = $1
+        order by created_at desc
+        limit $2
+      `,
+      [req.authUser!.id, limit],
+    )
+    const unread = await db.query<{ count: string }>(
+      `select count(*)::text as count from notifications where user_id = $1 and status = 'unread'`,
+      [req.authUser!.id],
+    )
+
+    res.json({
+      items: result.rows.map(mapNotification),
+      unreadCount: Number(unread.rows[0]?.count ?? 0),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.post('/profile/notifications/read', async (req, res, next) => {
+  try {
+    await db.query(
+      `
+        update notifications
+        set status = 'read',
+            read_at = coalesce(read_at, now())
+        where user_id = $1
+          and status = 'unread'
+      `,
+      [req.authUser!.id],
+    )
+
+    res.json({ unreadCount: 0 })
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.get('/profile/workspace-settings', async (req, res, next) => {
+  try {
+    const result = await db.query<WorkspaceSettingsRow>(
+      `
+        insert into user_workspace_settings (user_id)
+        values ($1)
+        on conflict (user_id) do update
+        set user_id = excluded.user_id
+        returning
+          shift_start as "shiftStart",
+          shift_end as "shiftEnd",
+          work_days as "workDays",
+          shift_event_priorities as "shiftEventPriorities",
+          shift_only_my_repairs as "shiftOnlyMyRepairs",
+          shift_only_my_alarms as "shiftOnlyMyAlarms",
+          repairs_show_mine_first as "repairsShowMineFirst",
+          repairs_auto_filter_in_progress as "repairsAutoFilterInProgress",
+          repairs_hide_completed_older_than_days as "repairsHideCompletedOlderThanDays",
+          repairs_comment_template as "repairsCommentTemplate",
+          repairs_start_notifications_enabled as "repairsStartNotificationsEnabled",
+          repairs_notify_before_minutes as "repairsNotifyBeforeMinutes",
+          repairs_notification_scope as "repairsNotificationScope",
+          alarms_default_sort as "alarmsDefaultSort",
+          alarms_auto_refresh as "alarmsAutoRefresh",
+          alarms_critical_sound as "alarmsCriticalSound",
+          alarms_close_confirmation as "alarmsCloseConfirmation",
+          alarms_expand_timeline as "alarmsExpandTimeline"
+      `,
+      [req.authUser!.id],
+    )
+
+    res.json(mapWorkspaceSettings(result.rows[0]))
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.get('/profile/repairs', async (req, res, next) => {
+  try {
+    const result = await db.query(
+      `
+        select
+          id,
+          substation,
+          equipment,
+          repair_type as "repairType",
+          planned_date as "plannedDate",
+          start_time as "startTime",
+          end_time as "endTime",
+          duration_label as "durationLabel",
+          priority,
+          reason,
+          impact,
+          status,
+          executor_name as "executorName",
+          (
+            select count(*)::int
+            from repair_comments rc
+            where rc.repair_id = repairs.id
+          ) as "commentsCount"
+        from repairs
+        where executor_name in ($1, $2)
+        order by
+          case status
+            when 'in-progress' then 1
+            when 'planned' then 2
+            else 3
+          end,
+          planned_date,
+          start_time
+      `,
+      [req.authUser!.fullName, formatShortName(req.authUser!.fullName)],
+    )
+
+    res.json(result.rows.map(mapRepair))
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.put('/profile/workspace-settings', async (req, res, next) => {
+  try {
+    const payload = req.body as Record<string, unknown>
+    const settings = {
+      alarmsAutoRefresh: parseBoolean(payload.alarmsAutoRefresh, true),
+      alarmsCloseConfirmation: parseStringEnum(payload.alarmsCloseConfirmation, alarmCloseConfirmationOptions, 'critical'),
+      alarmsCriticalSound: parseBoolean(payload.alarmsCriticalSound, true),
+      alarmsDefaultSort: parseStringEnum(payload.alarmsDefaultSort, alarmDefaultSortOptions, 'criticality'),
+      alarmsExpandTimeline: parseBoolean(payload.alarmsExpandTimeline, false),
+      repairsAutoFilterInProgress: parseBoolean(payload.repairsAutoFilterInProgress, false),
+      repairsCommentTemplate: typeof payload.repairsCommentTemplate === 'string' ? payload.repairsCommentTemplate.slice(0, 1000) : '',
+      repairsHideCompletedOlderThanDays: parseBoundedInteger(payload.repairsHideCompletedOlderThanDays, 30, 0, 365),
+      repairsNotificationScope: parseStringEnum(payload.repairsNotificationScope, repairsNotificationScopeOptions, 'mine'),
+      repairsNotifyBeforeMinutes: parseNumberEnum(payload.repairsNotifyBeforeMinutes, repairsNotifyBeforeOptions, 10),
+      repairsShowMineFirst: parseBoolean(payload.repairsShowMineFirst, true),
+      repairsStartNotificationsEnabled: parseBoolean(payload.repairsStartNotificationsEnabled, false),
+      shiftEnd: parseQuietHoursTime(payload.shiftEnd, '20:00'),
+      shiftEventPriorities: parseAlarmPriorities(payload.shiftEventPriorities),
+      shiftOnlyMyAlarms: parseBoolean(payload.shiftOnlyMyAlarms, false),
+      shiftOnlyMyRepairs: parseBoolean(payload.shiftOnlyMyRepairs, false),
+      shiftStart: parseQuietHoursTime(payload.shiftStart, '08:00'),
+      workDays: parseWorkDays(payload.workDays),
+    }
+
+    const result = await db.query<WorkspaceSettingsRow>(
+      `
+        insert into user_workspace_settings (
+          user_id,
+          shift_start,
+          shift_end,
+          work_days,
+          shift_event_priorities,
+          shift_only_my_repairs,
+          shift_only_my_alarms,
+          repairs_show_mine_first,
+          repairs_auto_filter_in_progress,
+          repairs_hide_completed_older_than_days,
+          repairs_comment_template,
+          repairs_start_notifications_enabled,
+          repairs_notify_before_minutes,
+          repairs_notification_scope,
+          alarms_default_sort,
+          alarms_auto_refresh,
+          alarms_critical_sound,
+          alarms_close_confirmation,
+          alarms_expand_timeline
+        )
+        values (
+          $1,
+          $2::time,
+          $3::time,
+          $4::smallint[],
+          $5::text[],
+          $6,
+          $7,
+          $8,
+          $9,
+          $10,
+          $11,
+          $12,
+          $13,
+          $14,
+          $15,
+          $16,
+          $17,
+          $18,
+          $19
+        )
+        on conflict (user_id) do update
+        set shift_start = excluded.shift_start,
+            shift_end = excluded.shift_end,
+            work_days = excluded.work_days,
+            shift_event_priorities = excluded.shift_event_priorities,
+            shift_only_my_repairs = excluded.shift_only_my_repairs,
+            shift_only_my_alarms = excluded.shift_only_my_alarms,
+            repairs_show_mine_first = excluded.repairs_show_mine_first,
+            repairs_auto_filter_in_progress = excluded.repairs_auto_filter_in_progress,
+            repairs_hide_completed_older_than_days = excluded.repairs_hide_completed_older_than_days,
+            repairs_comment_template = excluded.repairs_comment_template,
+            repairs_start_notifications_enabled = excluded.repairs_start_notifications_enabled,
+            repairs_notify_before_minutes = excluded.repairs_notify_before_minutes,
+            repairs_notification_scope = excluded.repairs_notification_scope,
+            alarms_default_sort = excluded.alarms_default_sort,
+            alarms_auto_refresh = excluded.alarms_auto_refresh,
+            alarms_critical_sound = excluded.alarms_critical_sound,
+            alarms_close_confirmation = excluded.alarms_close_confirmation,
+            alarms_expand_timeline = excluded.alarms_expand_timeline,
+            updated_at = now()
+        returning
+          shift_start as "shiftStart",
+          shift_end as "shiftEnd",
+          work_days as "workDays",
+          shift_event_priorities as "shiftEventPriorities",
+          shift_only_my_repairs as "shiftOnlyMyRepairs",
+          shift_only_my_alarms as "shiftOnlyMyAlarms",
+          repairs_show_mine_first as "repairsShowMineFirst",
+          repairs_auto_filter_in_progress as "repairsAutoFilterInProgress",
+          repairs_hide_completed_older_than_days as "repairsHideCompletedOlderThanDays",
+          repairs_comment_template as "repairsCommentTemplate",
+          repairs_start_notifications_enabled as "repairsStartNotificationsEnabled",
+          repairs_notify_before_minutes as "repairsNotifyBeforeMinutes",
+          repairs_notification_scope as "repairsNotificationScope",
+          alarms_default_sort as "alarmsDefaultSort",
+          alarms_auto_refresh as "alarmsAutoRefresh",
+          alarms_critical_sound as "alarmsCriticalSound",
+          alarms_close_confirmation as "alarmsCloseConfirmation",
+          alarms_expand_timeline as "alarmsExpandTimeline"
+      `,
+      [
+        req.authUser!.id,
+        settings.shiftStart,
+        settings.shiftEnd,
+        settings.workDays,
+        settings.shiftEventPriorities,
+        settings.shiftOnlyMyRepairs,
+        settings.shiftOnlyMyAlarms,
+        settings.repairsShowMineFirst,
+        settings.repairsAutoFilterInProgress,
+        settings.repairsHideCompletedOlderThanDays,
+        settings.repairsCommentTemplate,
+        settings.repairsStartNotificationsEnabled,
+        settings.repairsNotifyBeforeMinutes,
+        settings.repairsNotificationScope,
+        settings.alarmsDefaultSort,
+        settings.alarmsAutoRefresh,
+        settings.alarmsCriticalSound,
+        settings.alarmsCloseConfirmation,
+        settings.alarmsExpandTimeline,
+      ],
+    )
+
+    await writeAuthLog({
+      action: 'login',
+      email: req.authUser!.email,
+      ipAddress: getClientIp(req),
+      message: 'Обновил рабочие настройки',
+      userId: req.authUser!.id,
+    })
+    res.json(mapWorkspaceSettings(result.rows[0]))
+  } catch (error) {
+    next(error)
+  }
+})
+
 apiRouter.patch('/profile', async (req, res, next) => {
   try {
     const fullName = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : ''
@@ -654,6 +1372,13 @@ apiRouter.patch('/profile', async (req, res, next) => {
       [req.authUser!.id, fullName, avatarUrl],
     )
 
+    await writeAuthLog({
+      action: 'login',
+      email: req.authUser!.email,
+      ipAddress: getClientIp(req),
+      message: avatarUrl ? 'Обновил профиль и аватар' : 'Обновил профиль',
+      userId: req.authUser!.id,
+    })
     broadcastRealtime({ type: 'auth:changed', userId: req.authUser!.id })
     res.json({ user: mapUser({ ...result.rows[0], position: req.authUser!.position }) })
   } catch (error) {
@@ -706,6 +1431,14 @@ apiRouter.patch('/profile/password', async (req, res, next) => {
       [req.authUser!.id, newPassword],
     )
 
+    await writeAuthLog({
+      action: 'login',
+      email: req.authUser!.email,
+      ipAddress: getClientIp(req),
+      message: 'Изменил пароль',
+      userId: req.authUser!.id,
+    })
+    broadcastRealtime({ type: 'auth:changed', userId: req.authUser!.id })
     res.status(204).end()
   } catch (error) {
     next(error)
@@ -729,7 +1462,11 @@ apiRouter.get('/repairs', async (_req, res, next) => {
         impact,
         status,
         executor_name as "executorName",
-        comments_count as "commentsCount"
+        (
+          select count(*)::int
+          from repair_comments rc
+          where rc.repair_id = repairs.id
+        ) as "commentsCount"
       from repairs
       order by
         case status
@@ -828,7 +1565,7 @@ apiRouter.post('/repairs', async (req, res, next) => {
           impact,
           status,
           executor_name as "executorName",
-          comments_count as "commentsCount"
+          0 as "commentsCount"
       `,
       [
         substation.trim(),
@@ -846,7 +1583,15 @@ apiRouter.post('/repairs', async (req, res, next) => {
       ],
     )
 
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'repair', $3::uuid, 'Создание ремонта', 'Ремонт создан', $4, $5, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, result.rows[0].id, `${equipment.trim()} (${substation.trim()})`, getClientIp(req)],
+    )
     broadcastRealtime({ type: 'repairs:changed' })
+    broadcastLogsChanged('audit')
     res.status(201).json(mapRepair(result.rows[0]))
   } catch (error) {
     next(error)
@@ -885,6 +1630,11 @@ apiRouter.put('/repairs/:id', async (req, res, next) => {
       return
     }
 
+    const previousRepair = await db.query<{ status: string }>(
+      'select status from repairs where id = $1 limit 1',
+      [req.params.id],
+    )
+
     const result = await db.query(
       `
         update repairs
@@ -900,6 +1650,11 @@ apiRouter.put('/repairs/:id', async (req, res, next) => {
             impact = $11,
             status = $12,
             updated_by = $13,
+            executor_name = case
+              when $12 = 'in-progress' then $14
+              when $12 = 'planned' then null
+              else executor_name
+            end,
             updated_at = now()
         where id = $1
         returning
@@ -916,7 +1671,11 @@ apiRouter.put('/repairs/:id', async (req, res, next) => {
           impact,
           status,
           executor_name as "executorName",
-          comments_count as "commentsCount"
+          (
+            select count(*)::int
+            from repair_comments rc
+            where rc.repair_id = repairs.id
+          ) as "commentsCount"
       `,
       [
         req.params.id,
@@ -932,6 +1691,7 @@ apiRouter.put('/repairs/:id', async (req, res, next) => {
         impact.trim(),
         status,
         req.authUser!.id,
+        formatShortName(req.authUser!.fullName),
       ],
     )
 
@@ -940,8 +1700,161 @@ apiRouter.put('/repairs/:id', async (req, res, next) => {
       return
     }
 
+    const previousStatus = previousRepair.rows[0]?.status
+    const statusChanged = previousStatus !== result.rows[0].status
+    const action = statusChanged && result.rows[0].status === 'in-progress'
+      ? 'Подтверждение ремонта'
+      : statusChanged && result.rows[0].status === 'planned'
+        ? 'Возврат ремонта в план'
+        : statusChanged && result.rows[0].status === 'completed'
+          ? 'Завершение ремонта'
+          : 'Изменение ремонта'
+
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, details, created_at)
+        values ($1, $2, 'repair', $3::uuid, $4, $5, $6, $7, 'success', 'info', 'audit', $8::jsonb, now())
+      `,
+      [
+        req.authUser!.id,
+        req.authUser!.email,
+        req.params.id,
+        action,
+        statusChanged ? 'Статус ремонта изменен' : 'Ремонт изменен',
+        `${equipment.trim()} (${substation.trim()})`,
+        getClientIp(req),
+        JSON.stringify({ previousStatus: previousStatus ?? null, status: result.rows[0].status }),
+      ],
+    )
+    if (statusChanged && result.rows[0].status === 'in-progress') {
+      await createConfiguredNotifications({
+        message: `Вы взяли в работу ремонт ${result.rows[0].equipment} (${result.rows[0].substation}).`,
+        priority: result.rows[0].priority === 'Критический' ? 'Критичная' : result.rows[0].priority === 'Высокий' ? 'Высокая' : result.rows[0].priority === 'Низкий' ? 'Низкая' : 'Средняя',
+        repairId: result.rows[0].id,
+        targetExecutorName: result.rows[0].executorName,
+        title: 'Ремонт назначен',
+        type: 'repair_assigned',
+      })
+    } else if (statusChanged) {
+      await createConfiguredNotifications({
+        message: `Статус ремонта ${result.rows[0].equipment} (${result.rows[0].substation}) изменен.`,
+        priority: result.rows[0].priority === 'Критический' ? 'Критичная' : result.rows[0].priority === 'Высокий' ? 'Высокая' : result.rows[0].priority === 'Низкий' ? 'Низкая' : 'Средняя',
+        repairId: result.rows[0].id,
+        targetExecutorName: result.rows[0].executorName,
+        title: 'Статус ремонта изменен',
+        type: 'repair_status_changed',
+      })
+    }
     broadcastRealtime({ type: 'repairs:changed' })
+    broadcastLogsChanged('audit')
     res.json(mapRepair(result.rows[0]))
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.delete('/repairs/:id', async (req, res, next) => {
+  try {
+    const result = await db.query<{ equipment: string; id: string; substation: string }>(
+      'delete from repairs where id = $1 returning id, equipment, substation',
+      [req.params.id],
+    )
+
+    if (!result.rows[0]) {
+      res.status(404).json({ message: 'Ремонт не найден' })
+      return
+    }
+
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'repair', $3::uuid, 'Удаление ремонта', 'Ремонт удален', $4, $5, 'success', 'warning', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, result.rows[0].id, `${result.rows[0].equipment} (${result.rows[0].substation})`, getClientIp(req)],
+    )
+    broadcastRealtime({ type: 'repairs:changed' })
+    broadcastLogsChanged('audit')
+    res.status(204).end()
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.get('/repairs/:id/comments', async (req, res, next) => {
+  try {
+    const repair = await db.query<{ id: string }>('select id from repairs where id = $1 limit 1', [req.params.id])
+
+    if (!repair.rows[0]) {
+      res.status(404).json({ message: 'Ремонт не найден' })
+      return
+    }
+
+    const result = await db.query(
+      `
+        select
+          id,
+          author_name as "authorName",
+          message,
+          created_at as "createdAt"
+        from repair_comments
+        where repair_id = $1
+        order by created_at, id
+      `,
+      [req.params.id],
+    )
+
+    res.json(result.rows.map(mapRepairComment))
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.post('/repairs/:id/comments', async (req, res, next) => {
+  try {
+    const message = typeof req.body.message === 'string' ? req.body.message.trim() : ''
+
+    if (!message) {
+      res.status(400).json({ message: 'Введите комментарий' })
+      return
+    }
+
+    const repair = await db.query<{ equipment: string; executorName: string | null; id: string; priority: string; substation: string }>(
+      'select id, equipment, executor_name as "executorName", priority, substation from repairs where id = $1 limit 1',
+      [req.params.id],
+    )
+
+    if (!repair.rows[0]) {
+      res.status(404).json({ message: 'Ремонт не найден' })
+      return
+    }
+
+    const result = await db.query(
+      `
+        insert into repair_comments (repair_id, author_user_id, author_name, message)
+        values ($1, $2, $3, $4)
+        returning id, author_name as "authorName", message, created_at as "createdAt"
+      `,
+      [req.params.id, req.authUser!.id, formatShortName(req.authUser!.fullName), message],
+    )
+
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'repair', $3::uuid, 'Комментарий к ремонту', 'Добавлен комментарий к ремонту', $4, $5, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, req.params.id, `${repair.rows[0].equipment} (${repair.rows[0].substation})`, getClientIp(req)],
+    )
+    await createConfiguredNotifications({
+      message: `Добавлен комментарий к ремонту ${repair.rows[0].equipment} (${repair.rows[0].substation}).`,
+      priority: repair.rows[0].priority === 'Критический' ? 'Критичная' : repair.rows[0].priority === 'Высокий' ? 'Высокая' : repair.rows[0].priority === 'Низкий' ? 'Низкая' : 'Средняя',
+      repairId: req.params.id,
+      targetExecutorName: repair.rows[0].executorName,
+      title: 'Комментарий к ремонту',
+      type: 'repair_comment',
+    })
+    broadcastRealtime({ type: 'repairs:changed' })
+    broadcastLogsChanged('audit')
+    res.status(201).json(mapRepairComment(result.rows[0]))
   } catch (error) {
     next(error)
   }
@@ -1063,7 +1976,15 @@ apiRouter.post('/roles', requireAdmin, async (req, res, next) => {
       `,
       [name, description, permissions],
     )
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'role', $3::uuid, 'Создание роли', 'Роль создана', $4, $5, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, result.rows[0].id, result.rows[0].name, getClientIp(req)],
+    )
     broadcastRealtime({ type: 'auth:changed' })
+    broadcastLogsChanged('audit')
     res.status(201).json(result.rows[0])
   } catch (error) {
     next(error)
@@ -1092,8 +2013,88 @@ apiRouter.put('/roles/:id', requireAdmin, async (req, res, next) => {
     }
 
     broadcastRealtime({ type: 'auth:changed' })
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'role', $3::uuid, 'Изменение роли', 'Роль изменена', $4, $5, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, req.params.id, result.rows[0].name, getClientIp(req)],
+    )
+    broadcastLogsChanged('audit')
     res.json({ ...result.rows[0], color: mapRoleColor(result.rows[0].name) })
   } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.delete('/roles/:id', requireAdmin, async (req, res, next) => {
+  try {
+    await db.query('begin')
+
+    const role = await db.query<{ id: string; name: string }>(
+      'select id, name from roles where id = $1 limit 1',
+      [req.params.id],
+    )
+
+    if (!role.rows[0]) {
+      await db.query('rollback')
+      res.status(404).json({ message: 'Роль не найдена' })
+      return
+    }
+
+    if (['Администратор', 'Не определено'].includes(role.rows[0].name)) {
+      await db.query('rollback')
+      res.status(400).json({ message: 'Нельзя удалить системную роль' })
+      return
+    }
+
+    const fallbackRole = await db.query<{ id: string }>(
+      'select id from roles where name = $1 limit 1',
+      ['Не определено'],
+    )
+
+    if (!fallbackRole.rows[0]) {
+      await db.query('rollback')
+      res.status(500).json({ message: 'Роль для безопасного переноса пользователей не найдена' })
+      return
+    }
+
+    const reassignedUsers = await db.query<{ count: string }>(
+      `
+        with moved as (
+          update users
+          set role_id = $2,
+              updated_at = now()
+          where role_id = $1
+          returning id
+        )
+        select count(*)::text as count from moved
+      `,
+      [req.params.id, fallbackRole.rows[0].id],
+    )
+
+    await db.query('delete from roles where id = $1', [req.params.id])
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, details, created_at)
+        values ($1, $2, 'role', $3::uuid, 'Удаление роли', 'Роль удалена', $4, $5, 'success', 'warning', 'audit', $6::jsonb, now())
+      `,
+      [
+        req.authUser!.id,
+        req.authUser!.email,
+        req.params.id,
+        role.rows[0].name,
+        getClientIp(req),
+        JSON.stringify({ reassignedUsers: Number(reassignedUsers.rows[0]?.count ?? 0), fallbackRole: 'Не определено' }),
+      ],
+    )
+    await db.query('commit')
+
+    broadcastRealtime({ type: 'auth:changed' })
+    broadcastLogsChanged('audit')
+    res.status(204).end()
+  } catch (error) {
+    await db.query('rollback').catch(() => undefined)
     next(error)
   }
 })
@@ -1167,6 +2168,15 @@ apiRouter.post('/users', requireAdmin, async (req, res, next) => {
       [fullName, email, roleId, status, password],
     )
 
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'user', $3::uuid, 'Создание пользователя', 'Пользователь создан', $4, $5, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, result.rows[0].id, String(email).toLowerCase(), getClientIp(req)],
+    )
+    broadcastRealtime({ type: 'auth:changed', userId: result.rows[0].id })
+    broadcastLogsChanged('audit')
     res.status(201).json({ id: result.rows[0].id })
   } catch (error) {
     next(error)
@@ -1252,11 +2262,27 @@ apiRouter.put('/users/:id', requireAdmin, async (req, res, next) => {
       await db.query('delete from user_sessions where user_id = $1', [result.rows[0].id])
     }
 
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'user', $3::uuid, 'Изменение пользователя', $4, $5, $6, 'success', $7, 'audit', now())
+      `,
+      [
+        req.authUser!.id,
+        req.authUser!.email,
+        req.params.id,
+        result.rows[0].status === 'blocked' ? 'Пользователь заблокирован' : 'Пользователь изменен',
+        normalizedEmail,
+        getClientIp(req),
+        result.rows[0].status === 'blocked' ? 'warning' : 'info',
+      ],
+    )
     broadcastRealtime({
       type: 'auth:changed',
       reason: result.rows[0].status === 'blocked' ? 'account_blocked' : undefined,
       userId: result.rows[0].id,
     })
+    broadcastLogsChanged('audit')
     res.json({ id: result.rows[0].id })
   } catch (error) {
     next(error)
@@ -1290,7 +2316,15 @@ apiRouter.post('/users/:id/unblock', requireAdmin, async (req, res, next) => {
       [targetUser.rows[0].id, targetUser.rows[0].email],
     )
 
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'user', $3::uuid, 'Разблокировка пользователя', 'Пользователь разблокирован', $4, $5, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, targetUser.rows[0].id, targetUser.rows[0].email, getClientIp(req)],
+    )
     broadcastRealtime({ type: 'auth:changed', userId: targetUser.rows[0].id })
+    broadcastLogsChanged('audit')
     res.json({ id: targetUser.rows[0].id })
   } catch (error) {
     next(error)
@@ -1376,7 +2410,15 @@ apiRouter.put('/security/settings', requireAdmin, async (req, res, next) => {
     }
 
     const savedSettings = await getSecuritySettings()
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, action, message, object_name, ip_address, status, severity, scope, details, created_at)
+        values ($1, $2, 'security', 'Изменение настроек безопасности', 'Настройки безопасности изменены', 'Безопасность', $3, 'success', 'warning', 'audit', $4::jsonb, now())
+      `,
+      [req.authUser!.id, req.authUser!.email, getClientIp(req), JSON.stringify(savedSettings)],
+    )
     broadcastRealtime({ type: 'security:changed' })
+    broadcastLogsChanged('audit')
     res.json(savedSettings)
   } catch (error) {
     next(error)
@@ -1404,10 +2446,26 @@ apiRouter.get('/security/sessions', requireAdmin, async (_req, res, next) => {
   }
 })
 
-apiRouter.delete('/security/sessions', requireAdmin, async (_req, res, next) => {
+apiRouter.delete('/security/sessions', requireAdmin, async (req, res, next) => {
   try {
-    await db.query('delete from user_sessions')
+    const result = await db.query<{ count: string }>(
+      `
+        with deleted as (
+          delete from user_sessions
+          returning id
+        )
+        select count(*)::text as count from deleted
+      `,
+    )
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, action, message, object_name, ip_address, status, severity, scope, details, created_at)
+        values ($1, $2, 'security', 'Завершение всех сессий', 'Администратор завершил все активные сессии', 'Безопасность', $3, 'success', 'warning', 'audit', $4::jsonb, now())
+      `,
+      [req.authUser!.id, req.authUser!.email, getClientIp(req), JSON.stringify({ terminatedSessions: Number(result.rows[0]?.count ?? 0) })],
+    )
     broadcastRealtime({ type: 'auth:changed', reason: 'session_terminated_by_admin' })
+    broadcastLogsChanged('audit')
     res.status(204).end()
   } catch (error) {
     next(error)
@@ -1416,15 +2474,33 @@ apiRouter.delete('/security/sessions', requireAdmin, async (_req, res, next) => 
 
 apiRouter.delete('/security/sessions/:id', requireAdmin, async (req, res, next) => {
   try {
-    const result = await db.query<{ userId: string }>(
-      'delete from user_sessions where id = $1 returning user_id as "userId"',
+    const result = await db.query<{ userEmail: string; userId: string }>(
+      `
+        delete from user_sessions s
+        using users u
+        where s.id = $1
+          and u.id = s.user_id
+        returning s.user_id as "userId", u.email as "userEmail"
+      `,
       [req.params.id],
     )
+    if (result.rows[0]) {
+      await db.query(
+        `
+          insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+          values ($1, $2, 'security', $3::uuid, 'Завершение сессии', 'Администратор завершил пользовательскую сессию', $4, $5, 'success', 'warning', 'audit', now())
+        `,
+        [req.authUser!.id, req.authUser!.email, result.rows[0].userId, result.rows[0].userEmail, getClientIp(req)],
+      )
+    }
     broadcastRealtime({
       type: 'auth:changed',
       reason: 'session_terminated_by_admin',
       userId: result.rows[0]?.userId,
     })
+    if (result.rows[0]) {
+      broadcastLogsChanged('audit')
+    }
     res.status(204).end()
   } catch (error) {
     next(error)
@@ -1597,6 +2673,164 @@ apiRouter.get('/geo-data', async (_req, res, next) => {
   }
 })
 
+apiRouter.get('/system-events', requireAuth, async (req, res, next) => {
+  try {
+    const rawPage = Number.parseInt(typeof req.query.page === 'string' ? req.query.page : '1', 10)
+    const rawLimit = Number.parseInt(typeof req.query.limit === 'string' ? req.query.limit : '10', 10)
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 10
+    const offset = (page - 1) * limit
+    const type = typeof req.query.type === 'string' ? req.query.type : 'Все'
+    const query = typeof req.query.query === 'string' ? req.query.query.trim().toLowerCase() : ''
+    const period = typeof req.query.period === 'string' ? req.query.period : 'all'
+    const device = typeof req.query.device === 'string' ? req.query.device : 'all'
+    const user = typeof req.query.user === 'string' ? req.query.user : 'all'
+    const filterParams: Array<number | string> = []
+    const filters = ['true']
+
+    if (type !== 'Все') {
+      filterParams.push(type)
+      filters.push(`a.severity = $${filterParams.length}`)
+    }
+
+    if (query) {
+      filterParams.push(`%${query}%`)
+      filters.push(`lower(concat_ws(' ', a.title, a.description, a.device_value, events.title, events.description, events.actor_name)) like $${filterParams.length}`)
+    }
+
+    if (period === 'today') {
+      filters.push(`events.occurred_at >= date_trunc('day', now())`)
+    } else if (period === '7d') {
+      filters.push(`events.occurred_at >= now() - interval '7 days'`)
+    } else if (period === '30d') {
+      filters.push(`events.occurred_at >= now() - interval '30 days'`)
+    }
+
+    if (device !== 'all') {
+      filterParams.push(device)
+      filters.push(`a.device_value = $${filterParams.length}`)
+    }
+
+    if (user !== 'all') {
+      filterParams.push(`%${user}%`)
+      filters.push(`concat_ws(' ', events.actor_role, events.actor_name) ilike $${filterParams.length}`)
+    }
+
+    const whereSql = filters.join(' and ')
+    const baseEventsSql = `
+      from (
+        select distinct on (alarm_id, action, date_trunc('second', occurred_at))
+          *
+        from alarm_timeline
+        where action <> 'assigned'
+        order by alarm_id, action, date_trunc('second', occurred_at), occurred_at desc, created_at desc
+      ) events
+      join alarms a on a.id = events.alarm_id
+      where ${whereSql}
+    `
+    const countResult = await db.query<{ count: string }>(
+      `select count(*)::text as count ${baseEventsSql}`,
+      filterParams,
+    )
+    const count = Number(countResult.rows[0]?.count ?? 0)
+    const pages = Math.max(1, Math.ceil(count / limit))
+    const result = await db.query(
+      `
+        select
+          events.id,
+          to_char(events.occurred_at at time zone 'Europe/Minsk', 'HH24:MI:SS') as time,
+          to_char(events.occurred_at at time zone 'Europe/Minsk', 'DD.MM.YYYY') as date,
+          events.occurred_at as "occurredAt",
+          a.severity,
+          case
+            when events.action = 'created' then 'Новая авария'
+            when events.action = 'confirmed' then 'Авария принята'
+            when events.action = 'closed' then 'Авария закрыта'
+            when events.action = 'priority_changed' then 'Изменен приоритет аварии'
+            else events.title
+          end as title,
+          case
+            when a.priority = 'Критичная' then 'red'
+            when a.priority = 'Высокая' then 'yellow'
+            when a.priority in ('Средняя', 'Низкая') then 'blue'
+            else a.accent
+          end as accent,
+          a.priority,
+          a.device_label as "deviceLabel",
+          a.device_value as "deviceValue",
+          a.parameter_line as "parameterLine",
+          concat_ws(' ', events.description, nullif(a.description, '')) as description,
+          a.status,
+          a.acknowledgement,
+          case
+            when events.actor_name <> 'АСЦМ' then events.actor_role || ': ' || events.actor_name
+            else null
+          end as "userLine",
+          (
+            select coalesce(
+              jsonb_agg(
+                jsonb_build_object(
+                  'id', timeline.id,
+                  'title', timeline.title,
+                  'description', timeline.description,
+                  'time', to_char(timeline.occurred_at at time zone 'Europe/Minsk', 'HH24:MI:SS'),
+                  'date', to_char(timeline.occurred_at at time zone 'Europe/Minsk', 'DD.MM.YYYY'),
+                  'actor', timeline.actor_name,
+                  'role', timeline.actor_role,
+                  'status', timeline.action
+                )
+                order by timeline.occurred_at, timeline.created_at
+              ),
+              '[]'::jsonb
+            )
+            from alarm_timeline timeline
+            where timeline.alarm_id = a.id
+          ) as timeline
+        ${baseEventsSql}
+        order by events.occurred_at desc, events.created_at desc
+        limit $${filterParams.length + 1}
+        offset $${filterParams.length + 2}
+      `,
+      [...filterParams, limit, offset],
+    )
+
+    const summaryResult = await db.query<{
+      alarms: string
+      critical: string
+      high: string
+      total: string
+      warnings: string
+    }>(`
+      select
+        count(*)::text as total,
+        count(*) filter (where a.severity = 'Авария')::text as alarms,
+        count(*) filter (where a.priority = 'Критичная')::text as critical,
+        count(*) filter (where a.priority = 'Высокая')::text as high,
+        count(*) filter (where a.priority in ('Высокая', 'Средняя'))::text as warnings
+      from alarm_timeline t
+      join alarms a on a.id = t.alarm_id
+      where t.occurred_at >= now() - interval '24 hours'
+        and t.action <> 'assigned'
+    `)
+    const summaryRow = summaryResult.rows[0]
+
+    res.json({
+      count,
+      items: result.rows,
+      pages,
+      summary: {
+        alarms: Number(summaryRow?.alarms ?? 0),
+        critical: Number(summaryRow?.critical ?? 0),
+        high: Number(summaryRow?.high ?? 0),
+        total: Number(summaryRow?.total ?? 0),
+        warnings: Number(summaryRow?.warnings ?? 0),
+      },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
 apiRouter.get('/alarms', requirePermission('Аварии', 'view'), async (req, res, next) => {
   try {
     const rawPage = Number.parseInt(typeof req.query.page === 'string' ? req.query.page : '1', 10)
@@ -1612,7 +2846,7 @@ apiRouter.get('/alarms', requirePermission('Аварии', 'view'), async (req, 
     if (status === 'active') {
       filters.push(`a.status = 'Активна'`)
     } else if (status === 'accepted') {
-      filters.push(`a.status = 'Подтверждена'`)
+      filters.push(`a.status = 'Принята'`)
     } else if (status === 'closed') {
       filters.push(`a.status = 'Закрыта'`)
     }
@@ -1639,6 +2873,7 @@ apiRouter.get('/alarms', requirePermission('Аварии', 'view'), async (req, 
         page_alarms.external_key as "externalKey",
         to_char(page_alarms.occurred_at at time zone 'Europe/Minsk', 'HH24:MI:SS') as time,
         to_char(page_alarms.occurred_at at time zone 'Europe/Minsk', 'DD.MM.YYYY') as date,
+        page_alarms.occurred_at as "occurredAt",
         to_char(page_alarms.last_action_at at time zone 'Europe/Minsk', 'HH24:MI:SS') as "lastActionTime",
         to_char(page_alarms.last_action_at at time zone 'Europe/Minsk', 'DD.MM.YYYY') as "lastActionDate",
         page_alarms.last_action_at as "lastActionAt",
@@ -1653,7 +2888,7 @@ apiRouter.get('/alarms', requirePermission('Аварии', 'view'), async (req, 
         page_alarms.status,
         page_alarms.acknowledgement,
         case
-          when page_alarms.assigned_actor_name is not null then 'Диспетчер: ' || page_alarms.assigned_actor_name
+          when page_alarms.assigned_actor_name is not null then 'Принял: ' || page_alarms.assigned_actor_name
           else null
         end as "userLine",
         coalesce(
@@ -1718,7 +2953,35 @@ apiRouter.get('/alarms', requirePermission('Аварии', 'view'), async (req, 
       order by page_alarms.last_action_at desc
     `, [...params, limit, offset])
 
-    res.json({ count, items: result.rows, pages })
+    const summaryResult = await db.query<{
+      active: string
+      closedToday: string
+      critical: string
+      high: string
+      medium: string
+    }>(`
+      select
+        count(*) filter (where status = 'Активна')::text as active,
+        count(*) filter (where status = 'Закрыта' and closed_at >= date_trunc('day', now() at time zone 'Europe/Minsk') at time zone 'Europe/Minsk')::text as "closedToday",
+        count(*) filter (where priority = 'Критичная')::text as critical,
+        count(*) filter (where priority = 'Высокая')::text as high,
+        count(*) filter (where priority = 'Средняя')::text as medium
+      from alarms
+    `)
+    const summaryRow = summaryResult.rows[0]
+
+    res.json({
+      count,
+      items: result.rows,
+      pages,
+      summary: {
+        active: Number(summaryRow?.active ?? 0),
+        closedToday: Number(summaryRow?.closedToday ?? 0),
+        critical: Number(summaryRow?.critical ?? 0),
+        high: Number(summaryRow?.high ?? 0),
+        medium: Number(summaryRow?.medium ?? 0),
+      },
+    })
   } catch (error) {
     next(error)
   }
@@ -1738,7 +3001,7 @@ apiRouter.post('/alarms', requirePermission('Аварии', 'approve'), async (r
       return
     }
 
-    const alarm = await db.query<{ id: string }>(
+    const alarm = await db.query<{ id: string; priority: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая' }>(
       `
         insert into alarms (
           external_key,
@@ -1765,12 +3028,12 @@ apiRouter.post('/alarms', requirePermission('Аварии', 'approve'), async (r
           $2,
           $3,
           $4,
-          'Подтверждена',
+          'Принята',
           null,
           now(),
           now()
         )
-        returning id
+        returning id, priority
       `,
       [title, deviceValue, parameterLine, description],
     )
@@ -1791,42 +3054,37 @@ apiRouter.post('/alarms', requirePermission('Аварии', 'approve'), async (r
           actor_role,
           occurred_at
         )
-        values
-          (
-            $1::uuid,
-            ($1::uuid)::text || '-manual-created',
-            'created',
-            'Авария создана вручную',
-            'Пользователь добавил аварию вручную и взял ее в работу.',
-            $2,
-            $3,
-            $4,
-            now()
-          ),
-          (
-            $1::uuid,
-            ($1::uuid)::text || '-assigned',
-            'assigned',
-            'Взята в работу',
-            'Авария передана в обработку ответственному диспетчеру.',
-            $2,
-            $3,
-            $4,
-            now() + interval '1 second'
-          )
+        values (
+          $1::uuid,
+          ($1::uuid)::text || '-manual-created',
+          'created',
+          'Авария создана вручную',
+          'Пользователь добавил аварию вручную и взял ее в работу.',
+          $2,
+          $3,
+          $4,
+          now()
+        )
       `,
       [alarm.rows[0].id, req.authUser!.id, actorName, actorRole],
     )
 
     await db.query(
       `
-        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, created_at)
-        values ($1, $2, 'alarm', $3::uuid, 'Создание аварии', 'Авария добавлена вручную', $4, $5, 'success', 'info', now())
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'alarm', $3::uuid, 'Создание аварии', 'Авария добавлена вручную', $4, $5, 'success', 'info', 'audit', now())
       `,
       [req.authUser!.id, req.authUser!.email, alarm.rows[0].id, deviceValue, getClientIp(req)],
     )
+    await createConfiguredNotifications({
+      alarmId: alarm.rows[0].id,
+      message: `Создана авария по устройству ${deviceValue}: ${description}`,
+      priority: 'Средняя',
+      title,
+      type: 'alarm_created',
+    })
 
-    broadcastRealtime({ type: 'alarms:changed' })
+    broadcastAlarmDataChanged()
     res.status(201).json({ id: alarm.rows[0].id })
   } catch (error) {
     next(error)
@@ -1835,19 +3093,16 @@ apiRouter.post('/alarms', requirePermission('Аварии', 'approve'), async (r
 
 apiRouter.post('/alarms/:id/confirm', requirePermission('Аварии', 'approve'), async (req, res, next) => {
   try {
-    const alarm = await db.query<{ id: string; status: string }>(
+    const alarm = await db.query<{ id: string; priority: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая'; status: string }>(
       `
         update alarms
-        set title = 'АВАРИЯ ПОДТВЕРЖДЕНА ДИСПЕТЧЕРОМ',
-            accent = 'blue',
-            description = 'Диспетчер взял аварию в работу',
-            status = 'Подтверждена',
+        set status = 'Принята',
             acknowledgement = null,
             confirmed_at = coalesce(confirmed_at, now()),
             updated_at = now()
         where id = $1
           and status <> 'Закрыта'
-        returning id, status
+        returning id, priority, status
       `,
       [req.params.id],
     )
@@ -1873,29 +3128,17 @@ apiRouter.post('/alarms/:id/confirm', requirePermission('Аварии', 'approve
           actor_role,
           occurred_at
         )
-        values
-          (
-            $1::uuid,
-            ($1::uuid)::text || '-confirmed',
-            'confirmed',
-            'Подтверждена диспетчером',
-            'Пользователь подтвердил аварийное состояние.',
-            $2,
-            $3,
-            $4,
-            now()
-          ),
-          (
-            $1::uuid,
-            ($1::uuid)::text || '-assigned',
-            'assigned',
-            'Взята в работу',
-            'Авария передана в обработку ответственной смене.',
-            $2,
-            $3,
-            $4,
-            now() + interval '1 second'
-          )
+        values (
+          $1::uuid,
+          ($1::uuid)::text || '-confirmed-' || gen_random_uuid()::text,
+          'confirmed',
+          'Авария принята',
+          'Пользователь принял аварию в работу.',
+          $2,
+          $3,
+          $4,
+          now()
+        )
         on conflict (external_key) do nothing
       `,
       [req.params.id, req.authUser!.id, actorName, actorRole],
@@ -1903,14 +3146,112 @@ apiRouter.post('/alarms/:id/confirm', requirePermission('Аварии', 'approve
 
     await db.query(
       `
-        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, created_at)
-        values ($1, $2, 'alarm', $3::uuid, 'Подтверждение аварии', 'Авария подтверждена', 'Авария', $4, 'success', 'info', now())
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'alarm', $3::uuid, 'Принятие аварии', 'Авария принята в работу', 'Авария', $4, 'success', 'info', 'audit', now())
       `,
       [req.authUser!.id, req.authUser!.email, req.params.id, getClientIp(req)],
     )
+    await createConfiguredNotifications({
+      alarmId: String(req.params.id),
+      message: 'Авария принята в работу.',
+      priority: alarm.rows[0].priority,
+      title: 'Авария принята',
+      type: 'alarm_updated',
+    })
 
-    broadcastRealtime({ type: 'alarms:changed' })
+    broadcastAlarmDataChanged()
     res.json({ id: alarm.rows[0].id })
+  } catch (error) {
+    next(error)
+  }
+})
+
+apiRouter.patch('/alarms/:id/priority', requirePermission('Аварии', 'approve'), async (req, res, next) => {
+  try {
+    const priority = typeof req.body.priority === 'string' ? req.body.priority.trim() : ''
+
+    if (!['Критичная', 'Высокая', 'Средняя', 'Низкая'].includes(priority)) {
+      res.status(400).json({ message: 'Укажите корректный приоритет аварии' })
+      return
+    }
+
+    const alarm = await db.query<{ id: string; previousPriority: string; priority: string }>(
+      `
+        with current_alarm as (
+          select id, priority from alarms where id = $1
+        )
+        update alarms
+        set priority = $2,
+            accent = case
+              when $2 = 'Критичная' then 'red'
+              when $2 = 'Высокая' then 'yellow'
+              else 'blue'
+            end,
+            updated_at = now()
+        from current_alarm
+        where alarms.id = current_alarm.id
+        returning alarms.id, current_alarm.priority as "previousPriority", alarms.priority
+      `,
+      [req.params.id, priority],
+    )
+
+    if (!alarm.rows[0]) {
+      res.status(404).json({ message: 'Авария не найдена' })
+      return
+    }
+
+    await db.query(
+      `
+        insert into alarm_timeline (
+          alarm_id,
+          external_key,
+          action,
+          title,
+          description,
+          actor_user_id,
+          actor_name,
+          actor_role,
+          occurred_at
+        )
+        values (
+          $1::uuid,
+          ($1::uuid)::text || '-priority-' || gen_random_uuid()::text,
+          'priority_changed',
+          'Изменен приоритет',
+          'Приоритет изменен: ' || $2 || ' → ' || $3,
+          $4,
+          $5,
+          $6,
+          now()
+        )
+      `,
+      [
+        req.params.id,
+        alarm.rows[0].previousPriority,
+        alarm.rows[0].priority,
+        req.authUser!.id,
+        formatShortName(req.authUser!.fullName),
+        req.authUser!.position,
+      ],
+    )
+
+    await db.query(
+      `
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'alarm', $3::uuid, 'Изменение приоритета аварии', 'Приоритет аварии изменен', 'Авария', $4, 'success', 'info', 'audit', now())
+      `,
+      [req.authUser!.id, req.authUser!.email, req.params.id, getClientIp(req)],
+    )
+    await createConfiguredNotifications({
+      alarmId: String(req.params.id),
+      message: `Приоритет аварии изменен: ${alarm.rows[0].previousPriority} → ${alarm.rows[0].priority}.`,
+      priority: alarm.rows[0].priority as 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая',
+      title: 'Приоритет аварии изменен',
+      type: 'alarm_priority_changed',
+    })
+
+    broadcastAlarmDataChanged()
+    res.json({ id: alarm.rows[0].id, priority: alarm.rows[0].priority })
   } catch (error) {
     next(error)
   }
@@ -1918,7 +3259,7 @@ apiRouter.post('/alarms/:id/confirm', requirePermission('Аварии', 'approve
 
 apiRouter.post('/alarms/:id/close', requirePermission('Аварии', 'close'), async (req, res, next) => {
   try {
-    const alarm = await db.query<{ id: string }>(
+    const alarm = await db.query<{ id: string; priority: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая' }>(
       `
         update alarms
         set title = 'АВАРИЯ ЗАКРЫТА',
@@ -1928,7 +3269,7 @@ apiRouter.post('/alarms/:id/close', requirePermission('Аварии', 'close'), 
             closed_at = coalesce(closed_at, now()),
             updated_at = now()
         where id = $1
-        returning id
+        returning id, priority
       `,
       [req.params.id],
     )
@@ -1969,13 +3310,20 @@ apiRouter.post('/alarms/:id/close', requirePermission('Аварии', 'close'), 
 
     await db.query(
       `
-        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, created_at)
-        values ($1, $2, 'alarm', $3::uuid, 'Закрытие аварии', 'Авария закрыта', 'Авария', $4, 'success', 'info', now())
+        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'alarm', $3::uuid, 'Закрытие аварии', 'Авария закрыта', 'Авария', $4, 'success', 'info', 'audit', now())
       `,
       [req.authUser!.id, req.authUser!.email, req.params.id, getClientIp(req)],
     )
+    await createConfiguredNotifications({
+      alarmId: String(req.params.id),
+      message: 'Авария закрыта после обработки.',
+      priority: alarm.rows[0].priority,
+      title: 'Авария закрыта',
+      type: 'alarm_updated',
+    })
 
-    broadcastRealtime({ type: 'alarms:changed' })
+    broadcastAlarmDataChanged()
     res.json({ id: alarm.rows[0].id })
   } catch (error) {
     next(error)
@@ -2066,13 +3414,14 @@ apiRouter.put('/configuration-data', requirePermission('Конфигурации
 
     await db.query(
       `
-        insert into logs (user_id, actor_login, entity_type, action, message, object_name, ip_address, status, severity, created_at)
-        values ($1, $2, 'configuration', 'Обновление данных интеграции', 'Обновлены необходимые данные для интеграции', 'Конфигурации', $3, 'success', 'info', now())
+        insert into logs (user_id, actor_login, entity_type, action, message, object_name, ip_address, status, severity, scope, created_at)
+        values ($1, $2, 'configuration', 'Обновление данных интеграции', 'Обновлены необходимые данные для интеграции', 'Конфигурации', $3, 'success', 'info', 'audit', now())
       `,
       [req.authUser!.id, req.authUser!.email, getClientIp(req)],
     )
 
     await db.query('commit')
+    broadcastLogsChanged('audit')
     res.json({ ok: true })
   } catch (error) {
     await db.query('rollback').catch(() => undefined)
@@ -2082,12 +3431,26 @@ apiRouter.put('/configuration-data', requirePermission('Конфигурации
 
 apiRouter.get('/logs', requireAdmin, async (req, res, next) => {
   try {
+    const rawPage = Number.parseInt(typeof req.query.page === 'string' ? req.query.page : '1', 10)
+    const rawLimit = Number.parseInt(typeof req.query.limit === 'string' ? req.query.limit : '10', 10)
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 10
+    const offset = (page - 1) * limit
     const period = typeof req.query.period === 'string' ? req.query.period : ''
     const user = typeof req.query.user === 'string' ? req.query.user : ''
     const eventType = typeof req.query.eventType === 'string' ? req.query.eventType : ''
     const object = typeof req.query.object === 'string' ? req.query.object : ''
+    const scope = typeof req.query.scope === 'string' ? req.query.scope : 'auth'
+    const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom : ''
+    const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo : ''
     const params: string[] = []
     const filters: string[] = ['true']
+
+    if (scope === 'audit') {
+      filters.push(`l.scope = 'audit'`)
+    } else {
+      filters.push(`l.scope = 'auth'`)
+    }
 
     if (period === 'today') {
       filters.push(`l.created_at >= date_trunc('day', now())`)
@@ -2101,6 +3464,16 @@ apiRouter.get('/logs', requireAdmin, async (req, res, next) => {
       filters.push(`l.created_at >= now() - interval '30 days'`)
     }
 
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+      params.push(dateFrom)
+      filters.push(`l.created_at >= $${params.length}::date`)
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+      params.push(dateTo)
+      filters.push(`l.created_at < ($${params.length}::date + interval '1 day')`)
+    }
+
     if (user && user !== 'all') {
       params.push(user)
       filters.push(`l.actor_login = $${params.length}`)
@@ -2108,6 +3481,9 @@ apiRouter.get('/logs', requireAdmin, async (req, res, next) => {
 
     if (eventType === 'auth') {
       filters.push(`l.entity_type = 'auth'`)
+    } else if (['alarm', 'configuration', 'repair', 'role', 'security', 'user'].includes(eventType)) {
+      params.push(eventType)
+      filters.push(`l.entity_type = $${params.length}`)
     } else if (eventType && eventType !== 'all') {
       params.push(eventType)
       filters.push(`l.action = $${params.length}`)
@@ -2118,6 +3494,18 @@ apiRouter.get('/logs', requireAdmin, async (req, res, next) => {
       filters.push(`l.object_name = $${params.length}`)
     }
 
+    const whereSql = filters.length ? `where ${filters.join(' and ')}` : ''
+    const countResult = await db.query<{ count: string }>(
+      `
+        select count(*)::text as count
+        from logs l
+        left join users u on u.id = l.user_id
+        ${whereSql}
+      `,
+      params,
+    )
+    const count = Number(countResult.rows[0]?.count ?? 0)
+    const pages = Math.max(1, Math.ceil(count / limit))
     const result = await db.query(
       `
         select
@@ -2133,19 +3521,21 @@ apiRouter.get('/logs', requireAdmin, async (req, res, next) => {
           l.denial_reason as "denialReason",
           l.denial_reason_code as "denialReasonCode",
           l.severity,
+          l.scope,
           l.created_at as "createdAt",
           l.actor_login as "user",
           u.full_name as "userName",
           u.email as "userEmail"
         from logs l
         left join users u on u.id = l.user_id
-        ${filters.length ? `where ${filters.join(' and ')}` : ''}
+        ${whereSql}
         order by l.created_at desc, l.audit_number desc nulls last
-        limit 100
+        limit $${params.length + 1}
+        offset $${params.length + 2}
       `,
-      params,
+      [...params, limit, offset],
     )
-    res.json(result.rows)
+    res.json({ count, items: result.rows, pages })
   } catch (error) {
     next(error)
   }

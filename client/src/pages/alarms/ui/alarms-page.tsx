@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Filter, Plus, RefreshCw, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Filter, Plus, RefreshCw, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../../../features/auth/model/use-auth'
 import { apiFetch, connectRealtime } from '../../../shared/api/http'
+import { defaultWorkspaceSettings, getWorkspaceSettings, type WorkspaceSettings } from '../../../shared/api/profile-settings'
+import { Pagination } from '../../../shared/ui/pagination'
 import { PageContainer } from '../../../shared/ui/page-container'
 import type { SystemEvent } from '../../../widgets/system-events/model/events'
 import { AlarmTimelineModal } from '../../../widgets/system-events/ui/alarm-timeline-modal'
@@ -42,6 +44,13 @@ type AlarmsResponse = {
   items: SystemEvent[]
   count: number
   pages: number
+  summary: {
+    active: number
+    closedToday: number
+    critical: number
+    high: number
+    medium: number
+  }
 }
 
 const alarmStatusTabs: Array<{ id: AlarmStatusTab; label: string }> = [
@@ -60,82 +69,6 @@ const alarmPriorityOptions: Array<{ id: AlarmPriorityFilter; label: string }> = 
 ]
 const alarmsPageLimit = 5
 
-const alarmDisplayRows: AlarmDisplayRow[] = [
-  {
-    accent: 'red',
-    description: 'Давление 0.15 МПа, порог: 0.2 МПа. Риск выхода трансформатора из строя.',
-    device: 'ПС-08',
-    duration: '2ч 5мин',
-    priority: 'Критичная',
-    status: 'Активна',
-    time: '12:00:00',
-    title: 'Низкое давление масла в трансформаторе',
-  },
-  {
-    accent: 'red',
-    description: 'Температура 90°C, допустимый порог: 87°C.',
-    device: 'ПС-05',
-    duration: '6ч 15мин',
-    priority: 'Критичная',
-    status: 'Активна',
-    time: '07:50:00',
-    title: 'Превышение температуры трансформатора',
-  },
-  {
-    acceptedBy: 'Принял: Иванов А.П.',
-    accent: 'yellow',
-    description: 'Устройство не отвечает в течение 30 секунд.',
-    device: 'ПС-09',
-    duration: '3ч 5мин',
-    priority: 'Высокая',
-    status: 'Принята',
-    time: '09:00:00',
-    title: 'Таймаут соединения с устройством',
-  },
-  {
-    accent: 'yellow',
-    description: 'Напряжение 9.8 кВ при норме 10.0–10.5 кВ. Отклонение -2%.',
-    device: 'ПС-11',
-    duration: '5ч 35мин',
-    priority: 'Высокая',
-    status: 'Активна',
-    time: '06:30:00',
-    title: 'Нестабильное напряжение питания',
-  },
-  {
-    acceptedBy: 'Принял: Козлов Д.И.',
-    accent: 'blue',
-    description: 'Нагрузка достигла 91% от номинальной мощности.',
-    device: 'ПС-03',
-    duration: '1ч 50мин',
-    priority: 'Средняя',
-    status: 'Принята',
-    time: '10:15:00',
-    title: 'Перегрузка распределительной шины',
-  },
-  {
-    accent: 'blue',
-    description: 'Связь с устройством восстановлена после 45-минутного перерыва.',
-    device: 'ПС-07',
-    duration: '—',
-    priority: 'Средняя',
-    status: 'Закрыта',
-    time: '06:45:00',
-    title: 'Восстановление связи после сбоя',
-  },
-  {
-    acceptedBy: 'Принял: Козлов Д.И.',
-    accent: 'blue',
-    description: 'Плановое техническое обслуживание.',
-    device: 'ПС-12',
-    duration: '8 дней',
-    priority: 'Низкая',
-    status: 'Принята',
-    time: '19.02 10:00',
-    title: 'Устройство отключено от мониторинга',
-  },
-]
-
 function canConfirmAlarm(role?: string) {
   return role === 'Администратор' || role === 'Диспетчер'
 }
@@ -147,7 +80,7 @@ function canCloseAlarm(role?: string) {
 function withAvailableActions(alarm: SystemEvent, role?: string): SystemEvent {
   const actions = ['Перейти к устройству']
 
-  if (alarm.status !== 'Закрыта' && alarm.status !== 'Подтверждена' && canConfirmAlarm(role)) {
+  if (alarm.status !== 'Закрыта' && alarm.status !== 'Принята' && canConfirmAlarm(role)) {
     actions.push('Подтвердить')
   }
 
@@ -188,20 +121,44 @@ function getAlarmStatusTab(status: AlarmDisplayRow['status']): Exclude<AlarmStat
   return 'active'
 }
 
-function getPaginationItems(currentPage: number, pages: number) {
-  if (pages <= 6) {
-    return Array.from({ length: pages }, (_, index) => index + 1)
+function getAlarmDuration(alarm: SystemEvent) {
+  const startedAt = alarm.occurredAt ? new Date(alarm.occurredAt).getTime() : Number.NaN
+  const endedAt = alarm.status === 'Закрыта' && alarm.lastActionAt ? new Date(alarm.lastActionAt).getTime() : Date.now()
+
+  if (!Number.isFinite(startedAt) || endedAt <= startedAt) {
+    return '—'
   }
 
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, 'ellipsis' as const, pages]
+  const totalMinutes = Math.floor((endedAt - startedAt) / 60000)
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  const minutes = totalMinutes % 60
+
+  if (days > 0) {
+    return `${days}д ${hours}ч`
   }
 
-  if (currentPage >= pages - 3) {
-    return [1, 'ellipsis' as const, pages - 4, pages - 3, pages - 2, pages - 1, pages]
+  if (hours > 0) {
+    return `${hours}ч ${minutes}мин`
   }
 
-  return [1, 'ellipsis' as const, currentPage - 1, currentPage, currentPage + 1, 'ellipsis' as const, pages]
+  return `${minutes}мин`
+}
+
+function toAlarmDisplayRow(alarm: SystemEvent): AlarmDisplayRow {
+  const accent = alarm.accent === 'red' || alarm.accent === 'yellow' ? alarm.accent : 'blue'
+
+  return {
+    acceptedBy: alarm.userLine,
+    accent,
+    description: alarm.description,
+    device: alarm.deviceValue ?? '—',
+    duration: getAlarmDuration(alarm),
+    priority: alarm.priority ?? (accent === 'red' ? 'Критичная' : accent === 'yellow' ? 'Высокая' : 'Средняя'),
+    status: alarm.status,
+    time: alarm.time,
+    title: alarm.title,
+  }
 }
 
 function AlarmMonitoringCard({
@@ -212,6 +169,7 @@ function AlarmMonitoringCard({
   onAction,
   onOpenTimeline,
   role,
+  showTimelineExpanded,
 }: {
   animationIndex: number
   display: AlarmDisplayRow
@@ -220,6 +178,7 @@ function AlarmMonitoringCard({
   onAction: (event: SystemEvent, action: string) => void
   onOpenTimeline: (event: SystemEvent) => void
   role?: string
+  showTimelineExpanded: boolean
 }) {
   const icon = display.accent === 'red' ? criticalIcon : display.accent === 'yellow' ? warningIcon : infoIcon
   const actions = getDisplayActions(display, role)
@@ -269,6 +228,17 @@ function AlarmMonitoringCard({
                 История
               </button>
             ) : null}
+          </div>
+        ) : null}
+
+        {showTimelineExpanded && event.timeline?.length ? (
+          <div className="mt-4 grid gap-2 border-t border-[#e5e7eb] pt-3">
+            {event.timeline.map((item) => (
+              <div className="grid gap-1 rounded-md bg-[#f9fafb] px-3 py-2 text-[12px] text-[#374151]" key={item.id}>
+                <strong className="text-[#111827]">{item.title}</strong>
+                <span>{item.date} {item.time} • {item.actor}</span>
+              </div>
+            ))}
           </div>
         ) : null}
       </div>
@@ -377,6 +347,15 @@ export function AlarmsPage() {
   const [isPriorityFilterOpen, setPriorityFilterOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const [pagination, setPagination] = useState({ count: 0, pages: 1 })
+  const [settings, setSettings] = useState<WorkspaceSettings>(defaultWorkspaceSettings)
+  const soundedCriticalAlarmIdsRef = useRef<Set<string>>(new Set())
+  const [summary, setSummary] = useState({
+    active: 0,
+    closedToday: 0,
+    critical: 0,
+    high: 0,
+    medium: 0,
+  })
 
   const loadAlarms = useCallback(() => {
     setLoading(true)
@@ -399,6 +378,7 @@ export function AlarmsPage() {
       .then((response) => {
         setAlarms(response.items)
         setPagination({ count: response.count, pages: response.pages })
+        setSummary(response.summary)
         if (currentPage > response.pages) {
           setCurrentPage(response.pages)
         }
@@ -412,6 +392,7 @@ export function AlarmsPage() {
   useEffect(() => {
     const timerId = window.setTimeout(() => {
       loadAlarms()
+      void getWorkspaceSettings().then(setSettings).catch(() => undefined)
     }, 0)
 
     return () => window.clearTimeout(timerId)
@@ -419,9 +400,70 @@ export function AlarmsPage() {
 
   useEffect(() => connectRealtime((event) => {
     if (event.type === 'alarms:changed') {
-      loadAlarms()
+      if (settings.alarmsAutoRefresh) {
+        loadAlarms()
+      }
     }
-  }), [loadAlarms])
+  }), [loadAlarms, settings.alarmsAutoRefresh])
+
+  useEffect(() => {
+    if (!settings.alarmsAutoRefresh) return undefined
+    const intervalId = window.setInterval(() => {
+      void loadAlarms()
+    }, 30000)
+
+    return () => window.clearInterval(intervalId)
+  }, [loadAlarms, settings.alarmsAutoRefresh])
+
+  useEffect(() => {
+    if (!settings.alarmsCriticalSound) return
+    const newCriticalAlarm = alarms.find((alarm) => {
+      const display = toAlarmDisplayRow(alarm)
+      return display.priority === 'Критичная' && display.status !== 'Закрыта' && !soundedCriticalAlarmIdsRef.current.has(alarm.id)
+    })
+
+    alarms.forEach((alarm) => {
+      const display = toAlarmDisplayRow(alarm)
+      if (display.priority === 'Критичная' && display.status !== 'Закрыта') {
+        soundedCriticalAlarmIdsRef.current.add(alarm.id)
+      }
+    })
+
+    if (!newCriticalAlarm) return
+
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioContextClass) return
+
+    const context = new AudioContextClass()
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.frequency.value = 740
+    gain.gain.value = 0.04
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.start()
+    oscillator.stop(context.currentTime + 0.12)
+    oscillator.addEventListener('ended', () => void context.close())
+  }, [alarms, settings.alarmsCriticalSound])
+
+  const userFullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ')
+  const [userLastName = '', userFirstName = '', userMiddleName = ''] = userFullName.trim().split(/\s+/)
+  const userShortName = [userLastName, `${userFirstName ? `${userFirstName[0]}.` : ''}${userMiddleName ? `${userMiddleName[0]}.` : ''}`].filter(Boolean).join(' ')
+  const isInShift = useMemo(() => {
+    const now = new Date()
+    const day = now.getDay() === 0 ? 7 : now.getDay()
+    if (!settings.workDays.includes(day)) return false
+
+    const [startHours = 0, startMinutes = 0] = settings.shiftStart.split(':').map(Number)
+    const [endHours = 0, endMinutes = 0] = settings.shiftEnd.split(':').map(Number)
+    const currentMinutes = now.getHours() * 60 + now.getMinutes()
+    const startTotal = startHours * 60 + startMinutes
+    const endTotal = endHours * 60 + endMinutes
+
+    return startTotal <= endTotal
+      ? currentMinutes >= startTotal && currentMinutes <= endTotal
+      : currentMinutes >= startTotal || currentMinutes <= endTotal
+  }, [settings.shiftEnd, settings.shiftStart, settings.workDays])
 
   const preparedAlarms = useMemo(
     () => alarms.map((alarm) => withAvailableActions(alarm, user?.position)),
@@ -429,18 +471,9 @@ export function AlarmsPage() {
   )
 
   const displayAlarms = useMemo(
-    () => preparedAlarms.map((alarm, index) => ({
+    () => preparedAlarms.map((alarm) => ({
       alarm,
-      display: alarmDisplayRows[index] ?? {
-        accent: alarm.accent === 'green' ? 'blue' : alarm.accent,
-        description: alarm.description,
-        device: alarm.deviceValue ?? '—',
-        duration: '—',
-        priority: alarm.priority ?? (alarm.accent === 'red' ? 'Критичная' : alarm.accent === 'yellow' ? 'Высокая' : 'Средняя'),
-        status: alarm.status === 'Подтверждена' ? 'Принята' : alarm.status,
-        time: alarm.lastActionTime ?? alarm.time,
-        title: alarm.title,
-      } satisfies AlarmDisplayRow,
+      display: toAlarmDisplayRow(alarm),
     })),
     [preparedAlarms],
   )
@@ -449,26 +482,38 @@ export function AlarmsPage() {
     () => displayAlarms.filter(({ display }) => {
       const matchesStatus = activeStatusTab === 'all' || getAlarmStatusTab(display.status) === activeStatusTab
       const matchesPriority = priorityFilter === 'all' || display.priority === priorityFilter
+      const matchesShiftPriority = !isInShift || settings.shiftEventPriorities.includes(display.priority)
+      const matchesMine = !isInShift || !settings.shiftOnlyMyAlarms || Boolean(display.acceptedBy && [userFullName, userShortName].some((name) => display.acceptedBy?.includes(name)))
 
-      return matchesStatus && matchesPriority
+      return matchesStatus && matchesPriority && matchesShiftPriority && matchesMine
+    }).sort((left, right) => {
+      if (settings.alarmsDefaultSort === 'time') {
+        return new Date(right.alarm.occurredAt ?? 0).getTime() - new Date(left.alarm.occurredAt ?? 0).getTime()
+      }
+
+      if (settings.alarmsDefaultSort === 'status') {
+        const statusOrder = { Активна: 0, Принята: 1, Закрыта: 2 }
+        return statusOrder[left.display.status] - statusOrder[right.display.status]
+      }
+
+      const priorityOrder = { Критичная: 0, Высокая: 1, Средняя: 2, Низкая: 3 }
+      return priorityOrder[left.display.priority] - priorityOrder[right.display.priority]
     }),
-    [activeStatusTab, displayAlarms, priorityFilter],
+    [activeStatusTab, displayAlarms, isInShift, priorityFilter, settings.alarmsDefaultSort, settings.shiftEventPriorities, settings.shiftOnlyMyAlarms, userFullName, userShortName],
   )
 
   const selectedPriorityLabel = alarmPriorityOptions.find((option) => option.id === priorityFilter)?.label ?? 'Все приоритеты'
-  const paginationItems = useMemo(() => getPaginationItems(currentPage, pagination.pages), [currentPage, pagination.pages])
-
-  const summary = {
-    active: 3,
-    closedToday: 7,
-    critical: 2,
-    high: 2,
-    medium: 1,
-  }
-
   async function handleAction(alarm: SystemEvent, action: string) {
     if (action === 'Перейти к устройству') {
       return
+    }
+
+    if (action === 'Закрыть') {
+      const display = toAlarmDisplayRow(alarm)
+      const needsConfirmation = settings.alarmsCloseConfirmation === 'always' || display.priority === 'Критичная'
+      if (needsConfirmation && !window.confirm(`Закрыть аварию "${alarm.title}"?`)) {
+        return
+      }
     }
 
     const endpoint = action === 'Подтвердить' ? `/alarms/${alarm.id}/confirm` : `/alarms/${alarm.id}/close`
@@ -622,6 +667,7 @@ export function AlarmsPage() {
             onAction={handleAction}
             onOpenTimeline={setTimelineEvent}
             role={user?.position}
+            showTimelineExpanded={settings.alarmsExpandTimeline}
           />
         ))}
       </div>
@@ -634,47 +680,13 @@ export function AlarmsPage() {
         <div className="alarms-page__state">Нет аварий по выбранным фильтрам</div>
       ) : null}
 
-      {!isLoading && pagination.count > 0 ? (
-        <nav className="alarms-pagination" aria-label="Пагинация аварий">
-          <button
-            aria-label="Предыдущая страница"
-            className="alarms-pagination__arrow"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-            type="button"
-          >
-            <ChevronLeft aria-hidden="true" size={16} strokeWidth={2} />
-          </button>
-
-          <div className="alarms-pagination__pages">
-            {paginationItems.map((item, index) => (
-              item === 'ellipsis' ? (
-                <span className="alarms-pagination__ellipsis" key={`ellipsis-${index}`}>...</span>
-              ) : (
-                <button
-                  aria-current={currentPage === item ? 'page' : undefined}
-                  className={currentPage === item ? 'alarms-pagination__page alarms-pagination__page--active' : 'alarms-pagination__page'}
-                  key={item}
-                  onClick={() => setCurrentPage(item)}
-                  type="button"
-                >
-                  {item}
-                </button>
-              )
-            ))}
-          </div>
-
-          <button
-            aria-label="Следующая страница"
-            className="alarms-pagination__arrow"
-            disabled={currentPage === pagination.pages}
-            onClick={() => setCurrentPage((page) => Math.min(pagination.pages, page + 1))}
-            type="button"
-          >
-            <ChevronRight aria-hidden="true" size={16} strokeWidth={2} />
-          </button>
-        </nav>
-      ) : null}
+      <Pagination
+        ariaLabel="Пагинация аварий"
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pages={pagination.pages}
+        totalCount={pagination.count}
+      />
 
       {timelineEvent ? (
         <AlarmTimelineModal event={timelineEvent} onClose={() => setTimelineEvent(null)} />

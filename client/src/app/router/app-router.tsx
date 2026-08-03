@@ -2,10 +2,12 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '../layouts/app-layout'
 import { useAuth } from '../../features/auth/model/use-auth'
+import { AuditActionsPage } from '../../pages/audit-actions/ui/audit-actions-page'
 import { AlarmsPage } from '../../pages/alarms/ui/alarms-page'
 import { ConfigurationsPage } from '../../pages/configurations/ui/configurations-page'
 import { ConstructorPage } from '../../pages/constructor/ui/constructor-page'
 import { DashboardPage } from '../../pages/dashboard/ui/dashboard-page'
+import { DevicesPage } from '../../pages/devices/ui/devices-page'
 import { LoginPage } from '../../pages/login/ui/login-page'
 import { LoggingPage } from '../../pages/logging/ui/logging-page'
 import { MapsPage } from '../../pages/maps/ui/maps-page'
@@ -109,7 +111,7 @@ export function AppRouter() {
         />
         <Route
           path="devices"
-          element={<PlaceholderPage title="Устройства" description="Парк оборудования, состояния и карточки устройств." />}
+          element={<DevicesPage />}
         />
         <Route
           path="maps"
@@ -128,16 +130,16 @@ export function AppRouter() {
           element={<ProfilePage />}
         />
         <Route
-          path="monitoring"
-          element={<PlaceholderPage title="Мониторинг" description="Оперативный контроль состояния подстанций и сигналов." />}
-        />
-        <Route
           path="configurations"
           element={<ConfigurationsRoute />}
         />
         <Route
           path="logging"
           element={<AdminRoute><LoggingPage /></AdminRoute>}
+        />
+        <Route
+          path="audit-actions"
+          element={<AdminRoute><AuditActionsPage /></AdminRoute>}
         />
       </Route>
 

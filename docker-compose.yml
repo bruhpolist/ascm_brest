@@ -1,3 +1,5 @@
+name: ascm_brest
+
 services:
   postgres:
     image: postgres:17-alpine

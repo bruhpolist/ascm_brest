@@ -3,6 +3,7 @@ import cors from 'cors'
 import express from 'express'
 import { config } from './config.js'
 import { checkDatabaseConnection, db } from './db.js'
+import { registerOpenApi } from './openapi.js'
 import { initRealtime } from './realtime.js'
 import { apiRouter } from './routes.js'
 import { initDatabase } from './schema.js'
@@ -27,6 +28,7 @@ app.get('/health/db', async (_req, res, next) => {
   }
 })
 
+registerOpenApi(app)
 app.use('/api', apiRouter)
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

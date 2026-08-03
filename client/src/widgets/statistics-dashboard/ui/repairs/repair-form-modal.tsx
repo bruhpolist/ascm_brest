@@ -289,7 +289,8 @@ function RepairTimeSelect({ isDisabled = false, onChange, options, placeholder, 
             <button
               className={option === value ? 'repair-time-select__option repair-time-select__option--active' : 'repair-time-select__option'}
               key={option}
-              onClick={() => {
+              onPointerDown={(event) => {
+                event.preventDefault()
                 onChange(option)
                 setOpen(false)
               }}

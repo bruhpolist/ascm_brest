@@ -3,7 +3,23 @@ import { ChevronDown, Layers3, ShieldCheck } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../features/auth/model/use-auth'
 import { appRoutes, type AppRoute } from '../../../shared/config/routes'
-import brandIcon from '../../../assets/figma/sidebar/brand.svg'
+
+function ScadaIcon() {
+  return (
+    <svg fill="none" height="14" viewBox="0 0 14 14" width="14" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10.5 2.33325H3.5C2.85567 2.33325 2.33333 2.85559 2.33333 3.49992V10.4999C2.33333 11.1443 2.85567 11.6666 3.5 11.6666H10.5C11.1443 11.6666 11.6667 11.1443 11.6667 10.4999V3.49992C11.6667 2.85559 11.1443 2.33325 10.5 2.33325Z" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M8.16667 5.25H5.83333C5.51117 5.25 5.25 5.51117 5.25 5.83333V8.16667C5.25 8.48883 5.51117 8.75 5.83333 8.75H8.16667C8.48883 8.75 8.75 8.48883 8.75 8.16667V5.83333C8.75 5.51117 8.48883 5.25 8.16667 5.25Z" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M8.75 1.16675V2.33341" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M8.75 11.6667V12.8334" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M1.16667 8.75H2.33333" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M1.16667 5.25H2.33333" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M11.6667 8.75H12.8333" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M11.6667 5.25H12.8333" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M5.25 1.16675V2.33341" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+      <path d="M5.25 11.6667V12.8334" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.16667" />
+    </svg>
+  )
+}
 
 function RouteLink({ item, nested = false }: { item: AppRoute; nested?: boolean }) {
   return (
@@ -50,7 +66,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="sidebar__brand">
         <div className="sidebar__brand-mark">
-          <img alt="" src={brandIcon} />
+          <ScadaIcon />
         </div>
         <div>
           <strong>SCADA</strong>

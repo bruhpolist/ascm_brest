@@ -30,9 +30,9 @@ export const appRoutes = [
   { path: '/constructor', label: 'Конструктор', icon: configurationsIcon },
   { path: '/statistics', label: 'Статистика', icon: statisticsIcon },
   { path: '/profile', label: 'Личный кабинет', icon: usersIcon, hideInSidebar: true },
-  { path: '/monitoring', label: 'Мониторинг', icon: monitoringIcon },
   { path: '/configurations', label: 'Конфигурации', icon: configurationsIcon },
   { path: '/logging', label: 'Логирование', icon: loggingIcon, adminOnly: true },
+  { path: '/audit-actions', label: 'Аудит действий', icon: loggingIcon, adminOnly: true },
 ] as const satisfies readonly AppRoute[]
 
 export type AppRoutePath = (typeof appRoutes)[number]['path']

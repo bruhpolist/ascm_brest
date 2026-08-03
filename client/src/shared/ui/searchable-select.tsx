@@ -68,7 +68,8 @@ export function SearchableSelect({ label, onChange, options, placeholder, value 
               <button
                 className={option === value ? 'searchable-select__option searchable-select__option--active' : 'searchable-select__option'}
                 key={option}
-                onClick={() => {
+                onPointerDown={(event) => {
+                  event.preventDefault()
                   onChange(option)
                   setQuery('')
                   setOpen(false)

@@ -26,8 +26,26 @@ export type RealtimeEvent =
   | { type: 'security:changed' }
   | { type: 'sessions:changed'; userId?: string }
   | { type: 'alarms:changed' }
+  | { type: 'logs:changed'; scope?: 'auth' | 'audit' }
+  | { type: 'system-events:changed' }
   | { type: 'repairs:changed' }
   | { type: 'warnings:changed' }
+  | {
+      type: 'notifications:new'
+      notification: {
+        id: string
+        alarmId: string | null
+        repairId: string | null
+        title: string
+        message: string
+        priority: string
+        notificationType: string
+        status: string
+        createdAt: string
+      }
+      unreadCount: number
+      userId: string
+    }
 
 export function connectRealtime(onMessage: (event: RealtimeEvent) => void) {
   let socket: WebSocket | null = null

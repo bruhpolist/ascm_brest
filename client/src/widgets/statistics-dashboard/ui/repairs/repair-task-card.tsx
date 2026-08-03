@@ -1,8 +1,13 @@
 import { CalendarDays, CheckCircle2, Clock3, MessageCircle, Trash2, Wrench } from 'lucide-react'
-import type { RepairPriority, RepairTask } from '../../model/statistics-data'
+import type { KeyboardEvent, MouseEvent } from 'react'
+import type { RepairPriority, RepairStatus, RepairTask } from '../../model/statistics-data'
 
 type RepairTaskCardProps = {
+  onConfirm: (repair: RepairTask) => void
+  onDelete: (repair: RepairTask) => void
   onEdit: (repair: RepairTask) => void
+  onOpenDetails: (repair: RepairTask) => void
+  onSetStatus: (repair: RepairTask, status: RepairStatus) => void
   repair: RepairTask
 }
 
@@ -13,9 +18,20 @@ const priorityTone: Record<RepairPriority, string> = {
   Средний: 'yellow',
 }
 
-export function RepairTaskCard({ onEdit, repair }: RepairTaskCardProps) {
+export function RepairTaskCard({ onConfirm, onDelete, onEdit, onOpenDetails, onSetStatus, repair }: RepairTaskCardProps) {
   const isCompleted = repair.status === 'completed'
   const isCompact = repair.status === 'in-progress' || repair.status === 'completed'
+
+  function stopCardClick(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation()
+  }
+
+  function handleCardKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onOpenDetails(repair)
+    }
+  }
 
   if (isCompact) {
     const StatusIcon = isCompleted ? CheckCircle2 : Wrench
@@ -23,7 +39,7 @@ export function RepairTaskCard({ onEdit, repair }: RepairTaskCardProps) {
     const statusTone = isCompleted ? 'green' : 'yellow'
 
     return (
-      <article className="repair-task-card repair-task-card--compact">
+      <article className="repair-task-card repair-task-card--compact" onClick={() => onOpenDetails(repair)} onKeyDown={handleCardKeyDown} role="button" tabIndex={0}>
         <header className="repair-task-card__compact-header">
           <div className="repair-task-card__title">
             <span className={`repair-task-card__icon repair-task-card__icon--${statusTone}`}>
@@ -50,9 +66,32 @@ export function RepairTaskCard({ onEdit, repair }: RepairTaskCardProps) {
               <p>{repair.substation} • {repair.date} • {repair.duration}</p>
             </div>
           </div>
-          {isCompleted ? (
-            <span className="repair-task-card__priority repair-task-card__priority--green">Успешно</span>
-          ) : null}
+          <div className="repair-task-card__compact-actions">
+            {isCompleted ? (
+              <span className="repair-task-card__priority repair-task-card__priority--green">Успешно</span>
+            ) : (
+              <>
+                <button className="repair-task-card__button" onClick={(event) => { stopCardClick(event); onSetStatus(repair, 'planned') }} type="button">
+                  В запланированные
+                </button>
+                <button className="repair-task-card__button repair-task-card__button--primary" onClick={(event) => { stopCardClick(event); onSetStatus(repair, 'completed') }} type="button">
+                  Завершить
+                </button>
+                <button className="repair-task-card__button" onClick={(event) => { stopCardClick(event); onEdit(repair) }} type="button">
+                  Редактировать
+                </button>
+              </>
+            )}
+            {isCompleted ? (
+              <button className="repair-task-card__button" onClick={(event) => { stopCardClick(event); onSetStatus(repair, 'in-progress') }} type="button">
+                Вернуть в работу
+              </button>
+            ) : null}
+            <button className="repair-task-card__button" onClick={(event) => { stopCardClick(event); onDelete(repair) }} type="button">
+              <Trash2 aria-hidden="true" size={14} strokeWidth={2} />
+              Удалить
+            </button>
+          </div>
         </header>
 
         <p className="repair-task-card__compact-description">{repair.reason}</p>
@@ -61,18 +100,24 @@ export function RepairTaskCard({ onEdit, repair }: RepairTaskCardProps) {
   }
 
   return (
-    <article className="repair-task-card">
+    <article className="repair-task-card" onClick={() => onOpenDetails(repair)} onKeyDown={handleCardKeyDown} role="button" tabIndex={0}>
       <header className="repair-task-card__header">
         <div className="repair-task-card__title">
           <span className={`repair-task-card__icon repair-task-card__icon--${priorityTone[repair.priority]}`}>
             {isCompleted ? <Wrench aria-hidden="true" size={20} strokeWidth={2} /> : <Wrench aria-hidden="true" size={20} strokeWidth={2} />}
           </span>
           <div>
-            <strong>
-              {repair.equipment}
-              <span>•</span>
-              {repair.repairType}
-            </strong>
+            <div className="repair-task-card__title-line">
+              <strong>
+                {repair.equipment}
+                <span>•</span>
+                {repair.repairType}
+              </strong>
+              <span className="repair-task-card__comments">
+                {repair.commentsCount ?? 0}
+                <MessageCircle aria-hidden="true" size={18} strokeWidth={2} />
+              </span>
+            </div>
             <p>{repair.substation}</p>
           </div>
         </div>
@@ -113,13 +158,13 @@ export function RepairTaskCard({ onEdit, repair }: RepairTaskCardProps) {
 
       {!isCompleted ? (
         <div className="repair-task-card__actions">
-          <button className="repair-task-card__button repair-task-card__button--primary" type="button">
+          <button className="repair-task-card__button repair-task-card__button--primary" onClick={(event) => { stopCardClick(event); onConfirm(repair) }} type="button">
             Подтвердить
           </button>
-          <button className="repair-task-card__button" onClick={() => onEdit(repair)} type="button">
+          <button className="repair-task-card__button" onClick={(event) => { stopCardClick(event); onEdit(repair) }} type="button">
             Редактировать
           </button>
-          <button className="repair-task-card__button" type="button">
+          <button className="repair-task-card__button" onClick={(event) => { stopCardClick(event); onDelete(repair) }} type="button">
             <Trash2 aria-hidden="true" size={14} strokeWidth={2} />
             Удалить
           </button>

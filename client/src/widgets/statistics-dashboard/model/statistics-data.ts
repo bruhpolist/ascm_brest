@@ -486,6 +486,14 @@ export type RepairTask = {
   executorName?: string | null
 }
 
+export type RepairComment = {
+  authorName: string
+  createdAt: string
+  id: string
+  message: string
+  timeLabel: string
+}
+
 export const repairStatusTabs: Array<{ id: RepairStatus; label: string }> = [
   { id: 'planned', label: 'Запланированные работы' },
   { id: 'in-progress', label: 'В работе' },

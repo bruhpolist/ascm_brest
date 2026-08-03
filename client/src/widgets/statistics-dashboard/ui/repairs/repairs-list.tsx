@@ -1,14 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { repairStatusTabs, type RepairStatus, type RepairTask } from '../../model/statistics-data'
 import { RepairTaskCard } from './repair-task-card'
 
 type RepairsListProps = {
+  initialStatus?: RepairStatus
+  onConfirm: (repair: RepairTask) => void
+  onDelete: (repair: RepairTask) => void
   onEdit: (repair: RepairTask) => void
+  onOpenDetails: (repair: RepairTask) => void
+  onSetStatus: (repair: RepairTask, status: RepairStatus) => void
   repairs: RepairTask[]
 }
 
-export function RepairsList({ onEdit, repairs }: RepairsListProps) {
-  const [activeStatus, setActiveStatus] = useState<RepairStatus>('planned')
+export function RepairsList({ initialStatus = 'planned', onConfirm, onDelete, onEdit, onOpenDetails, onSetStatus, repairs }: RepairsListProps) {
+  const [activeStatus, setActiveStatus] = useState<RepairStatus>(initialStatus)
+  useEffect(() => {
+    setActiveStatus(initialStatus)
+  }, [initialStatus])
   const filteredRepairs = useMemo(
     () => repairs.filter((repair) => repair.status === activeStatus),
     [activeStatus, repairs],
@@ -31,7 +39,15 @@ export function RepairsList({ onEdit, repairs }: RepairsListProps) {
 
       <div className="repairs-list__items motion-section" key={activeStatus}>
         {filteredRepairs.map((repair) => (
-          <RepairTaskCard key={repair.id} onEdit={onEdit} repair={repair} />
+          <RepairTaskCard
+            key={repair.id}
+            onConfirm={onConfirm}
+            onDelete={onDelete}
+            onEdit={onEdit}
+            onOpenDetails={onOpenDetails}
+            onSetStatus={onSetStatus}
+            repair={repair}
+          />
         ))}
         {filteredRepairs.length === 0 ? <p className="repairs-list__empty">Работ в выбранном статусе нет</p> : null}
       </div>
