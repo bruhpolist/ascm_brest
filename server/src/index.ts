@@ -7,6 +7,7 @@ import { registerOpenApi } from './openapi.js'
 import { initRealtime } from './realtime.js'
 import { apiRouter } from './routes.js'
 import { initDatabase } from './schema.js'
+import { registerPlatformModules, startPlatformModuleWorkers } from './modules/index.js'
 
 const app = express()
 const server = http.createServer(app)
@@ -29,6 +30,7 @@ app.get('/health/db', async (_req, res, next) => {
 })
 
 registerOpenApi(app)
+registerPlatformModules(app)
 app.use('/api', apiRouter)
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
@@ -39,6 +41,7 @@ app.use((error: unknown, _req: express.Request, res: express.Response, _next: ex
 async function bootstrap() {
   await checkDatabaseConnection()
   await initDatabase()
+  startPlatformModuleWorkers()
 
   server.listen(config.port, () => {
     console.log(`API запущен на http://localhost:${config.port}`)

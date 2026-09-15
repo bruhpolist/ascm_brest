@@ -421,6 +421,117 @@ create table if not exists configuration_data_sections (
 
 create index if not exists configuration_data_sections_sort_idx
 on configuration_data_sections(sort_order);
+
+create table if not exists daily_reports (
+  id uuid primary key default gen_random_uuid(),
+  report_date date not null unique,
+  completion_status text not null default 'draft',
+  source text not null default 'manual',
+  created_by uuid references users(id) on delete set null,
+  updated_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint daily_reports_completion_status_check check (completion_status in ('draft', 'in-progress', 'ready'))
+);
+
+create table if not exists daily_report_rows (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid not null references daily_reports(id) on delete cascade,
+  device_id uuid references devices(id) on delete set null,
+  inventory_number text not null,
+  device_name text not null,
+  device_type text not null,
+  device_status text not null default 'online',
+  substation_code text not null,
+  substation_name text not null,
+  temperature numeric(10, 2),
+  voltage numeric(10, 2),
+  current_value numeric(10, 2),
+  power numeric(10, 2),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint daily_report_rows_report_device_unique unique (report_id, inventory_number)
+);
+
+create index if not exists daily_report_rows_device_idx
+on daily_report_rows(device_id);
+
+create index if not exists daily_report_rows_substation_idx
+on daily_report_rows(substation_code);
+
+create table if not exists statistics_ai_analyses (
+  id uuid primary key default gen_random_uuid(),
+  period_start date not null,
+  period_end date not null,
+  status text not null default 'running',
+  model text not null,
+  trigger_type text not null default 'manual',
+  request_payload jsonb not null default '{}'::jsonb,
+  response_payload jsonb,
+  error_message text,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  constraint statistics_ai_analyses_status_check check (status in ('running', 'completed', 'failed')),
+  constraint statistics_ai_analyses_trigger_check check (trigger_type in ('manual', 'scheduled'))
+);
+
+create index if not exists statistics_ai_analyses_period_idx
+on statistics_ai_analyses(period_end desc, created_at desc);
+
+create table if not exists statistics_ai_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  analysis_id uuid not null unique references statistics_ai_analyses(id) on delete cascade,
+  period_start date not null,
+  period_end date not null,
+  summary jsonb not null default '{}'::jsonb,
+  warnings jsonb not null default '{"upsert":[],"resolve":[]}'::jsonb,
+  risks jsonb not null default '{"metrics":[],"equipment":[],"recommendations":[]}'::jsonb,
+  repairs jsonb not null default '{"recommendations":[],"proposedRepairs":[]}'::jsonb,
+  load_forecast jsonb not null default '{}'::jsonb,
+  telemetry jsonb not null default '{}'::jsonb,
+  data_quality jsonb not null default '[]'::jsonb,
+  raw_payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists statistics_ai_snapshots_period_idx
+on statistics_ai_snapshots(period_end desc, created_at desc);
+
+create table if not exists analytics_module_settings (
+  id boolean primary key default true,
+  config jsonb not null default '{
+    "enabled": true,
+    "industry": "energy",
+    "visibleTabs": ["overview", "load-forecast", "risks", "telemetry", "repairs", "weather", "warnings"],
+    "pages": [
+      {
+        "id": "energy-dispatch",
+        "title": "Диспетчерский обзор",
+        "tabId": "overview",
+        "widgetIds": ["summary", "load-forecast", "substation-load", "feeder-status", "warnings"]
+      },
+      {
+        "id": "energy-reliability",
+        "title": "Надежность и риски",
+        "tabId": "risks",
+        "widgetIds": ["risk-matrix", "incident-history", "repairs"]
+      },
+      {
+        "id": "energy-telemetry",
+        "title": "Телеметрия и метео",
+        "tabId": "telemetry",
+        "widgetIds": ["telemetry", "weather"]
+      }
+    ]
+  }'::jsonb,
+  updated_at timestamptz not null default now(),
+  constraint analytics_module_settings_singleton check (id = true)
+);
+
+insert into analytics_module_settings (id)
+values (true)
+on conflict (id) do nothing;
 `
 
 const seedSql = `

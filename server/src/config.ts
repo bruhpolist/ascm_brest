@@ -1,6 +1,9 @@
 import dotenv from 'dotenv'
 
 dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? '../.env' })
+dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? '../.env.local' })
+dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? '.env.local' })
+dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? './server/.env.local' })
 dotenv.config()
 
 export const config = {
@@ -13,4 +16,23 @@ export const config = {
   authCookieName: process.env.AUTH_COOKIE_NAME ?? 'ascm_session',
   authSessionTtlDays: Number(process.env.AUTH_SESSION_TTL_DAYS ?? 7),
   authCookieSecure: process.env.AUTH_COOKIE_SECURE === 'true',
+  openRouterApiKey:
+    process.env.OPENROUTER_API_KEY ??
+    process.env.OPEN_ROUTER_API_KEY ??
+    process.env.OPENROUTER_KEY ??
+    process.env.API_KEY ??
+    process.env.api_key ??
+    process.env.VITE_OPENROUTER_API_KEY ??
+    process.env.VITE_OPEN_ROUTER_API_KEY ??
+    process.env.VITE_API_KEY ??
+    '',
+  openRouterBaseUrl: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+  openRouterModel: process.env.OPENROUTER_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free',
+  openRouterFallbackModels: (process.env.OPENROUTER_FALLBACK_MODELS ?? '')
+    .split(',')
+    .map((model) => model.trim())
+    .filter(Boolean),
+  openRouterTimeoutMs: Number(process.env.OPENROUTER_TIMEOUT_MS ?? 300_000),
+  openRouterSiteUrl: process.env.OPENROUTER_SITE_URL ?? process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  openRouterAppName: process.env.OPENROUTER_APP_NAME ?? 'ASCM Brest',
 }
