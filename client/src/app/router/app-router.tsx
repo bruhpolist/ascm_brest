@@ -18,6 +18,7 @@ import { RolesPage } from '../../pages/roles/ui/roles-page'
 import { SecurityPage } from '../../pages/security/ui/security-page'
 import { StatisticsPage } from '../../pages/statistics/ui/statistics-page'
 import { UsersPage } from '../../pages/users/ui/users-page'
+import { platformModules } from '../../modules'
 
 function LoginRoute() {
   const { isAuthenticated, isAuthLoading } = useAuth()
@@ -121,6 +122,15 @@ export function AppRouter() {
           path="constructor"
           element={<ConstructorPage />}
         />
+        {platformModules.flatMap((module) => (
+          module.routes.map((route) => (
+            <Route
+              element={route.adminOnly ? <AdminRoute>{route.element}</AdminRoute> : route.element}
+              key={`${module.id}:${route.path}`}
+              path={route.path.replace(/^\//, '')}
+            />
+          ))
+        ))}
         <Route
           path="statistics"
           element={<StatisticsPage />}

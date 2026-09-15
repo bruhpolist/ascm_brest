@@ -1,5 +1,5 @@
 import { PageContainer } from '../../../shared/ui/page-container'
-import { StatisticsDashboard } from '../../../widgets/statistics-dashboard/ui/statistics-dashboard'
+import { StatisticsDashboard } from '../../../modules/analytics'
 
 export function StatisticsPage() {
   return (

@@ -9,6 +9,7 @@ import rolesIcon from '../../assets/figma/sidebar/roles.svg'
 import securityIcon from '../../assets/figma/sidebar/security.svg'
 import statisticsIcon from '../../assets/figma/sidebar/statistics.svg'
 import usersIcon from '../../assets/figma/sidebar/users.svg'
+import { platformModules } from '../../modules'
 
 export type AppRoute = {
   path: string
@@ -28,7 +29,14 @@ export const appRoutes = [
   { path: '/devices', label: 'Устройства', icon: devicesIcon },
   { path: '/maps', label: 'Карты', icon: mapsIcon },
   { path: '/constructor', label: 'Конструктор', icon: configurationsIcon },
-  { path: '/statistics', label: 'Статистика', icon: statisticsIcon },
+  ...platformModules.flatMap((module) => module.routes.map((route) => ({
+    adminOnly: route.adminOnly,
+    hideInSidebar: route.hideInSidebar,
+    icon: route.sidebarIcon,
+    label: route.label,
+    path: route.path,
+  }))),
+  { path: '/statistics', label: 'Статистика', icon: statisticsIcon, hideInSidebar: true },
   { path: '/profile', label: 'Личный кабинет', icon: usersIcon, hideInSidebar: true },
   { path: '/configurations', label: 'Конфигурации', icon: configurationsIcon },
   { path: '/logging', label: 'Логирование', icon: loggingIcon, adminOnly: true },
