@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import net from 'node:net'
 import type { NextFunction, Request, Response } from 'express'
 import { config } from './config.js'
 import { db } from './db.js'
@@ -28,6 +29,7 @@ export type SecuritySettings = {
   failedAttemptsLimit: number
   lockoutDurationMinutes: number
   ipWhitelistEnabled: boolean
+  allowedIpAddresses: string[]
 }
 
 declare global {
@@ -104,7 +106,8 @@ export async function getSecuritySettings(): Promise<SecuritySettings> {
       block_on_session_limit as "blockOnSessionLimit",
       failed_attempts_limit as "failedAttemptsLimit",
       lockout_duration_minutes as "lockoutDurationMinutes",
-      ip_whitelist_enabled as "ipWhitelistEnabled"
+      ip_whitelist_enabled as "ipWhitelistEnabled",
+      allowed_ip_addresses as "allowedIpAddresses"
     from security_settings
     where id = true
   `)
@@ -161,6 +164,67 @@ export function validateEmailPolicy(email: string, settings: SecuritySettings) {
 
   if (domainName !== normalizedAllowedDomain) {
     return [`Разрешена регистрация только с email в домене @${normalizedAllowedDomain}`]
+  }
+
+  return []
+}
+
+function normalizeIpAddress(ipAddress: string) {
+  const trimmed = ipAddress.trim()
+  if (trimmed === '::1') return '127.0.0.1'
+  if (trimmed.startsWith('::ffff:')) return trimmed.slice('::ffff:'.length)
+  return trimmed
+}
+
+function ipv4ToNumber(ipAddress: string) {
+  const parts = ipAddress.split('.').map((part) => Number.parseInt(part, 10))
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return null
+  }
+
+  return parts.reduce((value, part) => (value << 8) + part, 0) >>> 0
+}
+
+function matchesIpRule(ipAddress: string, rule: string) {
+  const normalizedIp = normalizeIpAddress(ipAddress)
+  const normalizedRule = normalizeIpAddress(rule)
+
+  if (!normalizedRule) return false
+  if (normalizedRule === '*' || normalizedRule === normalizedIp) return true
+
+  if (normalizedRule.includes('*')) {
+    const pattern = `^${normalizedRule.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`
+    return new RegExp(pattern).test(normalizedIp)
+  }
+
+  if (normalizedRule.includes('/')) {
+    const [network, rawPrefix] = normalizedRule.split('/')
+    const prefix = Number.parseInt(rawPrefix ?? '', 10)
+    const networkNumber = ipv4ToNumber(network ?? '')
+    const ipNumber = ipv4ToNumber(normalizedIp)
+
+    if (networkNumber == null || ipNumber == null || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
+      return false
+    }
+
+    const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0
+    return (networkNumber & mask) === (ipNumber & mask)
+  }
+
+  return false
+}
+
+export function validateIpWhitelist(ipAddress: string, settings: SecuritySettings) {
+  if (!settings.ipWhitelistEnabled) return []
+
+  const rules = (settings.allowedIpAddresses ?? []).map((item) => item.trim()).filter(Boolean)
+
+  if (rules.length === 0) {
+    return ['IP whitelist включен, но список разрешенных адресов пуст']
+  }
+
+  if (!rules.some((rule) => matchesIpRule(ipAddress, rule))) {
+    return [`IP ${normalizeIpAddress(ipAddress)} не входит в белый список`]
   }
 
   return []
@@ -253,6 +317,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     if (!user) {
       clearAuthCookie(res)
       res.status(401).json({ message: 'Сессия истекла или недействительна' })
+      return
+    }
+
+    const settings = await getSecuritySettings()
+    const ipErrors = validateIpWhitelist(getClientIp(req), settings)
+    if (ipErrors.length > 0 && user.position !== 'Администратор') {
+      clearAuthCookie(res)
+      res.status(403).json({ message: ipErrors.join('. ') })
       return
     }
 

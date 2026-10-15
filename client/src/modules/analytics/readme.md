@@ -1,0 +1,129 @@
+# ExtBel Analytics
+
+ExtBel Analytics - модуль аналитики внутри ExtBel IoT Platform. В текущем проекте он интегрирован с ExtBel Scada, но устроен как отдельный подключаемый модуль: клиентская часть живет в `client/src/modules/analytics`, серверная часть - в `server/src/modules/analytics`.
+
+## Назначение
+
+Модуль отвечает за:
+
+- аналитический дашборд `/analytics`;
+- настройки отраслевой сборки `/analytics/settings`;
+- выбор видимых аналитических табов;
+- конструктор страниц из аналитических блоков;
+- прогноз нагрузки, риски, предупреждения, ремонты, телеметрию, метеоданные;
+- ИИ-анализ ежедневных отчетов и формирование предупреждений/рекомендаций.
+
+Legacy-страница `/statistics` оставлена как совместимость и импортирует `StatisticsDashboard` из модуля Analytics.
+
+## Frontend
+
+Главные точки входа:
+
+- `client/src/modules/index.ts` - registry модулей платформы. Хост берет отсюда маршруты и пункты меню.
+- `client/src/modules/analytics/index.ts` - публичный API модуля Analytics.
+- `client/src/modules/analytics/ui/analytics-module-page.tsx` - страница `/analytics`.
+- `client/src/modules/analytics/ui/analytics-admin-page.tsx` - админ-настройки `/analytics/settings`.
+- `client/src/modules/analytics/model/analytics-config.ts` - типы, пресеты отраслей, список виджетов.
+- `client/src/modules/analytics/model/analytics-constants.ts` - единый каталог блоков, доступных в конструкторе, и группировка палитры по разделам.
+- `client/src/modules/analytics/api/analytics-settings.ts` - API сохранения/загрузки конфигурации.
+- `client/src/modules/analytics/widgets/statistics-dashboard` - все аналитические виджеты, модели и API старого раздела статистики.
+
+Конфигурация страницы строится из `AnalyticsModuleSettings`:
+
+```ts
+type AnalyticsModuleSettings = {
+  enabled: boolean
+  industry: 'energy' | 'water'
+  visibleTabs: StatisticsTabId[]
+  pages: Array<{
+    id: string
+    title: string
+    tabId: StatisticsTabId
+    widgetIds: AnalyticsWidgetId[]
+    widgetLayouts?: Partial<Record<AnalyticsWidgetId, {
+      width?: 3 | 4 | 6 | 8 | 12
+      height?: 2 | 3 | 4 | 5 | 6 | 8
+    }>>
+  }>
+  updatedAt?: string
+}
+```
+
+Дашборд получает `visibleTabs` и `pages`, затем `analytics-configured-page.tsx` рендерит блоки по `widgetIds`. `widgetLayouts` хранит ширину и высоту блока в 12-колоночной auto-layout сетке. Новые блоки добавляются через `analyticsWidgets`, выводятся в конструктор через `analytics-constants.ts` и маппятся в `AnalyticsConfiguredPage`.
+
+## Backend
+
+Серверная часть отделена в `server/src/modules/analytics` как microservice-ready модуль:
+
+- `index.ts` - главный backend entrypoint модуля: manifest, регистрация роутов и запуск воркеров.
+- `router.ts` - HTTP API `/api/analytics/*` и legacy alias `/api/statistics/*`.
+- `config.ts` - серверные типы настроек и нормализация входной конфигурации.
+- `ai-statistics.ts` - сбор данных, вызов OpenRouter, fallback-анализ, сохранение snapshot.
+- `ai-scheduler.ts` - ежедневный запуск ИИ-анализа в 20:00 Europe/Minsk.
+
+Хост подключает модуль через `server/src/modules/index.ts`:
+
+```ts
+registerAnalyticsService(app)
+startAnalyticsServiceWorkers()
+```
+
+Это пока один Node.js процесс вместе с основным API, но граница сервиса уже выделена: у модуля есть собственный entrypoint, роуты, воркеры, таблицы и realtime-события. Для выноса в отдельный микросервис нужно заменить прямые импорты `db/auth/realtime` адаптерами или сетевыми контрактами.
+
+## API
+
+Основные endpoints:
+
+- `GET /api/analytics/settings` - получить сохраненную конфигурацию модуля.
+- `PUT /api/analytics/settings` - сохранить конфигурацию, требуется администратор.
+- `GET /api/analytics/ai-analysis/latest` - получить последний AI snapshot.
+- `POST /api/analytics/ai-analysis/run` - запустить AI-анализ вручную, требуется администратор.
+
+Legacy endpoints:
+
+- `GET /api/statistics/ai-analysis/latest`
+- `POST /api/statistics/ai-analysis/run`
+
+Legacy endpoints нужны только для плавной миграции старых клиентов.
+
+## Данные
+
+Analytics использует:
+
+- `analytics_module_settings` - JSONB-настройки страниц, табов, отрасли и виджетов;
+- `configuration_data_sections` - конфигурации интеграции, включая набор собираемых показателей устройств и подстанций;
+- `daily_reports` и `daily_report_rows` - ежедневные отчеты с телеметрией устройств. Базовые поля `temperature`, `voltage`, `current_value`, `power` сохранены для совместимости, а новые пользовательские показатели пишутся в `daily_report_rows.metrics`;
+- `statistics_ai_analyses` - журнал запусков AI-анализа;
+- `statistics_ai_snapshots` - нормализованный результат AI-анализа;
+- `warnings` - предупреждения, которые AI может создать или закрыть;
+- `repairs` и `repair_comments` - ремонтные работы и комментарии;
+- `devices`, `substations`, `geo_data` - справочники оборудования и локаций;
+- `configuration_data_sections` - пороги и конфигурации для AI-контекста.
+
+## Расширяемые показатели отчетов
+
+Новые данные для аналитики добавляются через страницу конфигураций проекта, а не через отдельную ручную страницу Analytics. В секциях `statistics_device_metric_thresholds` и `statistics_substation_metric_thresholds` карточки показателей описывают:
+
+- `id` - стабильный ключ показателя, он же колонка в ежедневном отчете и ключ в `daily_report_rows.metrics`;
+- `title` - название карточки в конфигурации;
+- `metricName` - подпись колонки в ежедневном отчете;
+- `unit` - единица измерения;
+- пороги `min`, `average`, `max`, `critical`.
+
+После добавления карточки в конфигурации она автоматически появляется в таблице ежедневного отчета. При сохранении отчета сервер сохраняет значение в JSONB `daily_report_rows.metrics`, а для старых показателей дополнительно поддерживает legacy-колонки и alias (`temperature`, `voltage`, `current`, `power`). AI-анализ получает и thresholds, и `metrics`, поэтому новые поля становятся частью входного контекста.
+
+## Realtime
+
+Модуль отправляет события:
+
+- `analytics-settings:changed` - изменены настройки страниц/виджетов.
+- `statistics-ai-analysis:changed` - создан или обновлен AI snapshot.
+- `warnings:changed` - AI или пользователь изменил предупреждения.
+
+## Переменные окружения AI
+
+- `OPENROUTER_API_KEY` - ключ OpenRouter.
+- `OPENROUTER_MODEL` - основная модель.
+- `OPENROUTER_FALLBACK_MODELS` - запасные модели через запятую.
+- `OPENROUTER_TIMEOUT_MS` - timeout запроса.
+- `OPENROUTER_SITE_URL` и `OPENROUTER_APP_NAME` - заголовки OpenRouter.

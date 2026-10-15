@@ -1,14 +1,17 @@
 import { X } from 'lucide-react'
 import type { FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
   accessModules,
   permissionActions,
+  roleOptions,
   type AccessRole,
   type PermissionAction,
   type RoleAccess,
   type RoleName,
 } from '../../../../entities/role/model/roles'
 import { useModalPresence } from '../../../../shared/lib/use-modal-presence'
+import { CustomSelect } from '../../../../shared/ui/custom-select'
 
 type RoleFormPayload = {
   name: RoleName
@@ -51,9 +54,12 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
     onClose()
   }
 
-  return (
-    <div className={isExiting ? 'modal-overlay modal-overlay--closing' : 'modal-overlay'}>
-      <section className={isExiting ? 'modal-panel modal-panel--closing max-h-[90vh] w-full max-w-[760px] overflow-hidden' : 'modal-panel max-h-[90vh] w-full max-w-[760px] overflow-hidden'}>
+  return createPortal(
+    <div className={isExiting ? 'modal-overlay modal-overlay--closing' : 'modal-overlay'} onMouseDown={onClose}>
+      <section
+        className={isExiting ? 'modal-panel modal-panel--closing max-h-[90vh] w-full max-w-[760px] overflow-hidden' : 'modal-panel max-h-[90vh] w-full max-w-[760px] overflow-hidden'}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
           <div>
             <h2 className="m-0 text-[20px] font-semibold leading-6 text-[#111827]">
@@ -76,7 +82,12 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
 
         <form className="max-h-[calc(90vh-89px)] overflow-y-auto px-6 py-5" onSubmit={handleSubmit}>
           <div className="grid gap-4">
-            <RoleField defaultValue={role?.name} label="Название роли" name="name" placeholder="Новая роль" />
+            <CustomSelect
+              defaultValue={role?.name ?? roleOptions[0]}
+              label="Название роли"
+              name="name"
+              options={roleOptions.map((roleName) => ({ label: roleName, value: roleName }))}
+            />
             <RoleField
               defaultValue={role?.description}
               label="Описание"
@@ -143,7 +154,8 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
           </div>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

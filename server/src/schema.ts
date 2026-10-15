@@ -1,6 +1,6 @@
 import { db } from './db.js'
 
-const schemaSql = `
+export const schemaSql = `
 create extension if not exists pgcrypto;
 
 create table if not exists roles (
@@ -67,6 +67,7 @@ create table if not exists security_settings (
   failed_attempts_limit integer not null default 5,
   lockout_duration_minutes integer not null default 15,
   ip_whitelist_enabled boolean not null default false,
+  allowed_ip_addresses text[] not null default '{}'::text[],
   updated_at timestamptz not null default now(),
   constraint security_settings_singleton check (id = true)
 );
@@ -171,6 +172,7 @@ where entity_type <> 'auth'
   and (scope not in ('auth', 'audit') or scope is null);
 
 alter table security_settings add column if not exists allowed_email_domain text not null default '';
+alter table security_settings add column if not exists allowed_ip_addresses text[] not null default '{}'::text[];
 
 create unique index if not exists logs_message_created_at_unique_idx
 on logs (message, created_at);
@@ -182,6 +184,7 @@ where audit_number is not null;
 create table if not exists alarms (
   id uuid primary key default gen_random_uuid(),
   external_key text not null unique,
+  device_id uuid references devices(id) on delete set null,
   title text not null,
   severity text not null default 'Авария',
   accent text not null default 'red',
@@ -200,6 +203,10 @@ create table if not exists alarms (
 );
 
 alter table alarms add column if not exists priority text not null default 'Средняя';
+alter table alarms add column if not exists device_id uuid references devices(id) on delete set null;
+alter table alarms add column if not exists service_request_id uuid;
+alter table alarms add column if not exists repair_id uuid;
+alter table alarms add column if not exists process_status text not null default 'new';
 
 update alarms
 set status = 'Принята'
@@ -235,6 +242,9 @@ create index if not exists alarm_timeline_alarm_id_idx on alarm_timeline(alarm_i
 create table if not exists repairs (
   id uuid primary key default gen_random_uuid(),
   external_key text not null unique,
+  alarm_id uuid references alarms(id) on delete set null,
+  service_request_id uuid,
+  device_id uuid references devices(id) on delete set null,
   substation text not null,
   equipment text not null,
   repair_type text not null,
@@ -258,6 +268,70 @@ create table if not exists repairs (
 
 create index if not exists repairs_status_idx on repairs(status);
 create index if not exists repairs_planned_date_idx on repairs(planned_date);
+alter table repairs add column if not exists alarm_id uuid references alarms(id) on delete set null;
+alter table repairs add column if not exists service_request_id uuid;
+alter table repairs add column if not exists device_id uuid references devices(id) on delete set null;
+
+create table if not exists service_requests (
+  id uuid primary key default gen_random_uuid(),
+  external_key text not null unique,
+  number text not null unique,
+  alarm_id uuid references alarms(id) on delete set null,
+  repair_id uuid references repairs(id) on delete set null,
+  device_id uuid references devices(id) on delete set null,
+  title text not null,
+  subscriber text not null default '',
+  account text not null default '',
+  address text not null default '',
+  phone text not null default '',
+  resource text not null default 'equipment',
+  status text not null default 'new',
+  priority text not null default 'normal',
+  due_label text not null default 'Сегодня',
+  executor text not null default 'Не назначен',
+  pause_reason text,
+  materials jsonb not null default '[]'::jsonb,
+  documents jsonb not null default '[]'::jsonb,
+  checklist jsonb not null default '[]'::jsonb,
+  act jsonb not null default '{"controlResult":"pending"}'::jsonb,
+  history jsonb not null default '[]'::jsonb,
+  position_lat numeric(9, 6),
+  position_lng numeric(9, 6),
+  created_by uuid references users(id) on delete set null,
+  updated_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint service_requests_status_check check (status in ('new', 'accepted', 'in_progress', 'paused', 'completed', 'cancelled')),
+  constraint service_requests_priority_check check (priority in ('critical', 'urgent', 'normal'))
+);
+
+create index if not exists service_requests_alarm_id_idx on service_requests(alarm_id);
+create index if not exists service_requests_device_id_idx on service_requests(device_id);
+create index if not exists service_requests_status_idx on service_requests(status);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'repairs_service_request_fk') then
+    alter table repairs
+    add constraint repairs_service_request_fk
+    foreign key (service_request_id) references service_requests(id) on delete set null
+    not valid;
+  end if;
+
+  if not exists (select 1 from pg_constraint where conname = 'alarms_service_request_fk') then
+    alter table alarms
+    add constraint alarms_service_request_fk
+    foreign key (service_request_id) references service_requests(id) on delete set null
+    not valid;
+  end if;
+
+  if not exists (select 1 from pg_constraint where conname = 'alarms_repair_fk') then
+    alter table alarms
+    add constraint alarms_repair_fk
+    foreign key (repair_id) references repairs(id) on delete set null
+    not valid;
+  end if;
+end $$;
 
 create table if not exists repair_comments (
   id uuid primary key default gen_random_uuid(),
@@ -448,10 +522,14 @@ create table if not exists daily_report_rows (
   voltage numeric(10, 2),
   current_value numeric(10, 2),
   power numeric(10, 2),
+  metrics jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint daily_report_rows_report_device_unique unique (report_id, inventory_number)
 );
+
+alter table daily_report_rows
+add column if not exists metrics jsonb not null default '{}'::jsonb;
 
 create index if not exists daily_report_rows_device_idx
 on daily_report_rows(device_id);
@@ -532,9 +610,10 @@ create table if not exists analytics_module_settings (
 insert into analytics_module_settings (id)
 values (true)
 on conflict (id) do nothing;
+
 `
 
-const seedSql = `
+export const seedSql = `
 insert into roles (name, description, permissions)
 values
   ('Администратор', 'Полный доступ ко всем функциям системы', '{"all": true}'::jsonb),
@@ -581,24 +660,36 @@ on conflict (user_id) do nothing;
 
 insert into warnings (external_key, severity, title, event_time, description, equipment, location, actions, active, resolved_at)
 values
-  ('feeder-av-4-temperature', 'critical', 'Критическая температура на фидере АВ-4', '14:28', 'Температура достигла 72°C (норма до 60°C). Рекомендуется снизить нагрузку или провести проверку оборудования.', 'АВ-4', 'ПС-2', '["Снизить нагрузку", "Запланировать ремонт"]'::jsonb, true, null),
-  ('tp-5-overload-forecast', 'warning', 'Прогноз перегрузки на ТП-5', '14:15', 'Ожидается перегрузка на 8% в период с 18:00 до 21:00 из-за высокой температуры воздуха (+28°C).', 'ПС-5', 'ПС-5', '["Перераспределить нагрузку", "Просмотреть прогноз"]'::jsonb, true, null),
-  ('tsn-2-temperature', 'warning', 'Повышенная температура трансформатора ТСН-2', '13:45', 'Температура обмотки 68°C, масла 78°C. Нагрузка 95% от номинальной. Рекомендуется мониторинг.', 'ТСН-2', 'ПС-3', '["Мониторить", "Снизить нагрузку"]'::jsonb, true, null),
-  ('tp-7-maintenance', 'info', 'Плановое обслуживание ТП-7', '12:00', 'Запланировано плановое обслуживание на 20.06.2024 с 09:00 до 15:00. Нагрузка будет перераспределена.', 'ТП-7', 'ТП-7', '["Просмотреть план"]'::jsonb, true, null),
-  ('repair-completed-ps-1', 'info', 'Плановый ремонт завершён', '11:35', 'Завершён плановый ремонт трансформатора ТСН-3. Оборудование введено в эксплуатацию.', 'ТСН-3', 'ПС-1', '[]'::jsonb, false, now() - interval '1 hour'),
-  ('load-normalized-av-2', 'warning', 'Нагрузка фидера АВ-2 нормализована', '10:20', 'После перераспределения нагрузка снизилась до 72% от номинальной.', 'АВ-2', 'ПС-2', '[]'::jsonb, false, now() - interval '3 hours')
+  ('feeder-av-4-temperature', 'critical', 'Критическая температура на фидере ЛВ 4', '14:28', 'Температура достигла 72°C (норма до 60°C). Рекомендуется снизить нагрузку или провести проверку оборудования.', 'ЛВ 4', 'ТП №2', '["Снизить нагрузку", "Запланировать ремонт"]'::jsonb, true, null),
+  ('tp-5-overload-forecast', 'warning', 'Прогноз перегрузки на ТП №5', '14:15', 'Ожидается перегрузка на 8% в период с 18:00 до 21:00 из-за высокой температуры воздуха (+28°C).', 'ТП №5', 'ТП №5', '["Перераспределить нагрузку", "Просмотреть прогноз"]'::jsonb, true, null),
+  ('tsn-2-temperature', 'warning', 'Повышенная температура трансформатора А 2', '13:45', 'Температура обмотки 68°C, масла 78°C. Нагрузка 95% от номинальной. Рекомендуется мониторинг.', 'А 2', 'ТП №3', '["Мониторить", "Снизить нагрузку"]'::jsonb, true, null),
+  ('tp-7-maintenance', 'info', 'Плановое обслуживание ТП №7', '12:00', 'Запланировано плановое обслуживание на 20.06.2024 с 09:00 до 15:00. Нагрузка будет перераспределена.', 'ТП №7', 'ТП №7', '["Просмотреть план"]'::jsonb, true, null),
+  ('repair-completed-tp-1', 'info', 'Плановый ремонт завершён', '11:35', 'Завершён плановый ремонт трансформатора А 3. Оборудование введено в эксплуатацию.', 'А 3', 'ТП №1', '[]'::jsonb, false, now() - interval '1 hour'),
+  ('load-normalized-av-2', 'warning', 'Нагрузка фидера ЛВ 2 нормализована', '10:20', 'После перераспределения нагрузка снизилась до 72% от номинальной.', 'ЛВ 2', 'ТП №2', '[]'::jsonb, false, now() - interval '3 hours')
 on conflict (external_key) do nothing;
+
+delete from substations
+where code not like 'ТП №%';
+
+delete from devices
+where substation_id is null
+   or not exists (
+     select 1
+     from substations
+     where substations.id = devices.substation_id
+       and substations.code like 'ТП №%'
+   );
 
 insert into substations (code, name, voltage_kv, status)
 values
-  ('ПС-01', 'Западная', 10.1, 'online'),
-  ('ПС-02', 'Северная', 10.2, 'online'),
-  ('ПС-03', 'Центральная', 10.0, 'online'),
-  ('ПС-04', 'Восточная', 10.3, 'online'),
-  ('ПС-06', 'Юго-Восточная', 10.4, 'online'),
-  ('ПС-07', 'Южная', 9.8, 'unstable'),
-  ('ПС-08', 'Аварийная', 9.4, 'alarm'),
-  ('ПС-10', 'Ленинская', 10.1, 'online')
+  ('ТП №1', 'Тяговая подстанция №1', 10.1, 'online'),
+  ('ТП №2', 'Тяговая подстанция №2', 10.2, 'online'),
+  ('ТП №3', 'Тяговая подстанция №3', 10.0, 'unstable'),
+  ('ТП №4', 'Тяговая подстанция №4', 10.3, 'online'),
+  ('ТП №5', 'Тяговая подстанция №5', 10.1, 'online'),
+  ('ТП №6', 'Тяговая подстанция №6', 10.4, 'unstable'),
+  ('ТП №7', 'Тяговая подстанция №7', 9.8, 'online'),
+  ('ТП №8', 'Тяговая подстанция №8', 9.4, 'alarm')
 on conflict (code) do update
 set name = excluded.name,
     voltage_kv = excluded.voltage_kv,
@@ -606,15 +697,47 @@ set name = excluded.name,
     updated_at = now();
 
 with sub_refs as (
-  select id, code from substations
+  select id, code, regexp_replace(code, '\\D', '', 'g')::int as number
+  from substations
+  where code like 'ТП №%'
+),
+device_catalog as (
+  select * from (
+    values
+      ('MV', 'МВ 1', 'Масляный выключатель'),
+      ('MV', 'МВ 2', 'Масляный выключатель'),
+      ('MV', 'МВ 3', 'Масляный выключатель'),
+      ('MVKV', 'МВ КВ 1', 'Масляный выключатель катодного выпрямителя'),
+      ('MVKV', 'МВ КВ 2', 'Масляный выключатель катодного выпрямителя'),
+      ('MVKV', 'МВ КВ 3', 'Масляный выключатель катодного выпрямителя'),
+      ('LV', 'ЛВ 1', 'Линейный выключатель'),
+      ('LV', 'ЛВ 2', 'Линейный выключатель'),
+      ('LV', 'ЛВ 3', 'Линейный выключатель'),
+      ('LV', 'ЛВ 4', 'Линейный выключатель'),
+      ('LV', 'ЛВ 5', 'Линейный выключатель'),
+      ('LV', 'ЛВ 6', 'Линейный выключатель'),
+      ('LV', 'ЛВ 7', 'Линейный выключатель'),
+      ('LV', 'ЛВ 8', 'Линейный выключатель'),
+      ('ZV', 'ЗВ', 'Запасной выключатель'),
+      ('PZSH', 'ПЗШ', 'Переключатель запасной шины'),
+      ('A', 'А 1', 'Трансформатор'),
+      ('A', 'А 2', 'Трансформатор'),
+      ('A', 'А 3', 'Трансформатор')
+  ) as catalog(prefix, name, type)
 )
 insert into devices (substation_id, inventory_number, name, type, status)
-values
-  ((select id from sub_refs where code = 'ПС-01'), 'TR-PS01-01', 'Трансформатор 1', 'transformer', 'online'),
-  ((select id from sub_refs where code = 'ПС-02'), 'TR-PS02-01', 'Трансформатор 1', 'transformer', 'online'),
-  ((select id from sub_refs where code = 'ПС-04'), 'SW-PS04-02', 'Выключатель 2', 'switch', 'online'),
-  ((select id from sub_refs where code = 'ПС-06'), 'RTU-PS06-01', 'Контроллер RTU', 'controller', 'online'),
-  ((select id from sub_refs where code = 'ПС-08'), 'TR-PS08-01', 'Трансформатор 1', 'transformer', 'alarm')
+select
+  sub_refs.id,
+  'TP' || lpad(sub_refs.number::text, 2, '0') || '-' || device_catalog.prefix || '-' || coalesce(nullif(regexp_replace(device_catalog.name, '\\D', '', 'g'), ''), '0'),
+  device_catalog.name,
+  device_catalog.type,
+  case
+    when sub_refs.number = 8 and device_catalog.name in ('МВ 1', 'ЛВ 4') then 'alarm'
+    when sub_refs.number in (3, 6) and device_catalog.name in ('МВ 2', 'ПЗШ') then 'offline'
+    else 'online'
+  end
+from sub_refs
+cross join device_catalog
 on conflict (inventory_number) do update
 set name = excluded.name,
     type = excluded.type,
@@ -623,22 +746,95 @@ set name = excluded.name,
     updated_at = now();
 
 with sub_refs as (
-  select id, code from substations
+  select id, code, regexp_replace(code, '\\D', '', 'g')::int as number from substations where code like 'ТП №%'
 ),
 device_refs as (
   select d.id, s.code from devices d join substations s on s.id = d.substation_id
 )
 insert into geo_data (device_id, substation_id, latitude, longitude, marker_color)
-values
-  ((select id from device_refs where code = 'ПС-01' limit 1), (select id from sub_refs where code = 'ПС-01'), 53.935000, 27.405000, 'green'),
-  ((select id from device_refs where code = 'ПС-02' limit 1), (select id from sub_refs where code = 'ПС-02'), 53.984000, 27.535000, 'green'),
-  (null, (select id from sub_refs where code = 'ПС-03'), 53.895000, 27.493000, 'green'),
-  ((select id from device_refs where code = 'ПС-04' limit 1), (select id from sub_refs where code = 'ПС-04'), 53.914000, 27.625000, 'green'),
-  ((select id from device_refs where code = 'ПС-06' limit 1), (select id from sub_refs where code = 'ПС-06'), 53.851000, 27.665000, 'green'),
-  (null, (select id from sub_refs where code = 'ПС-07'), 53.742000, 27.423000, 'yellow'),
-  ((select id from device_refs where code = 'ПС-08' limit 1), (select id from sub_refs where code = 'ПС-08'), 53.805000, 27.525000, 'red'),
-  (null, (select id from sub_refs where code = 'ПС-10'), 53.774000, 27.601000, 'green')
+select
+  (select id from device_refs where code = sub_refs.code limit 1),
+  sub_refs.id,
+  53.82 + sub_refs.number * 0.018,
+  27.36 + sub_refs.number * 0.041,
+  case
+    when sub_refs.number = 8 then 'red'
+    when sub_refs.number in (3, 6) then 'yellow'
+    else 'green'
+  end
+from sub_refs
 on conflict do nothing;
+
+with report_days as (
+  select (current_date - day_offset)::date as report_date, day_offset
+  from generate_series(1, 7) as day_offset
+),
+inserted_reports as (
+  insert into daily_reports (report_date, completion_status, source)
+  select report_date, 'ready', 'seed'
+  from report_days
+  on conflict (report_date) do update
+  set completion_status = excluded.completion_status,
+      source = daily_reports.source,
+      updated_at = now()
+  returning id, report_date
+),
+device_refs as (
+  select
+    d.id,
+    d.inventory_number,
+    d.name,
+    d.type,
+    d.status,
+    s.code as substation_code,
+    s.name as substation_name,
+    regexp_replace(s.code, '\\D', '', 'g')::int as substation_number,
+    coalesce(nullif(regexp_replace(d.name, '\\D', '', 'g'), ''), '1')::int as device_number
+  from devices d
+  join substations s on s.id = d.substation_id
+  where s.code like 'ТП №%'
+)
+insert into daily_report_rows (
+  report_id,
+  device_id,
+  inventory_number,
+  device_name,
+  device_type,
+  device_status,
+  substation_code,
+  substation_name,
+  temperature,
+  voltage,
+  current_value,
+  power
+)
+select
+  inserted_reports.id,
+  device_refs.id,
+  device_refs.inventory_number,
+  device_refs.name,
+  device_refs.type,
+  device_refs.status,
+  device_refs.substation_code,
+  device_refs.substation_name,
+  round((34 + device_refs.substation_number * 1.7 + device_refs.device_number * 1.2 + extract(day from inserted_reports.report_date)::int % 7)::numeric, 2),
+  round((215 + device_refs.substation_number * 0.8 - device_refs.device_number * 0.3)::numeric, 2),
+  round((120 + device_refs.substation_number * 9 + device_refs.device_number * 7 + extract(day from inserted_reports.report_date)::int % 11)::numeric, 2),
+  round((1.1 + device_refs.substation_number * 0.18 + device_refs.device_number * 0.08)::numeric, 2)
+from inserted_reports
+cross join device_refs
+on conflict (report_id, inventory_number) do update
+set device_id = excluded.device_id,
+    device_name = excluded.device_name,
+    device_type = excluded.device_type,
+    device_status = excluded.device_status,
+    substation_code = excluded.substation_code,
+    substation_name = excluded.substation_name,
+    temperature = excluded.temperature,
+    voltage = excluded.voltage,
+    current_value = excluded.current_value,
+    power = excluded.power,
+    updated_at = now();
 
 insert into alarms (
   external_key,
@@ -664,7 +860,7 @@ values
     'yellow',
     'Высокая',
     'Устройство:',
-    'ПС-09',
+    'ТП №7',
     'Параметр: Связь с устройством',
     'Устройство не отвечает в течение 30 секунд.',
     'Принята',
@@ -680,7 +876,7 @@ values
     'red',
     'Критичная',
     'Устройство:',
-    'ПС-08',
+    'ТП №8',
     'Параметр: Давление масла 0.15 МПа (порог: 0.2 МПа)',
     'Давление 0.15 МПа, порог: 0.2 МПа. Риск выхода трансформатора из строя.',
     'Активна',
@@ -696,7 +892,7 @@ values
     'red',
     'Критичная',
     'Устройство:',
-    'ПС-05',
+    'ТП №5',
     'Параметр: Температура трансформатора 90°C (порог: 87°C)',
     'Температура 90°C, допустимый порог: 87°C.',
     'Активна',
@@ -712,7 +908,7 @@ values
     'blue',
     'Средняя',
     'Устройство:',
-    'ПС-03',
+    'ТП №3',
     'Параметр: Нагрузка распределительной шины',
     'Нагрузка достигла 91% от номинальной мощности.',
     'Принята',
@@ -728,7 +924,7 @@ values
     'yellow',
     'Высокая',
     'Устройство:',
-    'ПС-11',
+    'ТП №6',
     'Параметр: Напряжение питания 9.8 кВ (норма: 10.0–10.5 кВ)',
     'Напряжение 9.8 кВ при норме 10.0–10.5 кВ. Отклонение -2%.',
     'Активна',
@@ -791,7 +987,7 @@ values
     'alarm-confirmed-created',
     'created',
     'Авария создана',
-    'Зафиксирован таймаут соединения с устройством ПС-09.',
+    'Зафиксирован таймаут соединения с устройством ТП №7.',
     null,
     'АСЦМ',
     'Система мониторинга',
@@ -903,8 +1099,8 @@ insert into repairs (
 values
   (
     'repair-av-4',
-    'ТП-2',
-    'АВ-4',
+    'ТП №2',
+    'ЛВ 4',
     'Текущий',
     '2026-07-22',
     '02:00',
@@ -912,15 +1108,15 @@ values
     '4 часа',
     'Критический',
     'Критическая температура 72°C',
-    'Перераспределение на АВ-2, АВ-3',
+    'Перераспределение на ЛВ 2, ЛВ 3',
     'planned',
     null,
     0
   ),
   (
     'repair-tsn-2',
-    'ТП-1',
-    'ТСН-2',
+    'ТП №1',
+    'А 2',
     'Средний',
     '2026-07-23',
     '01:00',
@@ -928,15 +1124,15 @@ values
     '6 часов',
     'Высокий',
     'Повышенный износ, риск отказа 23%',
-    'Работа от резервного ТСН-1',
+    'Работа от резервного А 1',
     'planned',
     null,
     0
   ),
   (
     'repair-vl-110-5',
-    'ТП-5',
-    'ВЛ-110-5',
+    'ТП №5',
+    'ЛВ 5',
     'Текущий',
     '2026-07-24',
     '01:00',
@@ -951,8 +1147,8 @@ values
   ),
   (
     'repair-vr-3',
-    'ТП-1',
-    'ВР-3',
+    'ТП №1',
+    'МВ 3',
     'Осмотр',
     '2026-07-25',
     '00:00',
@@ -960,15 +1156,15 @@ values
     '8 часов',
     'Средний',
     'Плановое техобслуживание',
-    'Работа от ВР-1, ВР-2',
+    'Работа от МВ 1, МВ 2',
     'planned',
     null,
     0
   ),
   (
     'repair-current-tsn-1',
-    'ТП-1',
-    'ТСН-1',
+    'ТП №1',
+    'А 1',
     'Текущий',
     '2026-07-22',
     '09:00',
@@ -983,8 +1179,8 @@ values
   ),
   (
     'repair-tsn-1-completed',
-    'ТП-1',
-    'ТСН-1',
+    'ТП №1',
+    'А 1',
     'Осмотр',
     '2026-07-23',
     '09:00',
@@ -999,8 +1195,8 @@ values
   ),
   (
     'repair-av-7-completed',
-    'ТП-3',
-    'АВ-7',
+    'ТП №3',
+    'ЛВ 7',
     'Устранение перегрузки',
     '2026-07-24',
     '02:00',

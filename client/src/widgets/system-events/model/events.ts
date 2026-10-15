@@ -9,7 +9,7 @@ export type AlarmTimelineItem = {
   date: string
   actor: string
   role: string
-  status: 'created' | 'confirmed' | 'assigned' | 'closed' | 'priority_changed'
+  status: 'created' | 'confirmed' | 'assigned' | 'closed' | 'priority_changed' | 'request_created' | 'repair_planned' | 'device_action'
 }
 
 export type SystemEvent = {
@@ -24,6 +24,10 @@ export type SystemEvent = {
   title: string
   accent: 'blue' | 'green' | 'red' | 'yellow'
   priority?: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая'
+  deviceId?: string | null
+  serviceRequestId?: string | null
+  repairId?: string | null
+  processStatus?: 'new' | 'request_created' | 'repair_planned' | 'closed' | string
   deviceLabel?: string
   deviceValue?: string
   parameterLine?: string
@@ -45,7 +49,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'АВАРИЯ ПОДТВЕРЖДЕНА ДИСПЕТЧЕРОМ',
     accent: 'blue',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-05',
+    deviceValue: 'ТП №5',
     description: 'Диспетчер взял аварию в работу',
     status: 'Принята',
     userLine: 'Пользователь: Иванов А.П.',
@@ -90,7 +94,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'ТАЙМАУТ СОЕДИНЕНИЯ',
     accent: 'yellow',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-09',
+    deviceValue: 'ТП №7',
     description: 'Устройство отвечает с задержкой',
     status: 'Активна',
   },
@@ -114,7 +118,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'НОВАЯ АВАРИЯ',
     accent: 'red',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-05',
+    deviceValue: 'ТП №5',
     parameterLine: 'Параметр: Температура трансформатора 95°C (порог: 85°C)',
     description: 'Превышение температурного порога',
     status: 'Активна',
@@ -153,7 +157,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'НОВАЯ АВАРИЯ',
     accent: 'red',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-05',
+    deviceValue: 'ТП №5',
     parameterLine: 'Параметр: Температура трансформатора 95°C (порог: 85°C)',
     description: 'Превышение температурного порога',
     status: 'Активна',
@@ -163,7 +167,7 @@ export const systemEvents: SystemEvent[] = [
       {
         id: 'device-temp-created',
         title: 'Авария создана',
-        description: 'Зафиксировано превышение температурного порога на ПС-05.',
+        description: 'Зафиксировано превышение температурного порога на ТП №5.',
         time: '06:50:00',
         date: '27.02.2026',
         actor: 'АСЦМ',
@@ -180,7 +184,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'ВОССТАНОВЛЕНИЕ СВЯЗИ С УСТРОЙСТВОМ',
     accent: 'green',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-07',
+    deviceValue: 'ТП №7',
     parameterLine: 'Длительность простоя: 15 мин',
     description: 'Связь восстановлена после перерыва',
     status: 'Закрыта',
@@ -193,7 +197,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'ПОТЕРЯ СВЯЗИ С УСТРОЙСТВОМ',
     accent: 'red',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-07',
+    deviceValue: 'ТП №7',
     description: 'Устройство не отвечает на запросы',
     status: 'Активна',
   },
@@ -205,7 +209,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'АВАРИЯ ЗАКРЫТА АВТОМАТИЧЕСКИ',
     accent: 'green',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-03',
+    deviceValue: 'ТП №3',
     parameterLine: 'Параметр: Напряжение',
     description: 'Параметры вернулись в норму',
     status: 'Закрыта',
@@ -240,7 +244,7 @@ export const systemEvents: SystemEvent[] = [
     title: 'НОВАЯ АВАРИЯ',
     accent: 'red',
     deviceLabel: 'Устройство:',
-    deviceValue: 'ПС-03',
+    deviceValue: 'ТП №3',
     parameterLine: 'Параметр: Напряжение 240В (порог: 220В ±10%)',
     description: 'Кратковременное превышение напряжения',
     status: 'Закрыта',

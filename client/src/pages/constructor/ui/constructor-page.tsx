@@ -1,28 +1,33 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowDownUp,
   ArrowRight,
   CornerDownRight,
+  Download,
   FileText,
   Grid3X3,
   Maximize2,
   Minimize2,
+  MousePointer2,
   Move,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   RotateCcw,
   Rows3,
+  Save,
   Square,
   Trash2,
   Type,
+  Upload,
   Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { PageContainer } from '../../../shared/ui/page-container'
+import { CustomSelect } from '../../../shared/ui/custom-select'
 
 type Point = {
   x: number
@@ -33,18 +38,21 @@ type SchemeElementKind =
   | 'oil_switch'
   | 'fider_switch'
   | 'bus_separator'
+  | 'cathode_separator'
   | 'section_separator'
   | 'grounding'
   | 'transistor'
   | 'section_name'
   | 'fider_name'
   | 'rectifier'
+  | 'pzsh'
   | 'green_text'
   | 'double_y_indicator'
   | 'shsn_label'
   | 'voltage_bus'
 
-type VoltageBusColor = 'purple' | 'red' | 'blue'
+type VoltageBusColor = 'purple' | 'positiveRed' | 'positiveGreen' | 'negativeBlue'
+type ElementState = 'on' | 'off'
 
 type SchemeElement = {
   id: string
@@ -57,8 +65,10 @@ type SchemeElement = {
   width?: number
   height?: number
   busColor?: VoltageBusColor
+  state?: ElementState
   textOffsetX?: number
   textOffsetY?: number
+  textFontSize?: number
 }
 
 type SchemeLine = {
@@ -88,6 +98,14 @@ type DragState =
       pointIndex: number
     }
   | {
+      type: 'voltage-bus-resize'
+      id: string
+      side: 'left' | 'right'
+      start: Point
+      originX: number
+      originWidth: number
+    }
+  | {
       type: 'pan'
       startClient: Point
       originCenter: Point
@@ -100,46 +118,74 @@ type Tool = {
   icon: LucideIcon
 }
 
+type PlacementTool =
+  | { type: 'element'; kind: SchemeElementKind }
+  | { type: 'line'; hasArrow: boolean; withBend?: boolean }
+
+type ToolCategory = {
+  id: string
+  label: string
+  tools: Tool[]
+}
+
+type PaletteTab = 'auxiliary' | 'text'
+
+type ConstructorSchemeDocument = {
+  version: 1
+  exportedAt: string
+  name: string
+  elements: SchemeElement[]
+  lines: SchemeLine[]
+}
+
 const GRID_SIZE = 5
 const SNAP_DISTANCE = 14
 const CANVAS_WIDTH = 1200
 const CANVAS_HEIGHT = 720
+const CONSTRUCTOR_STORAGE_KEY = 'ascm:constructor:scheme:v1'
 
 const busColorMap: Record<VoltageBusColor, { label: string; stroke: string; fill: string }> = {
-  purple: { label: '10 кВ', stroke: '#8000ff', fill: '#8000ff' },
-  red: { label: '-0.6 кВ', stroke: '#c93f3f', fill: '#c93f3f' },
-  blue: { label: '+0.6 кВ', stroke: '#0000ff', fill: '#0000ff' },
+  purple: { label: '6 атм', stroke: '#8000ff', fill: '#8000ff' },
+  positiveRed: { label: 'Подача', stroke: '#c93f3f', fill: '#c93f3f' },
+  positiveGreen: { label: 'Резерв', stroke: '#16a34a', fill: '#16a34a' },
+  negativeBlue: { label: 'Обратная линия', stroke: '#0000ff', fill: '#0000ff' },
 }
 
 const tools: Tool[] = [
   {
     kind: 'oil_switch',
     label: 'Масляный выключатель',
-    description: 'oil_switch из SVG',
+    description: 'Включен / отключен',
     icon: Square,
   },
   {
     kind: 'fider_switch',
     label: 'Линейный выключатель',
-    description: 'switch внутри fider',
+    description: 'Включен / отключен',
     icon: Zap,
   },
   {
     kind: 'bus_separator',
-    label: 'Шинный разделитель',
-    description: 'bus_separator / ШР',
+    label: 'Разделитель коллектора',
+    description: 'РК: открыт / закрыт',
+    icon: ArrowDownUp,
+  },
+  {
+    kind: 'cathode_separator',
+    label: 'Контрольный клапан',
+    description: 'КК',
     icon: ArrowDownUp,
   },
   {
     kind: 'section_separator',
-    label: 'Секционный разделитель',
+    label: 'Секционный разъединитель',
     description: 'section_separator',
     icon: Rows3,
   },
   {
     kind: 'grounding',
     label: 'Заземление',
-    description: 'grounding',
+    description: 'Включено / отключено',
     icon: CornerDownRight,
   },
   {
@@ -150,9 +196,15 @@ const tools: Tool[] = [
   },
   {
     kind: 'rectifier',
-    label: 'Трансформатор',
-    description: 'rectifier',
+    label: 'МВ КВ',
+    description: 'Включен / отключен',
     icon: Grid3X3,
+  },
+  {
+    kind: 'pzsh',
+    label: 'ПЗШ',
+    description: 'Включен / отключен',
+    icon: ArrowDownUp,
   },
   {
     kind: 'double_y_indicator',
@@ -187,37 +239,61 @@ const tools: Tool[] = [
   {
     kind: 'voltage_bus',
     label: 'Шина напряжения',
-    description: '10 кВ, -0.6 кВ, +0.6 кВ',
+    description: '+600В, 10кВ',
     icon: Rows3,
   },
 ]
 
+const topToolKinds: SchemeElementKind[] = [
+  'oil_switch',
+  'fider_switch',
+  'bus_separator',
+  'cathode_separator',
+  'grounding',
+  'rectifier',
+  'pzsh',
+  'voltage_bus',
+]
+
+const textToolKinds: SchemeElementKind[] = ['section_name', 'fider_name', 'green_text']
+
+const topToolShortLabels: Partial<Record<SchemeElementKind, string>> = {
+  oil_switch: 'МЗ',
+  fider_switch: 'ЛЗ',
+  bus_separator: 'РК',
+  cathode_separator: 'КК',
+}
+
 const labelsByKind: Record<SchemeElementKind, string> = {
   oil_switch: 'oil_switch',
   fider_switch: 'switch',
-  bus_separator: 'ШР',
-  section_separator: 'СР',
+  bus_separator: 'РК',
+  cathode_separator: 'КК',
+  section_separator: 'СЗ',
   grounding: 'ЗН',
   transistor: 'transistor',
   section_name: 'Секционные\nразъединители',
   fider_name: 'Свободное\nредактирование\nтекста',
   rectifier: 'А 0.00',
+  pzsh: 'ПЗШ',
   green_text: 'U 0.00',
   double_y_indicator: 'Y',
   shsn_label: 'ШСН',
-  voltage_bus: '10 кВ',
+  voltage_bus: '6 атм',
 }
 
 const elementSize: Record<SchemeElementKind, { width: number; height: number }> = {
   oil_switch: { width: 64, height: 64 },
   fider_switch: { width: 56, height: 56 },
   bus_separator: { width: 60, height: 60 },
+  cathode_separator: { width: 56, height: 56 },
   section_separator: { width: 60, height: 60 },
   grounding: { width: 76, height: 54 },
   transistor: { width: 32, height: 36 },
   section_name: { width: 86, height: 38 },
   fider_name: { width: 90, height: 50 },
   rectifier: { width: 56, height: 56 },
+  pzsh: { width: 56, height: 56 },
   green_text: { width: 72, height: 30 },
   double_y_indicator: { width: 28, height: 28 },
   shsn_label: { width: 52, height: 39 },
@@ -228,85 +304,223 @@ const initialElements: SchemeElement[] = [
   {
     id: 'voltage_bus-1',
     kind: 'voltage_bus',
-    label: '10 кВ',
-    x: 112,
+    label: '6 атм',
+    x: 520,
     y: 92,
     rotation: 0,
     scale: 1,
-    width: 520,
+    width: 860,
     busColor: 'purple',
   },
   {
     id: 'section_name-2',
     kind: 'section_name',
-    label: 'Рабочий\nВвод',
-    x: 360,
+    label: 'Рабочая\nшина',
+    x: 235,
     y: 42,
     rotation: 0,
     scale: 1,
+    width: 112,
+    height: 46,
   },
   {
     id: 'bus_separator-3',
     kind: 'bus_separator',
-    label: 'ШР',
-    x: 387,
+    label: 'РК1',
+    x: 235,
     y: 150,
     rotation: 0,
     scale: 1,
+    state: 'on',
   },
   {
     id: 'oil_switch-4',
     kind: 'oil_switch',
-    label: 'ВВ',
-    x: 387,
+    label: 'МЗ1',
+    x: 235,
     y: 280,
     rotation: 0,
     scale: 1,
+    state: 'on',
   },
   {
     id: 'rectifier-5',
     kind: 'rectifier',
-    label: 'А 0.00',
-    x: 387,
+    label: 'МВ КВ 1',
+    x: 235,
     y: 420,
     rotation: 0,
     scale: 1,
+    state: 'on',
     textOffsetX: 54,
     textOffsetY: 8,
   },
   {
     id: 'fider_name-6',
     kind: 'fider_name',
-    label: 'Свободное\nредактирование\nтекста',
-    x: 350,
+    label: 'Масляный\nвыключатель МВ 1',
+    x: 235,
     y: 535,
     rotation: 0,
     scale: 1,
+    width: 116,
+    height: 46,
+  },
+  {
+    id: 'section_name-7',
+    kind: 'section_name',
+    label: 'Запасная\nшина',
+    x: 535,
+    y: 42,
+    rotation: 0,
+    scale: 1,
+    width: 112,
+    height: 46,
+  },
+  {
+    id: 'bus_separator-8',
+    kind: 'bus_separator',
+    label: 'РК2',
+    x: 535,
+    y: 150,
+    rotation: 0,
+    scale: 1,
+    state: 'off',
+  },
+  {
+    id: 'oil_switch-9',
+    kind: 'oil_switch',
+    label: 'МЗ2',
+    x: 535,
+    y: 280,
+    rotation: 0,
+    scale: 1,
+    state: 'off',
+  },
+  {
+    id: 'rectifier-10',
+    kind: 'rectifier',
+    label: 'МВ КВ 2',
+    x: 535,
+    y: 420,
+    rotation: 0,
+    scale: 1,
+    state: 'off',
+    textOffsetX: 54,
+    textOffsetY: 8,
+  },
+  {
+    id: 'fider_name-11',
+    kind: 'fider_name',
+    label: 'Масляный\nвыключатель МВ 2',
+    x: 535,
+    y: 535,
+    rotation: 0,
+    scale: 1,
+    width: 116,
+    height: 46,
+  },
+  {
+    id: 'section_name-12',
+    kind: 'section_name',
+    label: 'Датчик\nнапряжения № 1',
+    x: 820,
+    y: 42,
+    rotation: 0,
+    scale: 1,
+    width: 128,
+    height: 46,
+  },
+  {
+    id: 'green_text-13',
+    kind: 'green_text',
+    label: 'Напряжение\n600 В',
+    x: 820,
+    y: 170,
+    rotation: 0,
+    scale: 1,
+    width: 92,
+    height: 42,
+  },
+  {
+    id: 'section_name-14',
+    kind: 'section_name',
+    label: 'Секционные\nразъединители',
+    x: 960,
+    y: 42,
+    rotation: 0,
+    scale: 1,
+    width: 128,
+    height: 46,
+  },
+  {
+    id: 'grounding-15',
+    kind: 'grounding',
+    label: 'ПЗШ',
+    x: 960,
+    y: 170,
+    rotation: 0,
+    scale: 1,
+    state: 'on',
   },
 ]
 
 const initialLines: SchemeLine[] = [
   {
     id: 'line-1',
-    label: 'Вертикальная линия',
+    label: 'Питание рабочей шины',
     points: [
-      { x: 387, y: 110 },
-      { x: 387, y: 252 },
-      { x: 387, y: 392 },
-      { x: 387, y: 525 },
+      { x: 235, y: 104 },
+      { x: 235, y: 250 },
+      { x: 235, y: 392 },
+      { x: 235, y: 512 },
     ],
     stroke: '#8000ff',
     hasArrow: true,
   },
   {
     id: 'line-2',
-    label: 'Линия с изгибом',
+    label: 'Фидер МВ 1',
     points: [
-      { x: 420, y: 252 },
-      { x: 560, y: 252 },
-      { x: 560, y: 360 },
+      { x: 265, y: 420 },
+      { x: 382, y: 420 },
+      { x: 382, y: 620 },
+      { x: 980, y: 620 },
     ],
     stroke: '#c93f3f',
+    hasArrow: false,
+  },
+  {
+    id: 'line-3',
+    label: 'Резервная подача',
+    points: [
+      { x: 535, y: 104 },
+      { x: 535, y: 250 },
+      { x: 535, y: 392 },
+      { x: 535, y: 512 },
+    ],
+    stroke: '#8000ff',
+    hasArrow: true,
+  },
+  {
+    id: 'line-4',
+    label: 'Фидер МВ 2',
+    points: [
+      { x: 565, y: 420 },
+      { x: 690, y: 420 },
+      { x: 690, y: 620 },
+    ],
+    stroke: '#0000ff',
+    hasArrow: false,
+  },
+  {
+    id: 'line-5',
+    label: 'Контроль напряжения',
+    points: [
+      { x: 820, y: 104 },
+      { x: 820, y: 148 },
+    ],
+    stroke: '#16a34a',
     hasArrow: false,
   },
 ]
@@ -371,16 +585,106 @@ function getPointerPoint(event: PointerEvent<SVGElement>) {
   return point.matrixTransform(svg.getScreenCTM()?.inverse())
 }
 
-function splitLines(label: string) {
-  return label.split('\n')
+function splitTextForBox(label: string, maxChars: number) {
+  const lines: string[] = []
+
+  label.split('\n').forEach((sourceLine) => {
+    const words = sourceLine.trim().split(/\s+/).filter(Boolean)
+
+    if (words.length === 0) {
+      lines.push('')
+      return
+    }
+
+    words.forEach((word) => {
+      const lastLine = lines[lines.length - 1] ?? ''
+
+      if (!lastLine) {
+        lines.push(word)
+        return
+      }
+
+      if (`${lastLine} ${word}`.length <= maxChars) {
+        lines[lines.length - 1] = `${lastLine} ${word}`
+        return
+      }
+
+      lines.push(word)
+    })
+  })
+
+  return lines.flatMap((line) => {
+    if (line.length <= maxChars) {
+      return line
+    }
+
+    const chunks: string[] = []
+
+    for (let index = 0; index < line.length; index += maxChars) {
+      chunks.push(line.slice(index, index + maxChars))
+    }
+
+    return chunks
+  })
 }
 
-function renderMultilineText(label: string, x: number, y: number, fontSize = 9) {
-  return splitLines(label).map((line, index) => (
-    <tspan key={`${line}-${index}`} x={x} y={index === 0 ? y : undefined} dy={index === 0 ? 0 : fontSize + 3}>
-      {line}
-    </tspan>
-  ))
+function getFittedTextLines(label: string, width: number, height: number, maxFontSize: number) {
+  const horizontalPadding = 10
+  const verticalPadding = 8
+
+  for (let fontSize = maxFontSize; fontSize >= 5; fontSize -= 1) {
+    const lineHeight = fontSize + 2
+    const maxChars = Math.max(3, Math.floor((width - horizontalPadding) / (fontSize * 0.58)))
+    const maxLines = Math.max(1, Math.floor((height - verticalPadding) / lineHeight))
+    const lines = splitTextForBox(label, maxChars)
+
+    if (lines.length <= maxLines) {
+      return { fontSize, lineHeight, lines }
+    }
+  }
+
+  const fontSize = 5
+  const lineHeight = 7
+  const maxChars = Math.max(3, Math.floor((width - horizontalPadding) / (fontSize * 0.58)))
+  const maxLines = Math.max(1, Math.floor((height - verticalPadding) / lineHeight))
+  const lines = splitTextForBox(label, maxChars).slice(0, maxLines)
+
+  if (lines.length > 0) {
+    const lastIndex = lines.length - 1
+    lines[lastIndex] =
+      lines[lastIndex].length > maxChars - 3
+        ? `${lines[lastIndex].slice(0, Math.max(1, maxChars - 3))}...`
+        : lines[lastIndex]
+  }
+
+  return { fontSize, lineHeight, lines }
+}
+
+function renderFittedBoxText(
+  label: string,
+  width: number,
+  height: number,
+  className = 'constructor-svg-label',
+  maxFontSize = 10,
+) {
+  const fittedText = getFittedTextLines(label, width, height, maxFontSize)
+  const startY = -((fittedText.lines.length - 1) * fittedText.lineHeight) / 2 + fittedText.fontSize / 3
+
+  return (
+    <text
+      className={className}
+      fontSize={fittedText.fontSize}
+      textAnchor="middle"
+      x="0"
+      y={startY}
+    >
+      {fittedText.lines.map((line, index) => (
+        <tspan key={`${line}-${index}`} x="0" dy={index === 0 ? 0 : fittedText.lineHeight}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  )
 }
 
 function getTextOffset(element: SchemeElement, fallbackX: number, fallbackY: number) {
@@ -393,16 +697,33 @@ function getTextOffset(element: SchemeElement, fallbackX: number, fallbackY: num
 function hasDetachedText(element: SchemeElement) {
   return [
     'bus_separator',
+    'cathode_separator',
     'grounding',
+    'pzsh',
     'rectifier',
     'voltage_bus',
   ].includes(element.kind)
 }
 
+function hasSwitchState(element: Pick<SchemeElement, 'kind'>) {
+  return [
+    'oil_switch',
+    'fider_switch',
+    'bus_separator',
+    'grounding',
+    'pzsh',
+    'rectifier',
+  ].includes(element.kind)
+}
+
+function isTextElement(element: Pick<SchemeElement, 'kind'>) {
+  return ['section_name', 'fider_name', 'green_text'].includes(element.kind)
+}
+
 function getDefaultTextOffset(element: SchemeElement) {
   const size = getElementSize(element)
 
-  if (element.kind === 'bus_separator') {
+  if (element.kind === 'bus_separator' || element.kind === 'cathode_separator' || element.kind === 'pzsh') {
     return { x: -54, y: -28 }
   }
 
@@ -415,6 +736,171 @@ function getDefaultTextOffset(element: SchemeElement) {
   }
 
   return { x: -size.width / 2, y: -18 }
+}
+
+function getElementState(element: SchemeElement): ElementState {
+  return element.state ?? 'off'
+}
+
+function createSchemeElement(
+  kind: SchemeElementKind,
+  id: string,
+  index: number,
+  point: Point,
+): SchemeElement {
+  return {
+    id,
+    kind,
+    label: kind === 'voltage_bus' ? busColorMap.purple.label : `${labelsByKind[kind]}${index > 1 ? ` ${index}` : ''}`,
+    x: point.x,
+    y: point.y,
+    rotation: 0,
+    scale: 1,
+    ...(hasSwitchState({ kind }) ? { state: 'off' as const } : {}),
+    ...(kind === 'voltage_bus' ? { width: 380, busColor: 'purple' as const } : {}),
+    ...(kind === 'rectifier' ? { textOffsetX: 54, textOffsetY: 8 } : {}),
+  }
+}
+
+function createSchemeDocument(elements: SchemeElement[], lines: SchemeLine[]): ConstructorSchemeDocument {
+  return {
+    elements,
+    exportedAt: new Date().toISOString(),
+    lines,
+    name: 'Тяговая подстанция №1',
+    version: 1,
+  }
+}
+
+function isPoint(value: unknown): value is Point {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Point).x === 'number' &&
+    typeof (value as Point).y === 'number'
+  )
+}
+
+function isSchemeDocument(value: unknown): value is ConstructorSchemeDocument {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const document = value as ConstructorSchemeDocument
+
+  return (
+    document.version === 1 &&
+    Array.isArray(document.elements) &&
+    Array.isArray(document.lines) &&
+    document.elements.every((element) => (
+      typeof element.id === 'string' &&
+      typeof element.kind === 'string' &&
+      typeof element.label === 'string' &&
+      typeof element.x === 'number' &&
+      typeof element.y === 'number' &&
+      typeof element.rotation === 'number' &&
+      typeof element.scale === 'number'
+    )) &&
+    document.lines.every((line) => (
+      typeof line.id === 'string' &&
+      typeof line.label === 'string' &&
+      typeof line.stroke === 'string' &&
+      typeof line.hasArrow === 'boolean' &&
+      Array.isArray(line.points) &&
+      line.points.every(isPoint)
+    ))
+  )
+}
+
+function getNextNumericId(items: Array<{ id: string }>) {
+  return items.reduce((maxId, item) => {
+    const [, suffix] = item.id.match(/-(\d+)$/) ?? []
+    const numericId = Number(suffix)
+
+    return Number.isFinite(numericId) ? Math.max(maxId, numericId + 1) : maxId
+  }, 1)
+}
+
+function renderStatefulTile({
+  children,
+  cornerRadius = 12,
+  element,
+  offTone = 'red',
+  onTone = 'green',
+}: {
+  children: ReactNode
+  cornerRadius?: number
+  element: SchemeElement
+  offTone?: 'gray' | 'red' | 'yellow'
+  onTone?: 'green'
+}) {
+  const state = getElementState(element)
+  const tone = state === 'on' ? onTone : offTone
+  const tones = {
+    gray: { fill: '#cbd5e1', shadow: 'rgba(203,213,225,0.45)' },
+    green: { fill: '#34c759', shadow: 'rgba(52,199,89,0.45)' },
+    red: { fill: '#ff3b30', shadow: 'rgba(255,59,48,0.45)' },
+    yellow: { fill: '#ffe100', shadow: 'rgba(255,225,0,0.45)' },
+  }
+  const toneColor = tones[tone]
+
+  return (
+    <g style={{ filter: `drop-shadow(0 4px 8px ${toneColor.shadow})` }}>
+      <rect fill={toneColor.fill} height="56" rx={cornerRadius} width="56" x="-28" y="-28" />
+      {children}
+    </g>
+  )
+}
+
+function renderLineSwitchIcon(state: ElementState) {
+  return state === 'on' ? (
+    <rect fill="#ffffff" height="3" rx="1.5" width="16" x="-8" y="-1.5" />
+  ) : (
+    <rect fill="#ffffff" height="16" rx="1.5" width="3" x="-1.5" y="-8" />
+  )
+}
+
+function renderSeparatorIcon(state: ElementState) {
+  return (
+    <>
+      <circle cx="0" cy="-10" fill="#ffffff" r="4" />
+      <circle cx="0" cy="10" fill="#ffffff" r="4" />
+      <path
+        d={state === 'on' ? 'M0 -10L8 10' : 'M0 -10L0 10'}
+        fill="none"
+        stroke="#ffffff"
+        strokeLinecap="round"
+        strokeWidth="3"
+      />
+    </>
+  )
+}
+
+function renderTransformerIcon() {
+  return (
+    <>
+      <path d="M0 -16V16" stroke="#ffffff" strokeLinecap="round" strokeWidth="3" />
+      <path d="M-13 3H13" stroke="#ffffff" strokeLinecap="round" strokeWidth="3" />
+      <path d="M0 3L-8 -7H8L0 3Z" fill="#ffffff" />
+      <path d="M0 3L-8 13H8L0 3Z" fill="#ffffff" />
+    </>
+  )
+}
+
+function renderGroundingIcon(state: ElementState) {
+  return (
+    <>
+      <circle cx={state === 'on' ? -5 : 0} cy="-8" fill="#ffffff" r="4" />
+      <circle cx={state === 'on' ? 5 : 0} cy="10" fill="#ffffff" r="4" />
+      <path
+        d={state === 'on' ? 'M-5 -8L5 10' : 'M0 -8L0 10'}
+        fill="none"
+        stroke="#ffffff"
+        strokeLinecap="round"
+        strokeWidth="3"
+      />
+    </>
+  )
 }
 
 function renderElement(element: SchemeElement, isSelected: boolean) {
@@ -437,17 +923,7 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
     return (
       <>
         {selectionRect}
-        <rect
-          fill="#c93f3f"
-          height="53"
-          rx="0"
-          stroke="#bfbfbf"
-          strokeWidth="5"
-          width="53"
-          x="-26.5"
-          y="-26.5"
-        />
-        <rect fill="#ffffff" height="35.56" rx="2" width="8.89" x="-4.45" y="-17.78" />
+        {renderStatefulTile({ children: renderLineSwitchIcon(getElementState(element)), element })}
       </>
     )
   }
@@ -456,17 +932,11 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
     return (
       <>
         {selectionRect}
-        <rect
-          fill="#c93f3f"
-          height="53"
-          rx="10.5"
-          stroke="#bfbfbf"
-          strokeWidth="5"
-          width="53"
-          x="-26.5"
-          y="-26.5"
-        />
-        <rect fill="#ffffff" height="35.56" rx="2" width="8.89" x="-4.45" y="-17.78" />
+        {renderStatefulTile({
+          children: renderLineSwitchIcon(getElementState(element)),
+          cornerRadius: 24,
+          element,
+        })}
       </>
     )
   }
@@ -480,15 +950,28 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
         <text className="constructor-svg-label" x={textOffset.x} y={textOffset.y}>
           {element.label}
         </text>
-        <rect fill="#c93f3f" height="44" stroke="#64748b" strokeWidth="4" width="44" x="-22" y="-22" />
-        <path
-          d="M0 -12.03C-1.7 -12.03 -3.08 -10.65 -3.08 -8.95V16.35H3.08V-8.95C3.08 -10.65 1.7 -12.03 0 -12.03Z"
-          fill="#ffffff"
-          stroke="#050505"
-          strokeWidth="1.25"
-        />
-        <circle cx="0" cy="-9.67" fill="#ffffff" r="5.93" stroke="#050505" strokeWidth="1.48" />
-        <circle cx="0" cy="17" fill="#ffffff" r="5.93" stroke="#050505" strokeWidth="1.48" />
+        {renderStatefulTile({
+          children: renderSeparatorIcon(getElementState(element)),
+          element,
+        })}
+      </>
+    )
+  }
+
+  if (element.kind === 'cathode_separator') {
+    const textOffset = getTextOffset(element, -54, -28)
+
+    return (
+      <>
+        {selectionRect}
+        <text className="constructor-svg-label" x={textOffset.x} y={textOffset.y}>
+          {element.label}
+        </text>
+        {renderStatefulTile({
+          children: renderSeparatorIcon('off'),
+          cornerRadius: 24,
+          element: { ...element, state: 'off' },
+        })}
       </>
     )
   }
@@ -513,24 +996,18 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
 
   if (element.kind === 'grounding') {
     const textOffset = getTextOffset(element, 22, 4)
+    const state = getElementState(element)
 
     return (
       <>
         {selectionRect}
-        <path
-          d="M6.74 -14.89L14.96 -6.58L15.29 -6.24L15.29 -5.76L15.23 5.93L15.23 6.4L14.89 6.74L6.58 14.96L6.24 15.29L5.77 15.29L-5.92 15.23L-6.4 15.23L-6.73 14.89L-14.96 6.58L-15.29 6.24L-15.29 5.76L-15.23 -5.93L-15.23 -6.4L-14.89 -6.74L-6.58 -14.96L-6.24 -15.29L-5.76 -15.29L5.93 -15.23L6.4 -15.23L6.74 -14.89Z"
-          fill="#696902"
-          stroke="#64748b"
-          strokeWidth="2.3"
-        />
-        <path
-          d="M-0.1 -7.86C0.84 -7.86 1.6 -7.1 1.6 -6.16V8.3H-1.8V-6.16C-1.8 -7.1 -1.04 -7.86 -0.1 -7.86Z"
-          fill="#ffffff"
-          stroke="#050505"
-          strokeWidth="0.85"
-        />
-        <circle cx="-0.1" cy="-8.71" fill="#ffffff" r="3.4" stroke="#050505" strokeWidth="0.85" />
-        <circle cx="-0.1" cy="8.51" fill="#ffffff" r="3.4" stroke="#050505" strokeWidth="0.85" />
+        <g style={{ filter: `drop-shadow(0 4px 8px ${state === 'on' ? 'rgba(52,199,89,0.45)' : 'rgba(255,225,0,0.45)'})` }}>
+          <path
+            d="M0 -28L22 -18L28 5L13 24L-13 24L-28 5L-22 -18Z"
+            fill={state === 'on' ? '#34c759' : '#ffe100'}
+          />
+          {renderGroundingIcon(state)}
+        </g>
         <text className="constructor-svg-label constructor-svg-label--small" x={textOffset.x} y={textOffset.y}>
           {element.label}
         </text>
@@ -554,15 +1031,10 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
     return (
       <>
         {selectionRect}
-        <rect fill="#c93f3f" height="44" rx="3" stroke="#64748b" strokeWidth="4" width="44" x="-22" y="-22" />
-        <line stroke="#000000" strokeWidth="3" x1="0" x2="0" y1="-17" y2="17" />
-        <line stroke="#000000" strokeWidth="3" x1="-16" x2="16" y1="2.5" y2="2.5" />
-        <path
-          d="M1.1 2C0.5 2.6 -0.5 2.6 -1.1 2L-8.4 -6.9C-9.3 -8 -8.5 -9.5 -7.2 -9.5H7.2C8.5 -9.5 9.3 -8 8.4 -6.9L1.1 2Z"
-          fill="#ffffff"
-          stroke="#000000"
-          strokeWidth="3"
-        />
+        {renderStatefulTile({
+          children: renderTransformerIcon(),
+          element,
+        })}
         <text
           className="constructor-svg-label constructor-svg-label--small"
           x={textOffset.x}
@@ -570,6 +1042,25 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
         >
           {element.label}
         </text>
+      </>
+    )
+  }
+
+  if (element.kind === 'pzsh') {
+    const textOffset = getTextOffset(element, -54, -28)
+
+    return (
+      <>
+        {selectionRect}
+        <text className="constructor-svg-label" x={textOffset.x} y={textOffset.y}>
+          {element.label}
+        </text>
+        {renderStatefulTile({
+          children: renderSeparatorIcon(getElementState(element)),
+          cornerRadius: 24,
+          element,
+          offTone: 'gray',
+        })}
       </>
     )
   }
@@ -611,9 +1102,13 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
       <>
         {selectionRect}
         <rect fill="#ffffff" height={size.height} rx="3.5" stroke="#000000" width={size.width} x={-halfWidth} y={-halfHeight} />
-        <text className="constructor-svg-label constructor-svg-label--tiny" textAnchor="middle" x="0" y={-halfHeight + 13}>
-          {renderMultilineText(element.label, 0, -halfHeight + 13, 9)}
-        </text>
+        {renderFittedBoxText(
+          element.label,
+          size.width,
+          size.height,
+          'constructor-svg-label constructor-svg-label--tiny',
+          element.textFontSize ?? 10,
+        )}
       </>
     )
   }
@@ -622,10 +1117,22 @@ function renderElement(element: SchemeElement, isSelected: boolean) {
     return (
       <>
         {selectionRect}
-        <rect fill="#d1fff0" height="24" rx="3.5" stroke="#439944" width="64" x="-32" y="-12" />
-        <text className="constructor-svg-label constructor-svg-label--small constructor-svg-label--green" textAnchor="middle" x="0" y="4">
-          {element.label}
-        </text>
+        <rect
+          fill="#d1fff0"
+          height={size.height}
+          rx="3.5"
+          stroke="#439944"
+          width={size.width}
+          x={-halfWidth}
+          y={-halfHeight}
+        />
+        {renderFittedBoxText(
+          element.label,
+          size.width,
+          size.height,
+          'constructor-svg-label constructor-svg-label--small constructor-svg-label--green',
+          element.textFontSize ?? 12,
+        )}
       </>
     )
   }
@@ -682,10 +1189,17 @@ export function ConstructorPage() {
   const [isExpanded, setIsExpanded] = useState(false)
   const [isFullscreenClosing, setIsFullscreenClosing] = useState(false)
   const [isToolbarHidden, setIsToolbarHidden] = useState(false)
+  const [isTopToolsHidden, setIsTopToolsHidden] = useState(false)
+  const [isPropertiesHidden, setIsPropertiesHidden] = useState(false)
+  const [activePaletteTab, setActivePaletteTab] = useState<PaletteTab>('auxiliary')
+  const [placementTool, setPlacementTool] = useState<PlacementTool | null>(null)
+  const [placementPoint, setPlacementPoint] = useState<Point | null>(null)
   const [canvasZoom, setCanvasZoom] = useState(1)
   const [canvasCenter, setCanvasCenter] = useState<Point>({ x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 })
+  const [schemeMessage, setSchemeMessage] = useState('Изменения не сохранены')
   const nextElementId = useRef(initialElements.length + 1)
   const nextLineId = useRef(initialLines.length + 1)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const selectedElement = useMemo(
     () =>
@@ -703,6 +1217,23 @@ export function ConstructorPage() {
   )
   const anchors = useMemo(() => elements.flatMap(getElementAnchors), [elements])
   const selectedTextOffsetDefaults = selectedElement ? getDefaultTextOffset(selectedElement) : null
+  const topTools = useMemo(() => tools.filter((tool) => topToolKinds.includes(tool.kind)), [])
+  const paletteCategories = useMemo<ToolCategory[]>(
+    () => [
+      {
+        id: 'auxiliary',
+        label: 'Вспомогательные элементы',
+        tools: tools.filter((tool) => !topToolKinds.includes(tool.kind) && !textToolKinds.includes(tool.kind)),
+      },
+      {
+        id: 'text',
+        label: 'Текст',
+        tools: tools.filter((tool) => textToolKinds.includes(tool.kind)),
+      },
+    ],
+    [],
+  )
+  const activePaletteCategory = paletteCategories.find((category) => category.id === activePaletteTab) ?? paletteCategories[0]
   const canvasViewBox = useMemo(() => {
     const width = CANVAS_WIDTH / canvasZoom
     const height = CANVAS_HEIGHT / canvasZoom
@@ -721,6 +1252,61 @@ export function ConstructorPage() {
     setCanvasCenter({ x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 })
   }
 
+  const applySchemeDocument = (document: ConstructorSchemeDocument, message: string) => {
+    setElements(document.elements)
+    setLines(document.lines)
+    setSelected(document.elements[0] ? { type: 'element', id: document.elements[0].id } : null)
+    setPlacementTool(null)
+    setPlacementPoint(null)
+    setDragState(null)
+    nextElementId.current = getNextNumericId(document.elements)
+    nextLineId.current = getNextNumericId(document.lines)
+    setSchemeMessage(message)
+  }
+
+  const saveScheme = () => {
+    const schemeDocument = createSchemeDocument(elements, lines)
+
+    localStorage.setItem(CONSTRUCTOR_STORAGE_KEY, JSON.stringify(schemeDocument))
+    setSchemeMessage(`Сохранено локально: ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`)
+  }
+
+  const exportScheme = () => {
+    const schemeDocument = createSchemeDocument(elements, lines)
+    const blob = new Blob([JSON.stringify(schemeDocument, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download = 'tp-1-scheme.json'
+    link.click()
+    URL.revokeObjectURL(url)
+    setSchemeMessage('Экспорт схемы подготовлен')
+  }
+
+  const importScheme = async (file: File | undefined) => {
+    if (!file) {
+      return
+    }
+
+    try {
+      const rawDocument = JSON.parse(await file.text()) as unknown
+
+      if (!isSchemeDocument(rawDocument)) {
+        setSchemeMessage('Файл не похож на экспорт конструктора')
+        return
+      }
+
+      applySchemeDocument(rawDocument, `Импортировано: ${file.name}`)
+    } catch {
+      setSchemeMessage('Не удалось импортировать схему')
+    } finally {
+      if (importInputRef.current) {
+        importInputRef.current.value = ''
+      }
+    }
+  }
+
   const openFullscreen = () => {
     setIsFullscreenClosing(false)
     setIsExpanded(true)
@@ -734,39 +1320,68 @@ export function ConstructorPage() {
     }, 180)
   }
 
+  useEffect(() => {
+    const savedDocument = localStorage.getItem(CONSTRUCTOR_STORAGE_KEY)
+
+    if (!savedDocument) {
+      return
+    }
+
+    try {
+      const parsedDocument = JSON.parse(savedDocument) as unknown
+
+      if (isSchemeDocument(parsedDocument)) {
+        applySchemeDocument(parsedDocument, 'Загружена локально сохраненная схема')
+      }
+    } catch {
+      localStorage.removeItem(CONSTRUCTOR_STORAGE_KEY)
+    }
+  }, [])
+
   const updateElement = (id: string, patch: Partial<SchemeElement>) => {
     setElements((current) =>
       current.map((element) => (element.id === id ? { ...element, ...patch } : element)),
     )
   }
 
-  const addElement = (kind: SchemeElementKind) => {
+  const startElementPlacement = (kind: SchemeElementKind) => {
+    setPlacementTool({ type: 'element', kind })
+    setPlacementPoint(null)
+    setSelected(null)
+    setDragState(null)
+  }
+
+  const startLinePlacement = (hasArrow: boolean, withBend = false) => {
+    setPlacementTool({ type: 'line', hasArrow, withBend })
+    setPlacementPoint(null)
+    setSelected(null)
+    setDragState(null)
+  }
+
+  const addElement = (kind: SchemeElementKind, point?: Point) => {
     const id = `${kind}-${nextElementId.current}`
     const index = elements.filter((element) => element.kind === kind).length + 1
     nextElementId.current += 1
-
-    const element: SchemeElement = {
-      id,
+    const element = createSchemeElement(
       kind,
-      label: kind === 'voltage_bus' ? busColorMap.purple.label : `${labelsByKind[kind]}${index > 1 ? ` ${index}` : ''}`,
-      x: snapValue(160 + (elements.length % 4) * 150),
-      y: snapValue(160 + Math.floor(elements.length / 4) * 120),
-      rotation: 0,
-      scale: 1,
-      ...(kind === 'voltage_bus' ? { width: 380, busColor: 'purple' as const } : {}),
-      ...(kind === 'rectifier' ? { textOffsetX: 54, textOffsetY: 8 } : {}),
-    }
+      id,
+      index,
+      point ?? {
+        x: snapValue(160 + (elements.length % 4) * 150),
+        y: snapValue(160 + Math.floor(elements.length / 4) * 120),
+      },
+    )
 
     setElements((current) => [...current, element])
     setSelected({ type: 'element', id })
   }
 
-  const addLine = (hasArrow: boolean, withBend = false) => {
+  const addLine = (hasArrow: boolean, withBend = false, point?: Point) => {
     const id = `line-${nextLineId.current}`
     nextLineId.current += 1
 
-    const baseX = 190 + (lines.length % 3) * 120
-    const baseY = 620 - lines.length * 25
+    const baseX = point?.x ?? 190 + (lines.length % 3) * 120
+    const baseY = point?.y ?? 620 - lines.length * 25
     const line: SchemeLine = {
       id,
       label: hasArrow ? 'Линия со стрелкой' : 'Линия',
@@ -907,6 +1522,11 @@ export function ConstructorPage() {
     setElements(initialElements)
     setLines(initialLines)
     setSelected({ type: 'element', id: initialElements[0].id })
+    setPlacementTool(null)
+    setPlacementPoint(null)
+    nextElementId.current = initialElements.length + 1
+    nextLineId.current = initialLines.length + 1
+    setSchemeMessage('Загружен пример тяговой подстанции')
   }
 
   const handleElementPointerDown = (event: PointerEvent<SVGGElement>, element: SchemeElement) => {
@@ -942,8 +1562,42 @@ export function ConstructorPage() {
     setDragState({ type: 'line-point', id: line.id, pointIndex })
   }
 
+  const handleVoltageBusResizePointerDown = (
+    event: PointerEvent<SVGCircleElement>,
+    element: SchemeElement,
+    side: 'left' | 'right',
+  ) => {
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setSelected({ type: 'element', id: element.id })
+    setDragState({
+      type: 'voltage-bus-resize',
+      id: element.id,
+      side,
+      start: getPointerPoint(event),
+      originX: element.x,
+      originWidth: getElementSize(element).width,
+    })
+  }
+
   const handleCanvasPointerDown = (event: PointerEvent<SVGRectElement>) => {
     event.preventDefault()
+
+    if (placementTool) {
+      const point = snapPoint(getPointerPoint(event), anchors)
+
+      if (placementTool.type === 'element') {
+        addElement(placementTool.kind, point)
+      } else {
+        addLine(placementTool.hasArrow, placementTool.withBend, point)
+      }
+
+      setPlacementTool(null)
+      setPlacementPoint(null)
+      return
+    }
+
     event.currentTarget.setPointerCapture(event.pointerId)
     setSelected(null)
     setDragState({
@@ -977,6 +1631,11 @@ export function ConstructorPage() {
   }
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (placementTool) {
+      setPlacementPoint(snapPoint(getPointerPoint(event), anchors))
+      return
+    }
+
     if (!dragState) {
       return
     }
@@ -1007,6 +1666,24 @@ export function ConstructorPage() {
       return
     }
 
+    if (dragState.type === 'voltage-bus-resize') {
+      const deltaX = rawPoint.x - dragState.start.x
+      const rawWidth =
+        dragState.side === 'right'
+          ? dragState.originWidth + deltaX
+          : dragState.originWidth - deltaX
+      const nextWidth = Math.max(GRID_SIZE, snapValue(rawWidth))
+      const widthDelta = nextWidth - dragState.originWidth
+
+      updateElement(dragState.id, {
+        width: nextWidth,
+        x: dragState.side === 'right'
+          ? dragState.originX + widthDelta / 2
+          : dragState.originX - widthDelta / 2,
+      })
+      return
+    }
+
     const nextPoint = snapPoint(rawPoint, anchors)
     setLines((current) =>
       current.map((line) =>
@@ -1026,7 +1703,222 @@ export function ConstructorPage() {
     'constructor-page',
     isExpanded ? 'constructor-page--expanded' : '',
     dragState?.type === 'pan' ? 'constructor-page--panning' : '',
+    dragState?.type === 'voltage-bus-resize' ? 'constructor-page--resizing-horizontal' : '',
+    placementTool ? 'constructor-page--placing' : '',
   ].filter(Boolean).join(' ')
+
+  const placementPreviewElement =
+    placementTool?.type === 'element' && placementPoint
+      ? createSchemeElement(placementTool.kind, 'placement-preview', 1, placementPoint)
+      : null
+
+  const propertiesPanel = (
+    <div className="constructor-properties constructor-properties--canvas">
+      <div className="constructor-properties__title">
+        <span>
+          <Move aria-hidden="true" size={18} />
+          Свойства
+        </span>
+        <button
+          aria-label="Скрыть свойства"
+          className="constructor-properties__hide"
+          onClick={() => setIsPropertiesHidden(true)}
+          title="Скрыть свойства"
+          type="button"
+        >
+          <Minimize2 aria-hidden="true" size={16} />
+        </button>
+      </div>
+
+      {selectedElement ? (
+        <>
+          <label>
+            Текст
+            <input
+              value={selectedElement.label}
+              onChange={(event) => updateElement(selectedElement.id, { label: event.target.value })}
+            />
+          </label>
+
+          <label>
+            Размер: {Math.round(selectedElement.scale * 100)}%
+            <input
+              max="2.4"
+              min="0.4"
+              onChange={(event) => updateElement(selectedElement.id, { scale: Number(event.target.value) })}
+              step="0.05"
+              type="range"
+              value={selectedElement.scale}
+            />
+          </label>
+
+          <label>
+            Поворот: {selectedElement.rotation}°
+            <input
+              max="360"
+              min="0"
+              onChange={(event) => updateElement(selectedElement.id, { rotation: Number(event.target.value) })}
+              step="15"
+              type="range"
+              value={selectedElement.rotation}
+            />
+          </label>
+
+          {isTextElement(selectedElement) && (
+            <>
+              <label>
+                Шрифт: {selectedElement.textFontSize ?? (selectedElement.kind === 'green_text' ? 12 : 10)}px
+                <input
+                  max="28"
+                  min="5"
+                  onChange={(event) => updateElement(selectedElement.id, { textFontSize: Number(event.target.value) })}
+                  step="1"
+                  type="range"
+                  value={selectedElement.textFontSize ?? (selectedElement.kind === 'green_text' ? 12 : 10)}
+                />
+              </label>
+              <label>
+                Ширина блока
+                <input
+                  min="24"
+                  onChange={(event) => updateElement(selectedElement.id, { width: Number(event.target.value) })}
+                  step="5"
+                  type="number"
+                  value={selectedElement.width ?? elementSize[selectedElement.kind].width}
+                />
+              </label>
+              <label>
+                Высота блока
+                <input
+                  min="18"
+                  onChange={(event) => updateElement(selectedElement.id, { height: Number(event.target.value) })}
+                  step="5"
+                  type="number"
+                  value={selectedElement.height ?? elementSize[selectedElement.kind].height}
+                />
+              </label>
+            </>
+          )}
+
+          {hasSwitchState(selectedElement) && (
+            <CustomSelect
+              label="Состояние"
+              onChange={(value) => updateElement(selectedElement.id, { state: value as ElementState })}
+              options={[
+                { label: 'Отключен', value: 'off' },
+                { label: 'Включен', value: 'on' },
+              ]}
+              value={getElementState(selectedElement)}
+            />
+          )}
+
+          {selectedElement.kind === 'voltage_bus' && (
+            <>
+              <label>
+                Длина шины
+                <input
+                  min="120"
+                  onChange={(event) => updateElement(selectedElement.id, { width: Number(event.target.value) })}
+                  step="10"
+                  type="number"
+                  value={selectedElement.width ?? elementSize.voltage_bus.width}
+                />
+              </label>
+              <CustomSelect
+                label="Тип шины"
+                onChange={(value) => {
+                  const busColor = value as VoltageBusColor
+                  updateElement(selectedElement.id, {
+                    busColor,
+                    label: busColorMap[busColor].label,
+                  })
+                }}
+                options={[
+                  { label: 'Напряжение +600В', value: 'purple' },
+                  { label: 'Подача', value: 'positiveRed' },
+                  { label: 'Резерв', value: 'positiveGreen' },
+                  { label: 'Обратная линия', value: 'negativeBlue' },
+                ]}
+                value={selectedElement.busColor ?? 'purple'}
+              />
+            </>
+          )}
+
+          {selectedTextOffsetDefaults && hasDetachedText(selectedElement) && (
+            <>
+              <label>
+                Текст по X: {selectedElement.textOffsetX ?? selectedTextOffsetDefaults.x}
+                <input
+                  max="180"
+                  min="-180"
+                  onChange={(event) => updateElement(selectedElement.id, { textOffsetX: Number(event.target.value) })}
+                  step="2"
+                  type="range"
+                  value={selectedElement.textOffsetX ?? selectedTextOffsetDefaults.x}
+                />
+              </label>
+              <label>
+                Текст по Y: {selectedElement.textOffsetY ?? selectedTextOffsetDefaults.y}
+                <input
+                  max="180"
+                  min="-180"
+                  onChange={(event) => updateElement(selectedElement.id, { textOffsetY: Number(event.target.value) })}
+                  step="2"
+                  type="range"
+                  value={selectedElement.textOffsetY ?? selectedTextOffsetDefaults.y}
+                />
+              </label>
+            </>
+          )}
+        </>
+      ) : selectedLine ? (
+        <>
+          <label>
+            Название
+            <input
+              value={selectedLine.label}
+              onChange={(event) => updateSelectedLine({ label: event.target.value })}
+            />
+          </label>
+          <CustomSelect
+            label="Цвет линии"
+            onChange={(value) => updateSelectedLine({ stroke: value })}
+            options={[
+              { label: 'Черная', value: '#111827' },
+              { label: 'Шина напряжения', value: '#8000ff' },
+              { label: 'Красная +0.6 кВ', value: '#c93f3f' },
+              { label: 'Зеленая +0.6 кВ', value: '#16a34a' },
+              { label: 'Синяя -0.6 кВ', value: '#0000ff' },
+            ]}
+            value={selectedLine.stroke}
+          />
+          <label className="constructor-checkbox">
+            <input
+              checked={selectedLine.hasArrow}
+              onChange={(event) => updateSelectedLine({ hasArrow: event.target.checked })}
+              type="checkbox"
+            />
+            Стрелка на конце
+          </label>
+          <button className="constructor-secondary-button" onClick={addLinePoint} type="button">
+            <Plus aria-hidden="true" size={17} />
+            Добавить точку изгиба
+          </button>
+        </>
+      ) : (
+        <p className="constructor-empty-hint">Выберите элемент или линию, чтобы редактировать геометрию.</p>
+      )}
+
+      <button className="constructor-danger-button" disabled={!selected} onClick={removeSelected} type="button">
+        <Trash2 aria-hidden="true" size={17} />
+        Удалить выбранное
+      </button>
+      <button className="constructor-secondary-button" onClick={resetCanvas} type="button">
+        <RotateCcw aria-hidden="true" size={17} />
+        Вернуть пример
+      </button>
+    </div>
+  )
 
   const constructorContent = (
     <>
@@ -1047,17 +1939,51 @@ export function ConstructorPage() {
       <div className={`constructor-shell ${isToolbarHidden ? 'constructor-shell--toolbar-hidden' : ''}`}>
         {!isToolbarHidden && (
         <aside className="constructor-toolbar" aria-label="Панель элементов">
-          <div>
-            <p className="constructor-toolbar__eyebrow">Элементы SVG</p>
-            <h2>Палитра схемы</h2>
+          <div className="constructor-toolbar__header">
+            <div>
+              <p className="constructor-toolbar__eyebrow">Элементы SVG</p>
+              <h2>Палитра схемы</h2>
+            </div>
+            <button
+              aria-label="Скрыть палитру схемы"
+              className="constructor-toolbar__hide"
+              onClick={() => setIsToolbarHidden(true)}
+              title="Скрыть палитру"
+              type="button"
+            >
+              <PanelLeftClose aria-hidden="true" size={17} />
+            </button>
+          </div>
+
+          <div className="constructor-palette-tabs" role="tablist" aria-label="Категории палитры">
+            {paletteCategories.map((category) => (
+              <button
+                aria-selected={activePaletteTab === category.id}
+                className={`constructor-palette-tab ${
+                  activePaletteTab === category.id ? 'constructor-palette-tab--active' : ''
+                }`}
+                key={category.id}
+                onClick={() => setActivePaletteTab(category.id as PaletteTab)}
+                role="tab"
+                type="button"
+              >
+                {category.label}
+              </button>
+            ))}
           </div>
 
           <div className="constructor-tool-list">
-            {tools.map((tool) => {
+            {activePaletteCategory.tools.map((tool) => {
               const Icon = tool.icon
+              const isActive = placementTool?.type === 'element' && placementTool.kind === tool.kind
 
               return (
-                <button className="constructor-tool" key={tool.kind} onClick={() => addElement(tool.kind)} type="button">
+                <button
+                  className={`constructor-tool ${isActive ? 'constructor-tool--active' : ''}`}
+                  key={tool.kind}
+                  onClick={() => startElementPlacement(tool.kind)}
+                  type="button"
+                >
                   <span className="constructor-tool__icon">
                     <Icon aria-hidden="true" size={18} />
                   </span>
@@ -1065,186 +1991,70 @@ export function ConstructorPage() {
                     <strong>{tool.label}</strong>
                     <small>{tool.description}</small>
                   </span>
-                  <Plus aria-hidden="true" size={17} />
+                  <MousePointer2 aria-hidden="true" size={17} />
                 </button>
               )
             })}
-          </div>
-
-          <div className="constructor-line-actions">
-            <button className="constructor-secondary-button" onClick={() => addLine(false)} type="button">
-              <Plus aria-hidden="true" size={17} />
-              Линия
-            </button>
-            <button className="constructor-secondary-button" onClick={() => addLine(true)} type="button">
-              <ArrowRight aria-hidden="true" size={17} />
-              Стрелка
-            </button>
-            <button className="constructor-secondary-button" onClick={() => addLine(true, true)} type="button">
-              <CornerDownRight aria-hidden="true" size={17} />
-              Излом 90°
-            </button>
-          </div>
-
-          <div className="constructor-properties">
-            <div className="constructor-properties__title">
-              <Move aria-hidden="true" size={18} />
-              <span>Свойства</span>
-            </div>
-
-            {selectedElement ? (
-              <>
-                <label>
-                  Текст
-                  <input
-                    value={selectedElement.label}
-                    onChange={(event) => updateElement(selectedElement.id, { label: event.target.value })}
-                  />
-                </label>
-
-                <label>
-                  Размер: {Math.round(selectedElement.scale * 100)}%
-                  <input
-                    max="2.4"
-                    min="0.4"
-                    onChange={(event) => updateElement(selectedElement.id, { scale: Number(event.target.value) })}
-                    step="0.05"
-                    type="range"
-                    value={selectedElement.scale}
-                  />
-                </label>
-
-                <label>
-                  Поворот: {selectedElement.rotation}°
-                  <input
-                    max="360"
-                    min="0"
-                    onChange={(event) => updateElement(selectedElement.id, { rotation: Number(event.target.value) })}
-                    step="15"
-                    type="range"
-                    value={selectedElement.rotation}
-                  />
-                </label>
-
-                {selectedElement.kind === 'voltage_bus' && (
-                  <>
-                    <label>
-                      Длина шины
-                      <input
-                        max="1200"
-                        min="120"
-                        onChange={(event) => updateElement(selectedElement.id, { width: Number(event.target.value) })}
-                        step="10"
-                        type="range"
-                        value={selectedElement.width ?? elementSize.voltage_bus.width}
-                      />
-                    </label>
-                    <label>
-                      Тип шины
-                      <select
-                        onChange={(event) => {
-                          const busColor = event.target.value as VoltageBusColor
-                          updateElement(selectedElement.id, {
-                            busColor,
-                            label: busColorMap[busColor].label,
-                          })
-                        }}
-                        value={selectedElement.busColor ?? 'purple'}
-                      >
-                        <option value="purple">10 кВ</option>
-                        <option value="red">-0.6 кВ</option>
-                        <option value="blue">+0.6 кВ</option>
-                      </select>
-                    </label>
-                  </>
-                )}
-
-                {selectedTextOffsetDefaults && hasDetachedText(selectedElement) && (
-                  <>
-                    <label>
-                      Текст по X: {selectedElement.textOffsetX ?? selectedTextOffsetDefaults.x}
-                      <input
-                        max="180"
-                        min="-180"
-                        onChange={(event) => updateElement(selectedElement.id, { textOffsetX: Number(event.target.value) })}
-                        step="2"
-                        type="range"
-                        value={selectedElement.textOffsetX ?? selectedTextOffsetDefaults.x}
-                      />
-                    </label>
-                    <label>
-                      Текст по Y: {selectedElement.textOffsetY ?? selectedTextOffsetDefaults.y}
-                      <input
-                        max="180"
-                        min="-180"
-                        onChange={(event) => updateElement(selectedElement.id, { textOffsetY: Number(event.target.value) })}
-                        step="2"
-                        type="range"
-                        value={selectedElement.textOffsetY ?? selectedTextOffsetDefaults.y}
-                      />
-                    </label>
-                  </>
-                )}
-              </>
-            ) : selectedLine ? (
-              <>
-                <label>
-                  Название
-                  <input
-                    value={selectedLine.label}
-                    onChange={(event) => updateSelectedLine({ label: event.target.value })}
-                  />
-                </label>
-                <label>
-                  Цвет линии
-                  <select
-                    onChange={(event) => updateSelectedLine({ stroke: event.target.value })}
-                    value={selectedLine.stroke}
-                  >
-                    <option value="#111827">Черная</option>
-                    <option value="#8000ff">Фиолетовая 10 кВ</option>
-                    <option value="#c93f3f">Красная -0.6 кВ</option>
-                    <option value="#0000ff">Синяя +0.6 кВ</option>
-                    <option value="#439944">Зеленая</option>
-                  </select>
-                </label>
-                <label className="constructor-checkbox">
-                  <input
-                    checked={selectedLine.hasArrow}
-                    onChange={(event) => updateSelectedLine({ hasArrow: event.target.checked })}
-                    type="checkbox"
-                  />
-                  Стрелка на конце
-                </label>
-                <button className="constructor-secondary-button" onClick={addLinePoint} type="button">
-                  <Plus aria-hidden="true" size={17} />
-                  Добавить точку изгиба
-                </button>
-              </>
-            ) : (
-              <p className="constructor-empty-hint">Выберите элемент или линию, чтобы редактировать геометрию.</p>
-            )}
-
-            <button className="constructor-danger-button" disabled={!selected} onClick={removeSelected} type="button">
-              <Trash2 aria-hidden="true" size={17} />
-              Удалить выбранное
-            </button>
-            <button className="constructor-secondary-button" onClick={resetCanvas} type="button">
-              <RotateCcw aria-hidden="true" size={17} />
-              Вернуть пример
-            </button>
           </div>
         </aside>
         )}
 
         <section className="constructor-canvas-card" aria-label="Холст конструктора">
+          {isToolbarHidden && (
+            <button
+              className="constructor-toolbar-restore"
+              onClick={() => setIsToolbarHidden(false)}
+              type="button"
+            >
+              <PanelLeftOpen aria-hidden="true" size={16} />
+              Палитра
+            </button>
+          )}
           <div className="constructor-canvas-card__header">
             <div>
               <strong>Редактор схемы</strong>
-              <span>Точки линий прилипают к сетке и ближайшим узлам элементов.</span>
+              <span>
+                {placementTool
+                  ? 'Кликните по рабочей области, чтобы поставить выбранный элемент.'
+                  : schemeMessage}
+              </span>
             </div>
             <div className="constructor-canvas-controls">
               <span>{elements.length} элементов · {lines.length} линий · {Math.round(canvasZoom * 100)}%</span>
+              <input
+                accept="application/json"
+                className="constructor-import-input"
+                onChange={(event) => void importScheme(event.target.files?.[0])}
+                ref={importInputRef}
+                type="file"
+              />
+              <button
+                aria-label="Сохранить схему"
+                className="constructor-icon-button"
+                onClick={saveScheme}
+                title="Сохранить локально"
+                type="button"
+              >
+                <Save aria-hidden="true" size={18} />
+              </button>
+              <button
+                aria-label="Импортировать схему"
+                className="constructor-icon-button"
+                onClick={() => importInputRef.current?.click()}
+                title="Импорт JSON"
+                type="button"
+              >
+                <Upload aria-hidden="true" size={18} />
+              </button>
+              <button
+                aria-label="Экспортировать схему"
+                className="constructor-icon-button"
+                onClick={exportScheme}
+                title="Экспорт JSON"
+                type="button"
+              >
+                <Download aria-hidden="true" size={18} />
+              </button>
               <button
                 aria-label={isToolbarHidden ? 'Показать панель инструментов' : 'Скрыть панель инструментов'}
                 className="constructor-icon-button"
@@ -1291,93 +2101,201 @@ export function ConstructorPage() {
             </div>
           </div>
 
-          <svg
-            className="constructor-canvas"
-            onPointerLeave={() => setDragState(null)}
-            onPointerMove={handlePointerMove}
-            onPointerUp={() => setDragState(null)}
-            onWheel={handleCanvasWheel}
-            viewBox={canvasViewBox}
-          >
-            <defs>
-              <pattern height="24" id="constructor-grid" patternUnits="userSpaceOnUse" width="24">
-                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e5e7eb" strokeWidth="1" />
-              </pattern>
-              <marker
-                id="constructor-arrow"
-                markerHeight="10"
-                markerWidth="10"
-                orient="auto"
-                refX="8"
-                refY="5"
-                viewBox="0 0 10 10"
+          {!isTopToolsHidden && (
+            <div className="constructor-top-tools" aria-label="Основные элементы устройства">
+              {topTools.map((tool) => {
+                const Icon = tool.icon
+                const isActive = placementTool?.type === 'element' && placementTool.kind === tool.kind
+                const label = topToolShortLabels[tool.kind] ?? tool.label
+
+                return (
+                  <button
+                    className={`constructor-top-tool ${isActive ? 'constructor-top-tool--active' : ''}`}
+                    key={tool.kind}
+                    onClick={() => startElementPlacement(tool.kind)}
+                    type="button"
+                  >
+                    <Icon aria-hidden="true" size={16} />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
+              <button
+                className={`constructor-top-tool ${
+                  placementTool?.type === 'line' && !placementTool.withBend ? 'constructor-top-tool--active' : ''
+                }`}
+                onClick={() => startLinePlacement(true)}
+                type="button"
               >
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb" />
-              </marker>
-            </defs>
-            <rect fill="#f8fafc" height="200000" width="200000" x="-100000" y="-100000" />
-            <rect
-              className="constructor-canvas__pan-surface"
-              fill="url(#constructor-grid)"
-              height="200000"
-              onPointerDown={handleCanvasPointerDown}
-              width="200000"
-              x="-100000"
-              y="-100000"
-            />
+                <ArrowRight aria-hidden="true" size={16} />
+                <span>Линия</span>
+              </button>
+              <button
+                aria-label="Скрыть верхнюю панель элементов"
+                className="constructor-top-tools__hide"
+                onClick={() => setIsTopToolsHidden(true)}
+                title="Скрыть панель"
+                type="button"
+              >
+                <Minimize2 aria-hidden="true" size={16} />
+              </button>
+            </div>
+          )}
+          {isTopToolsHidden && (
+            <button
+              className="constructor-top-tools-restore"
+              onClick={() => setIsTopToolsHidden(false)}
+              type="button"
+            >
+              <PanelLeftOpen aria-hidden="true" size={16} />
+              Основные элементы
+            </button>
+          )}
 
-            {lines.map((line) => {
-              const isSelected = selected?.id === line.id && selected.type !== 'element'
+          <div className="constructor-canvas-workspace">
+            <svg
+              className="constructor-canvas"
+              onPointerLeave={() => setDragState(null)}
+              onPointerMove={handlePointerMove}
+              onPointerUp={() => setDragState(null)}
+              onWheel={handleCanvasWheel}
+              viewBox={canvasViewBox}
+            >
+              <defs>
+                <pattern height="24" id="constructor-grid" patternUnits="userSpaceOnUse" width="24">
+                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e5e7eb" strokeWidth="1" />
+                </pattern>
+                <marker
+                  id="constructor-arrow"
+                  markerHeight="10"
+                  markerWidth="10"
+                  orient="auto"
+                  refX="8"
+                  refY="5"
+                  viewBox="0 0 10 10"
+                >
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb" />
+                </marker>
+              </defs>
+              <rect fill="#f8fafc" height="200000" width="200000" x="-100000" y="-100000" />
+              <rect
+                className="constructor-canvas__pan-surface"
+                fill="url(#constructor-grid)"
+                height="200000"
+                onPointerDown={handleCanvasPointerDown}
+                width="200000"
+                x="-100000"
+                y="-100000"
+              />
 
-              return (
-                <g key={line.id}>
-                  <g onPointerDown={(event) => handleLinePointerDown(event, line)}>
-                    {renderLine(line, isSelected)}
+              {lines.map((line) => {
+                const isSelected = selected?.id === line.id && selected.type !== 'element'
+
+                return (
+                  <g key={line.id}>
+                    <g onPointerDown={(event) => handleLinePointerDown(event, line)}>
+                      {renderLine(line, isSelected)}
+                    </g>
+                    {isSelected &&
+                      line.points.map((point, index) => (
+                        <circle
+                          className="constructor-line-point constructor-line-point--handle"
+                          cx={point.x}
+                          cy={point.y}
+                          key={`${line.id}-handle-${index}`}
+                          onPointerDown={(event) => handleLinePointPointerDown(event, line, index)}
+                          r="7"
+                        />
+                      ))}
+                    {isSelected &&
+                      line.points.slice(0, -1).map((point, index) => {
+                        const nextPoint = line.points[index + 1]
+                        const x = (point.x + nextPoint.x) / 2
+                        const y = (point.y + nextPoint.y) / 2
+
+                        return (
+                          <g className="constructor-segment-control" key={`${line.id}-segment-${index}`}>
+                            <circle
+                              cx={x}
+                              cy={y}
+                              onPointerDown={(event) => addLinePointAtSegment(event, line, index)}
+                              r="8"
+                            />
+                            <text x={x} y={y + 4}>+</text>
+                          </g>
+                        )
+                      })}
                   </g>
-                  {isSelected &&
-                    line.points.map((point, index) => (
+                )
+              })}
+
+              {elements.map((element) => (
+                <g
+                  className="constructor-node"
+                  key={element.id}
+                  onPointerDown={(event) => handleElementPointerDown(event, element)}
+                  transform={`translate(${element.x} ${element.y}) rotate(${element.rotation}) scale(${element.scale})`}
+                >
+                  {renderElement(element, selected?.type === 'element' && selected.id === element.id)}
+                  {selected?.type === 'element' && selected.id === element.id && element.kind === 'voltage_bus' && (
+                    <>
                       <circle
-                        className="constructor-line-point constructor-line-point--handle"
-                        cx={point.x}
-                        cy={point.y}
-                        key={`${line.id}-handle-${index}`}
-                        onPointerDown={(event) => handleLinePointPointerDown(event, line, index)}
+                        className="constructor-resize-handle constructor-resize-handle--horizontal"
+                        cx={-getElementSize(element).width / 2}
+                        cy="4"
+                        onPointerDown={(event) => handleVoltageBusResizePointerDown(event, element, 'left')}
                         r="7"
                       />
-                    ))}
-                  {isSelected &&
-                    line.points.slice(0, -1).map((point, index) => {
-                      const nextPoint = line.points[index + 1]
-                      const x = (point.x + nextPoint.x) / 2
-                      const y = (point.y + nextPoint.y) / 2
-
-                      return (
-                        <g className="constructor-segment-control" key={`${line.id}-segment-${index}`}>
-                          <circle
-                            cx={x}
-                            cy={y}
-                            onPointerDown={(event) => addLinePointAtSegment(event, line, index)}
-                            r="8"
-                          />
-                          <text x={x} y={y + 4}>+</text>
-                        </g>
-                      )
-                    })}
+                      <circle
+                        className="constructor-resize-handle constructor-resize-handle--horizontal"
+                        cx={getElementSize(element).width / 2}
+                        cy="4"
+                        onPointerDown={(event) => handleVoltageBusResizePointerDown(event, element, 'right')}
+                        r="7"
+                      />
+                    </>
+                  )}
                 </g>
-              )
-            })}
+              ))}
+              {placementPreviewElement && (
+                <g
+                  className="constructor-placement-preview"
+                  transform={`translate(${placementPreviewElement.x} ${placementPreviewElement.y}) rotate(${placementPreviewElement.rotation}) scale(${placementPreviewElement.scale})`}
+                >
+                  {renderElement(placementPreviewElement, false)}
+                </g>
+              )}
+              {placementTool?.type === 'line' && placementPoint && (
+                <g className="constructor-placement-preview">
+                  <polyline
+                    fill="none"
+                    markerEnd={placementTool.hasArrow ? 'url(#constructor-arrow)' : undefined}
+                    points={
+                      placementTool.withBend
+                        ? `${placementPoint.x},${placementPoint.y} ${placementPoint.x + 120},${placementPoint.y} ${placementPoint.x + 120},${placementPoint.y - 90}`
+                        : `${placementPoint.x},${placementPoint.y} ${placementPoint.x + 180},${placementPoint.y}`
+                    }
+                    stroke={placementTool.hasArrow ? '#2563eb' : '#111827'}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="3"
+                  />
+                </g>
+              )}
+            </svg>
 
-            {elements.map((element) => (
-              <g
-                className="constructor-node"
-                key={element.id}
-                onPointerDown={(event) => handleElementPointerDown(event, element)}
-                transform={`translate(${element.x} ${element.y}) rotate(${element.rotation}) scale(${element.scale})`}
+            {!isPropertiesHidden && propertiesPanel}
+            {isPropertiesHidden && (
+              <button
+                className="constructor-properties-restore"
+                onClick={() => setIsPropertiesHidden(false)}
+                type="button"
               >
-                {renderElement(element, selected?.type === 'element' && selected.id === element.id)}
-              </g>
-            ))}
-          </svg>
+                <Move aria-hidden="true" size={16} />
+                Свойства
+              </button>
+            )}
+          </div>
         </section>
       </div>
     </>

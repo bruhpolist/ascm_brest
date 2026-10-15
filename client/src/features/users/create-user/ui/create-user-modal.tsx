@@ -1,5 +1,6 @@
 import { Eye, EyeOff, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type {
   SystemUser,
   SystemUserAccountStatus,
@@ -7,6 +8,7 @@ import type {
 } from '../../../../widgets/users-table/model/users'
 import { roleOptions as defaultRoleOptions } from '../../../../entities/role/model/roles'
 import { useModalPresence } from '../../../../shared/lib/use-modal-presence'
+import { CustomSelect } from '../../../../shared/ui/custom-select'
 
 type CreateUserModalProps = {
   isOpen: boolean
@@ -69,7 +71,7 @@ export function CreateUserModal({ isOpen, roleOptions = defaultRoleOptions, user
 
   const isEditMode = Boolean(user)
 
-  return (
+  return createPortal(
     <div
       className={isExiting ? 'modal-overlay modal-overlay--closing' : 'modal-overlay'}
       onMouseDown={onClose}
@@ -140,33 +142,21 @@ export function CreateUserModal({ isOpen, roleOptions = defaultRoleOptions, user
             />
           )}
 
-          <label className="grid gap-1.5 text-[14px] font-medium leading-5 text-[#111827]">
-            <span>Роль</span>
-            <select
-              className="h-10 rounded-md border border-[#e5e7eb] bg-white px-3 text-[14px] text-[#111827] outline-none"
-              defaultValue={user?.role}
-              name="role"
-            >
-              {roleOptions.map((role) => (
-                <option key={role}>{role}</option>
-              ))}
-            </select>
-          </label>
+          <CustomSelect
+            className="custom-select--modal"
+            defaultValue={user?.role ?? roleOptions[0]}
+            label="Роль"
+            name="role"
+            options={roleOptions.map((role) => ({ label: role, value: role }))}
+          />
 
-          <label className="grid gap-1.5 text-[14px] font-medium leading-5 text-[#111827]">
-            <span>Состояние аккаунта</span>
-            <select
-              className="h-10 rounded-md border border-[#e5e7eb] bg-white px-3 text-[14px] text-[#111827] outline-none"
-              defaultValue={user?.accountStatus}
-              name="status"
-            >
-              {statuses.map((status) => (
-                <option key={status.value} value={status.value}>
-                  {status.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CustomSelect
+            className="custom-select--modal"
+            defaultValue={user?.accountStatus ?? statuses[0].value}
+            label="Состояние аккаунта"
+            name="status"
+            options={statuses}
+          />
 
           {error ? <p className="m-0 text-[13px] leading-5 text-[#ff5c58]">{error}</p> : null}
 
@@ -188,7 +178,8 @@ export function CreateUserModal({ isOpen, roleOptions = defaultRoleOptions, user
           </div>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

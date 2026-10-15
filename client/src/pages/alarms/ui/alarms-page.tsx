@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Filter, Plus, RefreshCw, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronDown, ClipboardList, Filter, Plus, RefreshCw, Wrench, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../../../features/auth/model/use-auth'
 import { apiFetch, connectRealtime } from '../../../shared/api/http'
@@ -80,6 +81,14 @@ function canCloseAlarm(role?: string) {
 function withAvailableActions(alarm: SystemEvent, role?: string): SystemEvent {
   const actions = ['Перейти к устройству']
 
+  if (!alarm.serviceRequestId && alarm.status !== 'Закрыта' && canConfirmAlarm(role)) {
+    actions.push('Создать заявку')
+  }
+
+  if (!alarm.repairId && alarm.status !== 'Закрыта' && canCloseAlarm(role)) {
+    actions.push('Запланировать ремонт')
+  }
+
   if (alarm.status !== 'Закрыта' && alarm.status !== 'Принята' && canConfirmAlarm(role)) {
     actions.push('Подтвердить')
   }
@@ -91,15 +100,23 @@ function withAvailableActions(alarm: SystemEvent, role?: string): SystemEvent {
   return { ...alarm, actions }
 }
 
-function getDisplayActions(display: AlarmDisplayRow, role?: string) {
-  if (display.status === 'Закрыта') {
-    return []
-  }
-
+function getDisplayActions(display: AlarmDisplayRow, alarm: SystemEvent, role?: string) {
   const actions = ['К устройству']
+
+  if (display.status === 'Закрыта') {
+    return actions
+  }
 
   if (display.status === 'Активна' && canConfirmAlarm(role)) {
     actions.unshift('Принять')
+  }
+
+  if (!alarm.serviceRequestId && canConfirmAlarm(role)) {
+    actions.push('Заявка')
+  }
+
+  if (!alarm.repairId && canCloseAlarm(role)) {
+    actions.push('Ремонт')
   }
 
   if (canCloseAlarm(role)) {
@@ -112,7 +129,18 @@ function getDisplayActions(display: AlarmDisplayRow, role?: string) {
 function mapDisplayAction(action: string) {
   if (action === 'Принять') return 'Подтвердить'
   if (action === 'К устройству') return 'Перейти к устройству'
+  if (action === 'Заявка') return 'Создать заявку'
+  if (action === 'Ремонт') return 'Запланировать ремонт'
   return 'Закрыть'
+}
+
+function getAlarmProcessSteps(alarm: SystemEvent) {
+  return [
+    { done: true, label: 'Авария' },
+    { done: Boolean(alarm.serviceRequestId), label: 'Заявка' },
+    { done: Boolean(alarm.repairId), label: 'Ремонт' },
+    { done: alarm.status === 'Закрыта', label: 'Закрытие' },
+  ]
 }
 
 function getAlarmStatusTab(status: AlarmDisplayRow['status']): Exclude<AlarmStatusTab, 'all'> {
@@ -181,7 +209,8 @@ function AlarmMonitoringCard({
   showTimelineExpanded: boolean
 }) {
   const icon = display.accent === 'red' ? criticalIcon : display.accent === 'yellow' ? warningIcon : infoIcon
-  const actions = getDisplayActions(display, role)
+  const actions = getDisplayActions(display, event, role)
+  const processSteps = getAlarmProcessSteps(event)
 
   return (
     <article className={`alarm-monitoring-card alarm-monitoring-card--${display.accent}`} style={{ animationDelay: `${Math.min(animationIndex * 35, 210)}ms` }}>
@@ -205,17 +234,27 @@ function AlarmMonitoringCard({
         <h3>{display.title}</h3>
         <p>{display.description}</p>
         {display.acceptedBy ? <p className="alarm-monitoring-card__accepted">{display.acceptedBy}</p> : null}
+        <div className="alarm-process-strip" aria-label="Процесс обработки аварии">
+          {processSteps.map((step, index) => (
+            <span className={step.done ? 'is-done' : ''} key={step.label}>
+              <b>{index + 1}</b>
+              {step.label}
+            </span>
+          ))}
+        </div>
 
         {(actions.length > 0 || event.timeline?.length) ? (
           <div className="alarm-monitoring-card__actions">
             {actions.map((action) => (
               <button
-                className={`alarm-monitoring-card__button alarm-monitoring-card__button--${action === 'Принять' ? 'primary' : action.includes('Закрыть') ? 'danger' : 'secondary'}`}
+                className={`alarm-monitoring-card__button alarm-monitoring-card__button--${action === 'Принять' || action === 'Заявка' ? 'primary' : action.includes('Закрыть') ? 'danger' : 'secondary'}`}
                 disabled={isActionPending}
                 key={action}
                 onClick={() => onAction(event, mapDisplayAction(action))}
                 type="button"
               >
+                {action === 'Заявка' ? <ClipboardList aria-hidden="true" size={15} /> : null}
+                {action === 'Ремонт' ? <Wrench aria-hidden="true" size={15} /> : null}
                 {action}
               </button>
             ))}
@@ -287,7 +326,7 @@ function AddAlarmModal({
             <span>Устройство</span>
             <input
               onChange={(event) => onChange('deviceValue', event.target.value)}
-              placeholder="ПС-05"
+              placeholder="ТП №5"
               value={form.deviceValue}
             />
           </label>
@@ -333,6 +372,7 @@ function AddAlarmModal({
 
 export function AlarmsPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [alarms, setAlarms] = useState<SystemEvent[]>([])
   const [error, setError] = useState('')
   const [isLoading, setLoading] = useState(true)
@@ -357,13 +397,13 @@ export function AlarmsPage() {
     medium: 0,
   })
 
-  const loadAlarms = useCallback(() => {
+  const loadAlarms = useCallback((requestedPage = currentPage) => {
     setLoading(true)
     setError('')
 
     const params = new URLSearchParams({
       limit: String(alarmsPageLimit),
-      page: String(currentPage),
+      page: String(requestedPage),
     })
 
     if (activeStatusTab !== 'all') {
@@ -379,7 +419,7 @@ export function AlarmsPage() {
         setAlarms(response.items)
         setPagination({ count: response.count, pages: response.pages })
         setSummary(response.summary)
-        if (currentPage > response.pages) {
+        if (requestedPage > response.pages) {
           setCurrentPage(response.pages)
         }
       })
@@ -446,25 +486,6 @@ export function AlarmsPage() {
     oscillator.addEventListener('ended', () => void context.close())
   }, [alarms, settings.alarmsCriticalSound])
 
-  const userFullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ')
-  const [userLastName = '', userFirstName = '', userMiddleName = ''] = userFullName.trim().split(/\s+/)
-  const userShortName = [userLastName, `${userFirstName ? `${userFirstName[0]}.` : ''}${userMiddleName ? `${userMiddleName[0]}.` : ''}`].filter(Boolean).join(' ')
-  const isInShift = useMemo(() => {
-    const now = new Date()
-    const day = now.getDay() === 0 ? 7 : now.getDay()
-    if (!settings.workDays.includes(day)) return false
-
-    const [startHours = 0, startMinutes = 0] = settings.shiftStart.split(':').map(Number)
-    const [endHours = 0, endMinutes = 0] = settings.shiftEnd.split(':').map(Number)
-    const currentMinutes = now.getHours() * 60 + now.getMinutes()
-    const startTotal = startHours * 60 + startMinutes
-    const endTotal = endHours * 60 + endMinutes
-
-    return startTotal <= endTotal
-      ? currentMinutes >= startTotal && currentMinutes <= endTotal
-      : currentMinutes >= startTotal || currentMinutes <= endTotal
-  }, [settings.shiftEnd, settings.shiftStart, settings.workDays])
-
   const preparedAlarms = useMemo(
     () => alarms.map((alarm) => withAvailableActions(alarm, user?.position)),
     [alarms, user?.position],
@@ -482,10 +503,8 @@ export function AlarmsPage() {
     () => displayAlarms.filter(({ display }) => {
       const matchesStatus = activeStatusTab === 'all' || getAlarmStatusTab(display.status) === activeStatusTab
       const matchesPriority = priorityFilter === 'all' || display.priority === priorityFilter
-      const matchesShiftPriority = !isInShift || settings.shiftEventPriorities.includes(display.priority)
-      const matchesMine = !isInShift || !settings.shiftOnlyMyAlarms || Boolean(display.acceptedBy && [userFullName, userShortName].some((name) => display.acceptedBy?.includes(name)))
 
-      return matchesStatus && matchesPriority && matchesShiftPriority && matchesMine
+      return matchesStatus && matchesPriority
     }).sort((left, right) => {
       if (settings.alarmsDefaultSort === 'time') {
         return new Date(right.alarm.occurredAt ?? 0).getTime() - new Date(left.alarm.occurredAt ?? 0).getTime()
@@ -499,12 +518,70 @@ export function AlarmsPage() {
       const priorityOrder = { Критичная: 0, Высокая: 1, Средняя: 2, Низкая: 3 }
       return priorityOrder[left.display.priority] - priorityOrder[right.display.priority]
     }),
-    [activeStatusTab, displayAlarms, isInShift, priorityFilter, settings.alarmsDefaultSort, settings.shiftEventPriorities, settings.shiftOnlyMyAlarms, userFullName, userShortName],
+    [activeStatusTab, displayAlarms, priorityFilter, settings.alarmsDefaultSort],
   )
 
   const selectedPriorityLabel = alarmPriorityOptions.find((option) => option.id === priorityFilter)?.label ?? 'Все приоритеты'
   async function handleAction(alarm: SystemEvent, action: string) {
     if (action === 'Перейти к устройству') {
+      const deviceTarget = alarm.deviceId ?? alarm.deviceValue
+      if (!deviceTarget) {
+        setError('У аварии не указано устройство')
+        return
+      }
+      navigate(`/devices/${encodeURIComponent(deviceTarget)}`)
+      return
+    }
+
+    if (action === 'Создать заявку') {
+      setPendingAlarmId(alarm.id)
+      setError('')
+      try {
+        const request = await apiFetch<{ id: string }>(`/alarms/${alarm.id}/service-request`, { method: 'POST' })
+        await loadAlarms()
+        navigate(`/requests?requestId=${request.id}`)
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'Не удалось создать заявку из аварии')
+      } finally {
+        setPendingAlarmId('')
+      }
+      return
+    }
+
+    if (action === 'Запланировать ремонт') {
+      setPendingAlarmId(alarm.id)
+      setError('')
+      try {
+        const request = alarm.serviceRequestId
+          ? { id: alarm.serviceRequestId }
+          : await apiFetch<{ id: string }>(`/alarms/${alarm.id}/service-request`, { method: 'POST' })
+        const tomorrow = new Date()
+        tomorrow.setDate(tomorrow.getDate() + 1)
+        const date = tomorrow.toISOString().slice(0, 10)
+        const repair = await apiFetch<{ id: string }>('/repairs', {
+          method: 'POST',
+          json: {
+            alarmId: alarm.id,
+            deviceId: alarm.deviceId ?? null,
+            equipment: alarm.deviceValue ?? alarm.title,
+            impact: 'Отключение локального участка на время работ',
+            priority: alarm.priority === 'Критичная' ? 'Критический' : alarm.priority === 'Высокая' ? 'Высокий' : 'Средний',
+            reason: alarm.parameterLine ?? alarm.description,
+            repairType: 'Аварийный',
+            serviceRequestId: request.id,
+            status: 'planned',
+            substation: alarm.deviceValue ?? 'Объект мониторинга',
+            date,
+            time: '02:00-06:00',
+          },
+        })
+        await loadAlarms()
+        navigate(`/statistics?tab=repairs&repairId=${repair.id}`)
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'Не удалось запланировать ремонт')
+      } finally {
+        setPendingAlarmId('')
+      }
       return
     }
 
@@ -542,7 +619,8 @@ export function AlarmsPage() {
       })
       setAlarmForm(emptyAlarmForm)
       setAddModalOpen(false)
-      await loadAlarms()
+      setCurrentPage(1)
+      await loadAlarms(1)
     } catch (requestError) {
       setAlarmFormError(requestError instanceof Error ? requestError.message : 'Не удалось добавить аварию')
     } finally {

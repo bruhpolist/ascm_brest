@@ -122,15 +122,59 @@ function getRiskFactors(equipment?: RiskEquipment[], factors?: RisksChartsProps[
 }
 
 export function RisksCharts({ distribution, equipment, factors }: RisksChartsProps) {
+  return (
+    <div className="risks-charts-grid">
+      <RiskDistributionChart distribution={distribution} equipment={equipment} />
+      <RiskFactorsChart equipment={equipment} factors={factors} />
+    </div>
+  )
+}
+
+export function RiskDistributionChart({ distribution, equipment }: Pick<RisksChartsProps, 'distribution' | 'equipment'>) {
   const preparedDistribution = useMemo(
     () => getRiskDistribution(equipment, distribution),
     [distribution, equipment],
   )
+  const maxDistributionValue = Math.max(4, ...preparedDistribution.map((item) => item.value))
+
+  return (
+    <section className="risks-chart-card risks-chart-card--distribution">
+      <h2>Распределение рисков</h2>
+      <div className="risk-distribution-chart" aria-label="Распределение рисков">
+        <div className="risk-distribution-chart__rows">
+          {preparedDistribution.map((item) => (
+            <div className="risk-distribution-chart__row" key={item.label}>
+              <span className="risk-distribution-chart__label">{item.label}</span>
+              <div className="risk-distribution-chart__track">
+                <span
+                  className="risk-distribution-chart__bar"
+                  style={{ backgroundColor: item.color, width: `${(item.value / maxDistributionValue) * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="risk-distribution-chart__axis">
+          <span>0</span>
+          <span>{Math.round(maxDistributionValue / 4)}</span>
+          <span>{Math.round(maxDistributionValue / 2)}</span>
+          <span>{Math.round(maxDistributionValue * 0.75)}</span>
+          <span>{maxDistributionValue}</span>
+        </div>
+      </div>
+      <div className="risks-chart-card__notes">
+        <p>{equipment?.length ?? 50} единиц оборудования под мониторингом</p>
+        <p><span>{preparedDistribution.find((item) => item.label === 'Критический')?.value ?? 0} критичных</span> требуют срочных действий</p>
+      </div>
+    </section>
+  )
+}
+
+export function RiskFactorsChart({ equipment, factors }: Pick<RisksChartsProps, 'equipment' | 'factors'>) {
   const preparedFactors = useMemo(
     () => getRiskFactors(equipment, factors),
     [equipment, factors],
   )
-  const maxDistributionValue = Math.max(4, ...preparedDistribution.map((item) => item.value))
   const radarData = useMemo<ChartData<'radar'>>(() => ({
     datasets: [
       {
@@ -149,43 +193,11 @@ export function RisksCharts({ distribution, equipment, factors }: RisksChartsPro
   }), [preparedFactors])
 
   return (
-    <div className="risks-charts-grid">
-      <section className="risks-chart-card risks-chart-card--distribution">
-        <h2>Распределение рисков</h2>
-        <div className="risk-distribution-chart" aria-label="Распределение рисков">
-          <div className="risk-distribution-chart__rows">
-            {preparedDistribution.map((item) => (
-              <div className="risk-distribution-chart__row" key={item.label}>
-                <span className="risk-distribution-chart__label">{item.label}</span>
-                <div className="risk-distribution-chart__track">
-                  <span
-                    className="risk-distribution-chart__bar"
-                    style={{ backgroundColor: item.color, width: `${(item.value / maxDistributionValue) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="risk-distribution-chart__axis">
-            <span>0</span>
-            <span>{Math.round(maxDistributionValue / 4)}</span>
-            <span>{Math.round(maxDistributionValue / 2)}</span>
-            <span>{Math.round(maxDistributionValue * 0.75)}</span>
-            <span>{maxDistributionValue}</span>
-          </div>
-        </div>
-        <div className="risks-chart-card__notes">
-          <p>{equipment?.length ?? 50} единиц оборудования под мониторингом</p>
-          <p><span>{preparedDistribution.find((item) => item.label === 'Критический')?.value ?? 0} критичных</span> требуют срочных действий</p>
-        </div>
-      </section>
-
-      <section className="risks-chart-card risks-chart-card--factors">
-        <h2>Факторы риска (по степени влияния)</h2>
-        <div className="risks-chart-card__canvas">
-          <Radar data={radarData} options={radarOptions} />
-        </div>
-      </section>
-    </div>
+    <section className="risks-chart-card risks-chart-card--factors">
+      <h2>Факторы риска (по степени влияния)</h2>
+      <div className="risks-chart-card__canvas">
+        <Radar data={radarData} options={radarOptions} />
+      </div>
+    </section>
   )
 }

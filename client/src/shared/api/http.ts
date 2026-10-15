@@ -29,7 +29,10 @@ export type RealtimeEvent =
   | { type: 'logs:changed'; scope?: 'auth' | 'audit' }
   | { type: 'system-events:changed' }
   | { type: 'repairs:changed' }
+  | { type: 'service-requests:changed' }
   | { type: 'warnings:changed' }
+  | { type: 'analytics-settings:changed' }
+  | { type: 'statistics-ai-analysis:changed' }
   | {
       type: 'notifications:new'
       notification: {

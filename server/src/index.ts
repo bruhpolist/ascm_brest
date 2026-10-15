@@ -3,10 +3,10 @@ import cors from 'cors'
 import express from 'express'
 import { config } from './config.js'
 import { checkDatabaseConnection, db } from './db.js'
+import { runMigrations } from './migrations.js'
 import { registerOpenApi } from './openapi.js'
 import { initRealtime } from './realtime.js'
 import { apiRouter } from './routes.js'
-import { initDatabase } from './schema.js'
 import { registerPlatformModules, startPlatformModuleWorkers } from './modules/index.js'
 
 const app = express()
@@ -40,11 +40,17 @@ app.use((error: unknown, _req: express.Request, res: express.Response, _next: ex
 
 async function bootstrap() {
   await checkDatabaseConnection()
-  await initDatabase()
+  await runMigrations()
   startPlatformModuleWorkers()
 
-  server.listen(config.port, () => {
-    console.log(`API запущен на http://localhost:${config.port}`)
+  await new Promise<void>((resolve, reject) => {
+    const handleListenError = (error: NodeJS.ErrnoException) => reject(error)
+    server.once('error', handleListenError)
+    server.listen(config.port, () => {
+      server.off('error', handleListenError)
+      console.log(`API запущен на http://localhost:${config.port}`)
+      resolve()
+    })
   })
 }
 
@@ -54,6 +60,10 @@ process.on('SIGINT', async () => {
 })
 
 bootstrap().catch((error) => {
+  if ((error as NodeJS.ErrnoException)?.code === 'EADDRINUSE') {
+    console.error(`Порт ${config.port} уже занят. API, вероятно, уже запущен в другом процессе.`)
+    process.exit(1)
+  }
   console.error('Не удалось запустить API')
   console.error(error)
   process.exit(1)

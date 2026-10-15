@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Конфигурации - тестовый прототип</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="page__header">
+        <h1>Конфигурации</h1>
+        <p>Настройки метрик для расчета статистики, рисков, телеметрии и прогноза</p>
+      </header>
+
+      <nav class="mode-tabs" aria-label="Раздел конфигураций">
+        <button class="mode-tabs__button mode-tabs__button--active" data-mode="thresholds" type="button">Пороговые значения</button>
+        <button class="mode-tabs__button" data-mode="daily" type="button">Ежедневная отчетность</button>
+      </nav>
+
+      <section class="thresholds-view" data-view="thresholds">
+        <nav class="settings-tabs" aria-label="Тип настроек статистики">
+          <button class="settings-tabs__button settings-tabs__button--active" data-threshold-tab="devices" type="button">Устройства</button>
+          <button class="settings-tabs__button" data-threshold-tab="substations" type="button">Подстанции</button>
+        </nav>
+
+        <div class="metrics-grid" id="metricsGrid"></div>
+      </section>
+
+      <section class="daily-view is-hidden" data-view="daily" aria-label="Ежедневная отчетность по устройствам">
+        <header class="daily-head">
+          <div>
+            <span>Диспетчерская смена</span>
+            <h2>Ввод данных по устройствам</h2>
+            <p>В конце рабочего дня заполните фактические параметры устройств. Эти данные сохраняются как основа для статистики и сравнения с порогами.</p>
+          </div>
+          <label>
+            <span>Дата отчета</span>
+            <input id="reportDate" type="date" />
+          </label>
+        </header>
+
+        <div class="report-summary">
+          <article>
+            <span>Устройств в отчете</span>
+            <strong id="totalRows">0</strong>
+          </article>
+          <article>
+            <span>Заполнено</span>
+            <strong id="filledRows">0</strong>
+          </article>
+          <article>
+            <span>Критические отклонения</span>
+            <strong id="criticalRows">0</strong>
+          </article>
+        </div>
+
+        <nav class="substation-tabs" id="substationTabs" aria-label="Подстанции отчетности"></nav>
+
+        <div class="report-table-wrap">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Устройство</th>
+                <th>Тип</th>
+                <th>Темп., °C</th>
+                <th>Напр., В</th>
+                <th>Ток, А</th>
+                <th>Мощн., МВт</th>
+              </tr>
+            </thead>
+            <tbody id="reportRows"></tbody>
+          </table>
+        </div>
+
+        <div class="daily-actions">
+          <button id="saveReport" type="button">Сохранить отчет за день</button>
+        </div>
+      </section>
+
+      <section class="backup" aria-label="Резервирование">
+        <div class="backup__head">
+          <div>
+            <span>Резервирование</span>
+            <h2>Резервные копии и восстановление</h2>
+            <p>Снимок БД, схем конструктора, настроек и журнала аварий сохраняется в папку reserves.</p>
+          </div>
+          <strong>Ожидает копию</strong>
+        </div>
+
+        <div class="backup__grid">
+          <article>
+            <span>Последняя копия</span>
+            <strong>Копий пока нет</strong>
+            <p>Создайте первую резервную копию вручную</p>
+          </article>
+          <article>
+            <span>Расписание</span>
+            <strong>Ежедневно в 03:00</strong>
+            <p>Хранение: 14 ежедневных и 4 недельных снимка</p>
+          </article>
+          <article>
+            <span>Хранилище</span>
+            <strong>Папка reserves</strong>
+            <p>Путь будет определен после запроса к серверу</p>
+          </article>
+        </div>
+
+        <div class="backup__actions">
+          <button type="button">Создать копию сейчас</button>
+          <button type="button" disabled>Проверить восстановление</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>

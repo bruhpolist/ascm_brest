@@ -45,6 +45,7 @@ type DailyReportRow = {
   deviceStatus: string
   deviceType: string
   inventoryNumber: string
+  metrics: Record<string, number | string | boolean | null>
   power: number | null
   substationCode: string
   substationName: string
@@ -905,6 +906,7 @@ async function getAnalysisInput(referenceDate?: string | Date) {
     deviceStatus: string
     deviceType: string
     inventoryNumber: string
+    metrics: Record<string, unknown> | null
     power: string | null
     reportDate: string
     substationCode: string
@@ -925,7 +927,8 @@ async function getAnalysisInput(referenceDate?: string | Date) {
       drr.temperature::text as temperature,
       drr.voltage::text as voltage,
       drr.current_value::text as current,
-      drr.power::text as power
+      drr.power::text as power,
+      drr.metrics as metrics
     from daily_reports dr
     join daily_report_rows drr on drr.report_id = dr.id
     where dr.report_date >= coalesce($1::date, current_date) - interval '29 days'
@@ -949,6 +952,7 @@ async function getAnalysisInput(referenceDate?: string | Date) {
       deviceStatus: row.deviceStatus,
       deviceType: row.deviceType,
       inventoryNumber: row.inventoryNumber,
+      metrics: normalizeReportMetrics(row.metrics),
       power: row.power == null ? null : Number(row.power),
       substationCode: row.substationCode,
       substationName: row.substationName,
@@ -995,6 +999,25 @@ async function getAnalysisInput(referenceDate?: string | Date) {
     thresholds: thresholdsResult.rows,
     warnings: warningsResult.rows,
   }
+}
+
+function normalizeReportMetrics(metrics: unknown): Record<string, number | string | boolean | null> {
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) return {}
+
+  return Object.fromEntries(
+    Object.entries(metrics as Record<string, unknown>)
+      .filter(([key]) => key.trim().length > 0)
+      .map(([key, value]) => {
+        if (value == null || typeof value === 'number' || typeof value === 'boolean') return [key, value]
+        if (typeof value === 'string') {
+          const trimmed = value.trim()
+          const normalizedNumber = Number(trimmed.replace(',', '.'))
+          return [key, trimmed !== '' && Number.isFinite(normalizedNumber) ? normalizedNumber : trimmed]
+        }
+
+        return [key, String(value)]
+      }),
+  )
 }
 
 async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRouterAttempt) {

@@ -57,6 +57,7 @@ export type SecuritySettings = {
   failedAttemptsLimit: number
   lockoutDurationMinutes: number
   ipWhitelistEnabled: boolean
+  allowedIpAddresses: string[]
 }
 
 export const defaultSecuritySettings: SecuritySettings = {
@@ -75,6 +76,7 @@ export const defaultSecuritySettings: SecuritySettings = {
   failedAttemptsLimit: 5,
   lockoutDurationMinutes: 15,
   ipWhitelistEnabled: false,
+  allowedIpAddresses: [],
 }
 
 export function getSecuritySettingCards(settings: SecuritySettings): SecuritySettingCard[] {
@@ -155,6 +157,14 @@ export function getSecuritySettingCards(settings: SecuritySettings): SecuritySet
         label: 'Белый список IP',
         description: 'Разрешить только указанные адреса',
         enabled: settings.ipWhitelistEnabled,
+      },
+      {
+        type: 'text',
+        key: 'allowedIpAddresses',
+        label: 'Разрешенные IP',
+        description: 'Через запятую: 127.0.0.1, 192.168.1.*, 10.0.0.0/8',
+        placeholder: '127.0.0.1, 192.168.1.*',
+        value: (settings.allowedIpAddresses ?? []).join(', '),
       },
     ],
   },

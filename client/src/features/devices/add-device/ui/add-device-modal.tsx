@@ -1,6 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Modal } from '../../../../shared/ui/modal'
-import type { ManagedDevice } from '../../../../widgets/devices-management/model/devices'
+import { CustomSelect, type CustomSelectOption } from '../../../../shared/ui/custom-select'
+import {
+  deviceProtocolOptions,
+  type ManagedDevice,
+} from '../../../../widgets/devices-management/model/devices'
 
 type AddDeviceModalProps = {
   isOpen: boolean
@@ -16,7 +20,7 @@ const emptyForm: AddDeviceForm = {
   lastActivity: '',
   physicalAddress: '',
   port: '',
-  protocol: 'Modbus TCP',
+  protocol: 'Modbus RTU',
   substationName: '',
 }
 
@@ -61,34 +65,10 @@ function TextField({
   )
 }
 
-function SelectField<TValue extends string>({
-  label,
-  onChange,
-  options,
-  value,
-}: {
-  label: string
-  options: Array<{ label: string; value: TValue }>
-  value: TValue
-  onChange: (value: TValue) => void
-}) {
-  return (
-    <label className="flex flex-col gap-[8px] text-[14px] font-medium leading-[20px] text-[#1f2937]">
-      {label}
-      <select
-        className="h-[40px] rounded-[10px] border border-[#d9dde3] bg-white px-[12px] text-[14px] font-normal leading-[20px] text-[#001221] outline-none transition focus:border-[#222020]"
-        value={value}
-        onChange={(event) => onChange(event.target.value as TValue)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
+const availabilityOptions: Array<CustomSelectOption<AddDeviceForm['availability']>> = [
+  { label: 'Онлайн', value: 'online' },
+  { label: 'Офлайн', value: 'offline' },
+]
 
 export function AddDeviceModal({ isOpen, onClose, onSubmit }: AddDeviceModalProps) {
   const [form, setForm] = useState<AddDeviceForm>(() => ({
@@ -135,8 +115,8 @@ export function AddDeviceModal({ isOpen, onClose, onSubmit }: AddDeviceModalProp
       <form className="flex flex-col gap-[20px] p-[24px]" onSubmit={handleSubmit}>
         <div className="grid grid-cols-2 gap-[16px] max-[640px]:grid-cols-1">
           <TextField
-            label="Название подстанции"
-            placeholder="ПС-30"
+            label="Название объекта"
+            placeholder="ТП №1 · МВ 1"
             value={form.substationName}
             onChange={(value) => updateField('substationName', value)}
           />
@@ -158,23 +138,17 @@ export function AddDeviceModal({ isOpen, onClose, onSubmit }: AddDeviceModalProp
             value={form.port}
             onChange={(value) => updateField('port', value)}
           />
-          <SelectField
+          <CustomSelect
             label="Протокол"
-            options={[
-              { label: 'Modbus TCP', value: 'Modbus TCP' },
-              { label: 'МЭК-104', value: 'МЭК-104' },
-            ]}
-            value={form.protocol}
             onChange={(value) => updateField('protocol', value)}
+            options={deviceProtocolOptions}
+            value={form.protocol}
           />
-          <SelectField
+          <CustomSelect
             label="Статус доступности"
-            options={[
-              { label: 'Онлайн', value: 'online' },
-              { label: 'Офлайн', value: 'offline' },
-            ]}
-            value={form.availability}
             onChange={(value) => updateField('availability', value)}
+            options={availabilityOptions}
+            value={form.availability}
           />
           <div className="col-span-2 max-[640px]:col-span-1">
             <TextField

@@ -16,7 +16,10 @@ type RealtimeEvent =
   | { type: 'logs:changed'; scope?: 'auth' | 'audit' }
   | { type: 'system-events:changed' }
   | { type: 'repairs:changed' }
+  | { type: 'service-requests:changed' }
   | { type: 'warnings:changed' }
+  | { type: 'analytics-settings:changed' }
+  | { type: 'statistics-ai-analysis:changed' }
   | {
       type: 'notifications:new'
       notification: {
@@ -90,6 +93,12 @@ function removeUserClient(userId: string | null, socket: WebSocket) {
 
 export function initRealtime(server: http.Server) {
   const wss = new WebSocketServer({ server, path: '/ws' })
+
+  wss.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EADDRINUSE') {
+      console.error('Ошибка WebSocket-сервера', error)
+    }
+  })
 
   wss.on('connection', async (socket, request) => {
     const userId = await getSocketUserId(request.headers.cookie).catch(() => null)

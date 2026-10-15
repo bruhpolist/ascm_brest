@@ -4,7 +4,7 @@ import { SecuritySwitch } from './security-switch'
 
 type SecuritySettingCardProps = {
   card: SecuritySettingCardData
-  onChange: (key: keyof SecuritySettings, value: boolean | number | string) => void
+  onChange: (key: keyof SecuritySettings, value: boolean | number | string | string[]) => void
 }
 
 export function SecuritySettingCard({ card, onChange }: SecuritySettingCardProps) {

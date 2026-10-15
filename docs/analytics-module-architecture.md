@@ -15,12 +15,14 @@ ExtBel IoT Platform is treated as a host platform with separately integrated mod
 
 ## Server boundary
 
+- `server/src/modules/analytics/index.ts` is the backend entrypoint for ExtBel Analytics. It exposes the service manifest, registers HTTP routers and starts module workers.
 - `server/src/modules/analytics/router.ts` owns the `/api/analytics/*` namespace.
 - AI analysis services and the scheduler live inside `server/src/modules/analytics`.
 - `server/src/modules/index.ts` is the single server integration point for registering module routers and starting module workers.
 - AI analysis endpoints are exposed through `/api/analytics/ai-analysis/latest` and `/api/analytics/ai-analysis/run`.
 - The old `/api/statistics/ai-analysis/*` endpoints remain available while clients migrate.
 - `analytics_module_settings` stores module configuration as JSONB. This allows project-specific page and widget layouts without schema churn.
+- The module still runs in the host API process, but it is microservice-ready: routes, workers, storage ownership and realtime events are declared in the Analytics service manifest.
 
 ## Integration model
 
@@ -28,6 +30,11 @@ ExtBel IoT Platform is treated as a host platform with separately integrated mod
 - Industry presets currently cover `energy` and `water`.
 - Widget/page configuration is intentionally data-driven so a super admin can select only the blocks needed for a customer system.
 - Shared operational entities such as repairs, warnings and telemetry can later be moved behind adapter interfaces when Analytics is deployed as a standalone microservice.
+
+## Developer docs
+
+- `client/src/modules/analytics/readme.md` describes frontend/backend ownership, API, data sources and integration rules.
+- `client/src/modules/analytics/AI_AGENT.md` is a handoff guide for the next AI agent: file map, data models, AI pipeline and safe-change rules.
 
 ## Next extraction steps
 

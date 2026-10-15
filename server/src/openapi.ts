@@ -37,8 +37,10 @@ export const openApiDocument = {
     { name: 'Warnings', description: 'Предупреждения и рекомендации: чтение и изменение активности' },
     { name: 'Alarms', description: 'Аварии: чтение, создание и жизненный цикл' },
     { name: 'Directories', description: 'Справочные данные подстанций, устройств и геоданных' },
-    { name: 'Statistics', description: 'Погода и аналитические данные для раздела статистики' },
+    { name: 'Analytics', description: 'ExtBel Analytics: настройки модуля, страницы, виджеты и ИИ-анализ' },
+    { name: 'Statistics', description: 'Legacy-совместимость и погодные данные для аналитики' },
     { name: 'Configuration', description: 'Необходимые данные для интеграции' },
+    { name: 'Reserves', description: 'Резервные копии, категории данных и проверка восстановления' },
     { name: 'Logs', description: 'Журналы авторизации и аудита. Требуется роль Администратор' },
   ],
   paths: {
@@ -179,9 +181,29 @@ export const openApiDocument = {
       get: {
         tags: ['Profile'],
         summary: 'Получить ленту уведомлений текущего пользователя',
+        description:
+          'Возвращает события для центра уведомлений в шапке и умной ленты ЛК. Поддерживает фильтрацию по доменной группе и статусу прочтения. Новые события также доставляются через WebSocket `notifications:new`.',
         security: [{ cookieAuth: [] }],
         parameters: [
-          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 30, default: 10 } },
+          {
+            name: 'limit',
+            in: 'query',
+            description: 'Максимальное количество событий в ответе. Сервер ограничивает значение диапазоном 1-50.',
+            schema: { type: 'integer', minimum: 1, maximum: 50, default: 10 },
+          },
+          {
+            name: 'type',
+            in: 'query',
+            description:
+              '`alarms` выбирает типы `alarm_*`, `repairs` - `repair_*`, `devices` - аудит устройств, `system` - системные уведомления.',
+            schema: { type: 'string', enum: ['all', 'alarms', 'repairs', 'devices', 'system'], default: 'all' },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            description: 'Фильтр состояния прочтения уведомления.',
+            schema: { type: 'string', enum: ['all', 'unread', 'read'], default: 'all' },
+          },
         ],
         responses: { 200: json(ref('ProfileNotificationsResponse')), 401: json(ref('ErrorResponse')) },
       },
@@ -190,7 +212,22 @@ export const openApiDocument = {
       post: {
         tags: ['Profile'],
         summary: 'Отметить уведомления текущего пользователя прочитанными',
+        description:
+          'Используется действием `Прочитать все` в центре событий. Возвращает актуальный счетчик непрочитанных уведомлений.',
         security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('UnreadCountResponse')), 401: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/profile/notifications/{id}/read': {
+      post: {
+        tags: ['Profile'],
+        summary: 'Отметить одно уведомление текущего пользователя прочитанным',
+        description:
+          'Используется при просмотре уведомления: наведение, фокус или переход к связанному объекту переводят событие из `unread` в `read`.',
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
         responses: { 200: json(ref('UnreadCountResponse')), 401: json(ref('ErrorResponse')) },
       },
     },
@@ -465,6 +502,75 @@ export const openApiDocument = {
         responses: { 200: json(ref('WeatherResponse')), 502: json(ref('ErrorResponse')) },
       },
     },
+    '/api/analytics/settings': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Получить настройки модуля Analytics',
+        description:
+          'Возвращает отраслевую сборку, видимые табы и конфигурацию страниц с выбранными виджетами.',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('AnalyticsModuleSettings')), 401: json(ref('ErrorResponse')) },
+      },
+      put: {
+        tags: ['Analytics'],
+        summary: 'Сохранить настройки модуля Analytics',
+        description:
+          'Требуется роль Администратор. Сервер нормализует industry, tabs, page ids и список widgetIds перед сохранением в analytics_module_settings.',
+        security: [{ cookieAuth: [] }],
+        requestBody: json(ref('AnalyticsModuleSettings')),
+        responses: {
+          200: json(ref('AnalyticsModuleSettings')),
+          400: json(ref('ErrorResponse')),
+          401: json(ref('ErrorResponse')),
+        },
+      },
+    },
+    '/api/analytics/ai-analysis/latest': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Получить последний snapshot ИИ-анализа',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('AnalyticsAiAnalysisRecord')), 401: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/analytics/ai-analysis/run': {
+      post: {
+        tags: ['Analytics'],
+        summary: 'Запустить ИИ-анализ вручную',
+        description:
+          'Требуется роль Администратор. Анализирует daily reports, warnings, repairs и forecast baseline. При ошибке OpenRouter может вернуть fallback snapshot.',
+        security: [{ cookieAuth: [] }],
+        responses: {
+          200: json(ref('AnalyticsAiAnalysisRecord')),
+          401: json(ref('ErrorResponse')),
+          502: json(ref('AnalyticsAiAnalysisErrorResponse')),
+        },
+      },
+    },
+    '/api/statistics/ai-analysis/latest': {
+      get: {
+        deprecated: true,
+        tags: ['Statistics'],
+        summary: 'Legacy alias: последний snapshot ИИ-анализа',
+        description: 'Используйте `GET /api/analytics/ai-analysis/latest`.',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('AnalyticsAiAnalysisRecord')), 401: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/statistics/ai-analysis/run': {
+      post: {
+        deprecated: true,
+        tags: ['Statistics'],
+        summary: 'Legacy alias: запуск ИИ-анализа',
+        description: 'Используйте `POST /api/analytics/ai-analysis/run`.',
+        security: [{ cookieAuth: [] }],
+        responses: {
+          200: json(ref('AnalyticsAiAnalysisRecord')),
+          401: json(ref('ErrorResponse')),
+          502: json(ref('AnalyticsAiAnalysisErrorResponse')),
+        },
+      },
+    },
     '/api/configuration-data': {
       get: {
         tags: ['Configuration'],
@@ -478,6 +584,65 @@ export const openApiDocument = {
         security: [{ cookieAuth: [] }],
         requestBody: json(ref('ConfigurationSaveRequest')),
         responses: { 200: json(ref('OkResponse')), 400: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/reserves/options': {
+      get: {
+        tags: ['Reserves'],
+        summary: 'Получить категории и пресеты резервирования',
+        description:
+          'Возвращает доступные категории данных текущего проекта и пресеты для создания резервной копии.',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('ReserveOptionsResponse')), 401: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/reserves/latest': {
+      get: {
+        tags: ['Reserves'],
+        summary: 'Получить состояние резервирования и последнюю копию',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('ReserveStatusResponse')), 401: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/reserves': {
+      post: {
+        tags: ['Reserves'],
+        summary: 'Создать резервную копию выбранных категорий',
+        description:
+          'Требуется право редактирования конфигураций. Сервер сохраняет JSON-снимок выбранных таблиц и клиентский payload при необходимости.',
+        security: [{ cookieAuth: [] }],
+        requestBody: json(ref('ReserveCreateRequest')),
+        responses: {
+          201: json(ref('ReserveInfo')),
+          400: json(ref('ErrorResponse')),
+          401: json(ref('ErrorResponse')),
+        },
+      },
+    },
+    '/api/reserves/verify-restore': {
+      post: {
+        tags: ['Reserves'],
+        summary: 'Проверить читаемость последней резервной копии',
+        security: [{ cookieAuth: [] }],
+        responses: {
+          200: json(ref('ReserveVerifyResponse')),
+          404: json(ref('ErrorResponse')),
+          422: json(ref('ErrorResponse')),
+        },
+      },
+    },
+    '/api/reserves/apply-latest': {
+      post: {
+        tags: ['Reserves'],
+        summary: 'Применить последнюю резервную копию',
+        description:
+          'Требуется право редактирования конфигураций. Сервер берет последний JSON-снимок из reserves и заменяет данные таблиц, перечисленных в манифесте резервной копии.',
+        security: [{ cookieAuth: [] }],
+        responses: {
+          200: json(ref('ReserveApplyResponse')),
+          404: json(ref('ErrorResponse')),
+          422: json(ref('ErrorResponse')),
+        },
       },
     },
     '/api/logs': {
@@ -547,8 +712,24 @@ export const openApiDocument = {
       },
       ProfileUpdateRequest: { type: 'object', properties: { fullName: { type: 'string' }, avatarUrl: { type: 'string', nullable: true } }, required: ['fullName'] },
       PasswordUpdateRequest: { type: 'object', properties: { currentPassword: { type: 'string' }, newPassword: { type: 'string' } }, required: ['currentPassword', 'newPassword'] },
+      NotificationType: {
+        type: 'string',
+        enum: [
+          'alarm_created',
+          'alarm_updated',
+          'alarm_priority_changed',
+          'repair_assigned',
+          'repair_status_changed',
+          'repair_comment',
+          'audit_device_action',
+          'backup_failed',
+          'system',
+        ],
+      },
       NotificationSettings: {
         type: 'object',
+        description:
+          'Персональные настройки уведомлений текущего пользователя. Клиент может применять ролевые пресеты, но сохраняет итоговые значения через этот контракт.',
         properties: {
           enabled: { type: 'boolean' },
           alarmPriorities: { type: 'array', items: { type: 'string', enum: ['Критичная', 'Высокая', 'Средняя', 'Низкая'] } },
@@ -601,23 +782,26 @@ export const openApiDocument = {
       },
       ProfileNotification: {
         type: 'object',
+        description:
+          'Событие центра уведомлений. `alarmId` и `repairId` используются клиентом для перехода к связанному объекту.',
         properties: {
-          id: { type: 'string' },
-          alarmId: { type: 'string', nullable: true },
-          repairId: { type: 'string', nullable: true },
+          id: { type: 'string', format: 'uuid' },
+          alarmId: { type: 'string', format: 'uuid', nullable: true },
+          repairId: { type: 'string', format: 'uuid', nullable: true },
           title: { type: 'string' },
           message: { type: 'string' },
-          priority: { type: 'string', nullable: true },
-          notificationType: { type: 'string' },
-          status: { type: 'string', enum: ['unread', 'read'] },
+          priority: { type: 'string', enum: ['Критичная', 'Высокая', 'Средняя', 'Низкая'], nullable: true },
+          notificationType: ref('NotificationType'),
+          status: { type: 'string', enum: ['unread', 'read', 'archived'] },
           createdAt: { type: 'string', format: 'date-time' },
         },
+        required: ['id', 'alarmId', 'repairId', 'title', 'message', 'priority', 'notificationType', 'status', 'createdAt'],
       },
       ProfileNotificationsResponse: {
         type: 'object',
         properties: {
           items: { type: 'array', items: ref('ProfileNotification') },
-          unreadCount: { type: 'integer' },
+          unreadCount: { type: 'integer', description: 'Общий счетчик непрочитанных уведомлений пользователя без учета активных фильтров.' },
         },
         required: ['items', 'unreadCount'],
       },
@@ -681,6 +865,11 @@ export const openApiDocument = {
           failedAttemptsLimit: { type: 'integer' },
           lockoutDurationMinutes: { type: 'integer' },
           ipWhitelistEnabled: { type: 'boolean' },
+          allowedIpAddresses: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Разрешенные IP-адреса и правила: точный IP, wildcard или IPv4 CIDR.',
+          },
         },
       },
       UserSession: { type: 'object', properties: { id: { type: 'string' }, user: { type: 'string' }, ip: { type: 'string' }, client: { type: 'string' }, createdAt: { type: 'string', format: 'date-time' }, lastSeenAt: { type: 'string', format: 'date-time' } } },
@@ -718,8 +907,219 @@ export const openApiDocument = {
       Device: { type: 'object', properties: { id: { type: 'string' }, inventoryNumber: { type: 'string' }, name: { type: 'string' }, type: { type: 'string' }, status: { type: 'string' }, substationCode: { type: 'string' }, substationName: { type: 'string' } } },
       GeoData: { type: 'object', properties: { id: { type: 'string' }, latitude: { type: 'number' }, longitude: { type: 'number' }, markerColor: { type: 'string' }, substationCode: { type: 'string', nullable: true }, substationName: { type: 'string', nullable: true }, deviceInventoryNumber: { type: 'string', nullable: true }, deviceName: { type: 'string', nullable: true } } },
       WeatherResponse: { type: 'object', properties: { location: { type: 'string' }, temperature: { type: 'integer' }, apparentTemperature: { type: 'integer' }, humidity: { type: 'integer' }, pressure: { type: 'integer' }, precipitation: { type: 'number' }, windSpeed: { type: 'number' }, description: { type: 'string' }, thunderstorm: { type: 'boolean' }, hourlyForecast: { type: 'array', items: { type: 'object', additionalProperties: true } }, week: { type: 'array', items: { type: 'object', additionalProperties: true } } } },
+      AnalyticsIndustry: { type: 'string', enum: ['energy', 'water'] },
+      AnalyticsTabId: { type: 'string', enum: ['overview', 'load-forecast', 'risks', 'telemetry', 'repairs', 'weather', 'warnings', 'transport'] },
+      AnalyticsWidgetId: {
+        type: 'string',
+        enum: [
+          'summary',
+          'summary-current-load',
+          'summary-risk',
+          'summary-feeders',
+          'summary-temperature',
+          'load-forecast',
+          'substation-load',
+          'feeder-status',
+          'risk-matrix',
+          'risk-overall',
+          'risk-critical-equipment',
+          'risk-max-failure',
+          'risk-incidents',
+          'risk-charts',
+          'risk-distribution',
+          'risk-factors',
+          'risk-equipment',
+          'risk-recommendations',
+          'incident-history',
+          'repairs',
+          'repairs-planned',
+          'repairs-in-progress',
+          'repairs-completed',
+          'repairs-risk-reduction',
+          'repairs-recommendations',
+          'repairs-list',
+          'telemetry',
+          'telemetry-average-current',
+          'telemetry-average-voltage',
+          'telemetry-max-temperature',
+          'telemetry-total-power',
+          'telemetry-history',
+          'telemetry-feeders',
+          'telemetry-transformers',
+          'telemetry-rectifiers',
+          'weather',
+          'warnings',
+        ],
+      },
+      AnalyticsWidgetLayout: {
+        type: 'object',
+        properties: {
+          width: { type: 'integer', enum: [3, 4, 6, 8, 12], description: 'Ширина блока в 12-колоночной сетке.' },
+          height: { type: 'integer', enum: [2, 3, 4, 5, 6, 8], description: 'Высота блока в строках автолейаута.' },
+        },
+      },
+      AnalyticsPageConfig: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', example: 'energy-dispatch' },
+          title: { type: 'string', example: 'Диспетчерский обзор' },
+          tabId: ref('AnalyticsTabId'),
+          widgetIds: { type: 'array', items: ref('AnalyticsWidgetId') },
+          widgetLayouts: {
+            type: 'object',
+            additionalProperties: ref('AnalyticsWidgetLayout'),
+            description: 'Настройки ширины и высоты блоков на странице, ключом является AnalyticsWidgetId.',
+          },
+        },
+        required: ['id', 'title', 'tabId', 'widgetIds'],
+      },
+      AnalyticsModuleSettings: {
+        type: 'object',
+        properties: {
+          enabled: { type: 'boolean' },
+          industry: ref('AnalyticsIndustry'),
+          visibleTabs: { type: 'array', items: ref('AnalyticsTabId') },
+          pages: { type: 'array', items: ref('AnalyticsPageConfig') },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+        required: ['enabled', 'industry', 'visibleTabs', 'pages'],
+      },
+      AnalyticsAiAnalysisRecord: {
+        type: 'object',
+        description:
+          'Последний результат ИИ-анализа. Поля summary/warnings/risks/repairs/loadForecast/telemetry/dataQuality соответствуют JSONB snapshot из statistics_ai_snapshots.',
+        properties: {
+          id: { type: 'string', format: 'uuid', nullable: true },
+          periodStart: { type: 'string', format: 'date', nullable: true },
+          periodEnd: { type: 'string', format: 'date', nullable: true },
+          status: { type: 'string', enum: ['running', 'completed', 'failed', 'fallback', 'empty'], nullable: true },
+          model: { type: 'string', nullable: true },
+          triggerType: { type: 'string', enum: ['manual', 'scheduled'], nullable: true },
+          summary: { type: 'object', additionalProperties: true },
+          warnings: { type: 'object', additionalProperties: true },
+          risks: { type: 'object', additionalProperties: true },
+          repairs: { type: 'object', additionalProperties: true },
+          loadForecast: { type: 'object', additionalProperties: true },
+          telemetry: { type: 'object', additionalProperties: true },
+          dataQuality: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          createdAt: { type: 'string', format: 'date-time', nullable: true },
+          completedAt: { type: 'string', format: 'date-time', nullable: true },
+        },
+      },
+      AnalyticsAiAnalysisErrorResponse: {
+        type: 'object',
+        properties: {
+          message: { type: 'string' },
+          analysis: {
+            nullable: true,
+            oneOf: [ref('AnalyticsAiAnalysisRecord')],
+          },
+        },
+        required: ['message'],
+      },
       ConfigurationSection: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, payload: { type: 'object', additionalProperties: true }, completionStatus: { type: 'string', enum: ['draft', 'in-progress', 'ready'] }, sortOrder: { type: 'integer' }, updatedAt: { type: 'string', format: 'date-time' }, updatedBy: { type: 'string', nullable: true } } },
       ConfigurationSaveRequest: { type: 'object', properties: { sections: { type: 'array', items: ref('ConfigurationSection') } }, required: ['sections'] },
+      ReserveCategory: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', enum: ['configuration', 'assets', 'operations', 'analytics', 'security', 'audit', 'client-state'] },
+          label: { type: 'string' },
+          description: { type: 'string' },
+          tables: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['id', 'label', 'description', 'tables'],
+      },
+      ReservePreset: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', enum: ['basic', 'operations', 'analytics', 'security', 'full', 'custom'] },
+          label: { type: 'string' },
+          description: { type: 'string' },
+          categoryIds: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['id', 'label', 'description', 'categoryIds'],
+      },
+      ReserveManifestItem: {
+        type: 'object',
+        properties: {
+          categoryId: { type: 'string', nullable: true },
+          categoryLabel: { type: 'string', nullable: true },
+          name: { type: 'string' },
+          rows: { type: 'integer' },
+        },
+        required: ['name', 'rows'],
+      },
+      ReserveInfo: {
+        type: 'object',
+        properties: {
+          categoryIds: { type: 'array', items: { type: 'string' } },
+          categoryLabels: { type: 'array', items: { type: 'string' } },
+          createdAt: { type: 'string', format: 'date-time', nullable: true },
+          createdAtLabel: { type: 'string' },
+          directory: { type: 'string', description: 'Поддиректория внутри reserves, соответствующая типу резервирования.' },
+          fileName: { type: 'string' },
+          manifest: { type: 'array', items: ref('ReserveManifestItem') },
+          presetId: { type: 'string', nullable: true },
+          relativePath: { type: 'string', description: 'Относительный путь файла внутри директории reserves.' },
+          sizeBytes: { type: 'integer' },
+        },
+        required: ['createdAt', 'createdAtLabel', 'fileName', 'manifest', 'sizeBytes'],
+      },
+      ReserveOptionsResponse: {
+        type: 'object',
+        properties: {
+          categories: { type: 'array', items: ref('ReserveCategory') },
+          presets: { type: 'array', items: ref('ReservePreset') },
+        },
+        required: ['categories', 'presets'],
+      },
+      ReserveStatusResponse: {
+        allOf: [
+          ref('ReserveOptionsResponse'),
+          {
+            type: 'object',
+            properties: {
+              latest: { nullable: true, oneOf: [ref('ReserveInfo')] },
+              path: { type: 'string' },
+              retention: { type: 'string' },
+              schedule: { type: 'string' },
+            },
+            required: ['latest', 'path', 'retention', 'schedule'],
+          },
+        ],
+      },
+      ReserveCreateRequest: {
+        type: 'object',
+        properties: {
+          categoryIds: { type: 'array', items: { type: 'string' } },
+          clientPayload: { type: 'object', additionalProperties: true, nullable: true },
+          presetId: { type: 'string' },
+        },
+      },
+      ReserveVerifyResponse: {
+        type: 'object',
+        properties: {
+          checkedAt: { type: 'string', format: 'date-time' },
+          fileName: { type: 'string' },
+          manifest: { type: 'array', items: ref('ReserveManifestItem') },
+          message: { type: 'string' },
+          ok: { type: 'boolean' },
+        },
+        required: ['checkedAt', 'fileName', 'manifest', 'message', 'ok'],
+      },
+      ReserveApplyResponse: {
+        type: 'object',
+        properties: {
+          appliedAt: { type: 'string', format: 'date-time' },
+          fileName: { type: 'string' },
+          manifest: { type: 'array', items: ref('ReserveManifestItem') },
+          message: { type: 'string' },
+          ok: { type: 'boolean' },
+          relativePath: { type: 'string' },
+          restoredTables: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['appliedAt', 'fileName', 'manifest', 'message', 'ok', 'relativePath', 'restoredTables'],
+      },
       LogItem: { type: 'object', properties: { id: { type: 'string' }, auditId: { type: 'integer', nullable: true }, entityType: { type: 'string' }, entityId: { type: 'string', nullable: true }, event: { type: 'string' }, message: { type: 'string' }, object: { type: 'string' }, ipAddress: { type: 'string' }, status: { type: 'string' }, severity: { type: 'string' }, scope: { type: 'string' }, createdAt: { type: 'string', format: 'date-time' }, user: { type: 'string' }, userName: { type: 'string', nullable: true }, userEmail: { type: 'string', nullable: true } } },
       LogsResponse: { type: 'object', properties: { count: { type: 'integer' }, pages: { type: 'integer' }, items: { type: 'array', items: ref('LogItem') } } },
     },

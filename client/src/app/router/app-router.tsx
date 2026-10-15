@@ -7,6 +7,7 @@ import { AlarmsPage } from '../../pages/alarms/ui/alarms-page'
 import { ConfigurationsPage } from '../../pages/configurations/ui/configurations-page'
 import { ConstructorPage } from '../../pages/constructor/ui/constructor-page'
 import { DashboardPage } from '../../pages/dashboard/ui/dashboard-page'
+import { DeviceDetailsPage } from '../../pages/devices/ui/device-details-page'
 import { DevicesPage } from '../../pages/devices/ui/devices-page'
 import { LoginPage } from '../../pages/login/ui/login-page'
 import { LoggingPage } from '../../pages/logging/ui/logging-page'
@@ -14,8 +15,11 @@ import { MapsPage } from '../../pages/maps/ui/maps-page'
 import { NotFoundPage } from '../../pages/not-found/ui/not-found-page'
 import { PlaceholderPage } from '../../pages/placeholder/ui/placeholder-page'
 import { ProfilePage } from '../../pages/profile/ui/profile-page'
+import { RequestsPage } from '../../pages/requests/ui/requests-page'
+import { ReservesPage } from '../../pages/reserves/ui/reserves-page'
 import { RolesPage } from '../../pages/roles/ui/roles-page'
 import { SecurityPage } from '../../pages/security/ui/security-page'
+import { SchemesPage } from '../../pages/schemes/ui/schemes-page'
 import { StatisticsPage } from '../../pages/statistics/ui/statistics-page'
 import { UsersPage } from '../../pages/users/ui/users-page'
 import { platformModules } from '../../modules'
@@ -83,6 +87,22 @@ function ConfigurationsRoute() {
   return <ConfigurationsPage />
 }
 
+function ReservesRoute() {
+  const { user } = useAuth()
+  const allowedRoles = ['Администратор', 'Инженер']
+
+  if (!user || !allowedRoles.includes(user.position)) {
+    return (
+      <NotFoundPage
+        description="У вас нету прав доступа к этой странице"
+        title="Доступ ограничен"
+      />
+    )
+  }
+
+  return <ReservesPage />
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -115,8 +135,20 @@ export function AppRouter() {
           element={<DevicesPage />}
         />
         <Route
+          path="devices/:deviceId"
+          element={<DeviceDetailsPage />}
+        />
+        <Route
+          path="requests"
+          element={<RequestsPage />}
+        />
+        <Route
           path="maps"
           element={<MapsPage />}
+        />
+        <Route
+          path="schemes"
+          element={<SchemesPage />}
         />
         <Route
           path="constructor"
@@ -142,6 +174,10 @@ export function AppRouter() {
         <Route
           path="configurations"
           element={<ConfigurationsRoute />}
+        />
+        <Route
+          path="reserves"
+          element={<ReservesRoute />}
         />
         <Route
           path="logging"

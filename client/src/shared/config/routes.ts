@@ -27,7 +27,9 @@ export const appRoutes = [
   { path: '/security', label: 'Безопасность', icon: securityIcon, adminOnly: true },
   { path: '/integrations', label: 'Интеграции', icon: integrationsIcon },
   { path: '/devices', label: 'Устройства', icon: devicesIcon },
+  { path: '/requests', label: 'Заявки', icon: loggingIcon },
   { path: '/maps', label: 'Карты', icon: mapsIcon },
+  { path: '/schemes', label: 'Схемы', icon: configurationsIcon },
   { path: '/constructor', label: 'Конструктор', icon: configurationsIcon },
   ...platformModules.flatMap((module) => module.routes.map((route) => ({
     adminOnly: route.adminOnly,
@@ -39,6 +41,7 @@ export const appRoutes = [
   { path: '/statistics', label: 'Статистика', icon: statisticsIcon, hideInSidebar: true },
   { path: '/profile', label: 'Личный кабинет', icon: usersIcon, hideInSidebar: true },
   { path: '/configurations', label: 'Конфигурации', icon: configurationsIcon },
+  { path: '/reserves', label: 'Резервирование', icon: loggingIcon },
   { path: '/logging', label: 'Логирование', icon: loggingIcon, adminOnly: true },
   { path: '/audit-actions', label: 'Аудит действий', icon: loggingIcon, adminOnly: true },
 ] as const satisfies readonly AppRoute[]

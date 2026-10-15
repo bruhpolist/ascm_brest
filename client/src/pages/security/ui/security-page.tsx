@@ -44,10 +44,12 @@ export function SecurityPage() {
     }
   }), [])
 
-  function handleSettingChange(key: keyof SecuritySettings, value: boolean | number | string) {
+  function handleSettingChange(key: keyof SecuritySettings, value: boolean | number | string | string[]) {
     setSettings((currentSettings) => ({
       ...currentSettings,
-      [key]: value,
+      [key]: key === 'allowedIpAddresses' && typeof value === 'string'
+        ? value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean)
+        : value,
     }))
   }
 

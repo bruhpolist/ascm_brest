@@ -13,7 +13,10 @@ const timelineLabels: Record<AlarmTimelineItem['status'], string> = {
   closed: 'Закрыта',
   confirmed: 'Подтверждена',
   created: 'Создана',
+  device_action: 'Команда',
   priority_changed: 'Приоритет',
+  repair_planned: 'Ремонт',
+  request_created: 'Заявка',
 }
 
 export function AlarmTimelineModal({ event, onClose }: AlarmTimelineModalProps) {

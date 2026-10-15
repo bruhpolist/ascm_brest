@@ -6,23 +6,9 @@ import { useNavigate } from 'react-router-dom'
 import { apiFetch, connectRealtime } from '../../../shared/api/http'
 import { exportRowsToCsv, exportRowsToExcel, type ExportRow } from '../../../shared/lib/export-table'
 import { ExportFormatModal, type ExportFormat } from '../../../shared/ui/export-format-modal'
+import { confirmRepair, RepairDetailsModal, setRepairStatus, type RepairTask } from '../../../modules/analytics'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
-
-type RepairTask = {
-  commentsCount?: number
-  date: string
-  duration: string
-  equipment: string
-  executorName?: string | null
-  id: string
-  priority: string
-  reason: string
-  repairType: string
-  status: 'planned' | 'in-progress' | 'completed'
-  substation: string
-  time: string
-}
 
 type AlarmsResponse = {
   summary: {
@@ -60,6 +46,12 @@ function getRepairDateTime(repair: RepairTask) {
   return new Date(`${year}-${month}-${day}T${startTime}:00+03:00`)
 }
 
+function getRepairEndDateTime(repair: RepairTask) {
+  const [day, month, year] = repair.date.split('.')
+  const [, endTime = '23:59'] = repair.time.split('-')
+  return new Date(`${year}-${month}-${day}T${endTime}:00+03:00`)
+}
+
 function getTodayRepairs(repairs: RepairTask[]) {
   const today = new Intl.DateTimeFormat('ru-RU', {
     day: '2-digit',
@@ -68,6 +60,18 @@ function getTodayRepairs(repairs: RepairTask[]) {
   }).format(new Date())
 
   return repairs.filter((repair) => repair.date === today && repair.status !== 'completed')
+}
+
+function getShiftRepairs(repairs: RepairTask[], currentTime: number) {
+  return getTodayRepairs(repairs)
+    .filter((repair) => repair.status === 'in-progress' || getRepairEndDateTime(repair).getTime() >= currentTime)
+    .sort((left, right) => {
+      if (left.status !== right.status) {
+        return left.status === 'in-progress' ? -1 : 1
+      }
+
+      return getRepairDateTime(left).getTime() - getRepairDateTime(right).getTime()
+    })
 }
 
 export function ProfileWorkdesk() {
@@ -83,16 +87,19 @@ export function ProfileWorkdesk() {
   const [unreadCount, setUnreadCount] = useState(0)
   const [isLoading, setLoading] = useState(true)
   const [isExportModalOpen, setExportModalOpen] = useState(false)
+  const [currentTime, setCurrentTime] = useState(() => Date.now())
+  const [detailsRepair, setDetailsRepair] = useState<RepairTask | null>(null)
 
   const loadWorkdesk = useCallback(() => {
     setLoading(true)
     return Promise.all([
-      apiFetch<RepairTask[]>('/profile/repairs').catch(() => []),
+      apiFetch<RepairTask[]>('/repairs').catch(() => []),
       apiFetch<AlarmsResponse>('/alarms?limit=1&page=1').catch(() => null),
       apiFetch<NotificationsResponse>('/profile/notifications?limit=1').catch(() => ({ unreadCount: 0 })),
     ])
       .then(([repairItems, alarmsResponse, notificationsResponse]) => {
         setRepairs(repairItems)
+        setCurrentTime(Date.now())
         if (alarmsResponse?.summary) {
           setAlarmSummary(alarmsResponse.summary)
         }
@@ -102,7 +109,11 @@ export function ProfileWorkdesk() {
   }, [])
 
   useEffect(() => {
-    void loadWorkdesk()
+    const timeoutId = window.setTimeout(() => {
+      void loadWorkdesk()
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
   }, [loadWorkdesk])
 
   useEffect(() => connectRealtime((event) => {
@@ -112,11 +123,7 @@ export function ProfileWorkdesk() {
   }), [loadWorkdesk])
 
   const todayRepairs = useMemo(() => getTodayRepairs(repairs), [repairs])
-  const nextRepair = useMemo(() => (
-    repairs
-      .filter((repair) => repair.status !== 'completed' && getRepairDateTime(repair).getTime() >= Date.now())
-      .sort((left, right) => getRepairDateTime(left).getTime() - getRepairDateTime(right).getTime())[0]
-  ), [repairs])
+  const shiftRepairs = useMemo(() => getShiftRepairs(repairs, currentTime), [currentTime, repairs])
   const metrics: WorkdeskMetric[] = [
     { icon: Siren, label: 'Активные аварии', tone: 'text-[#dc2626] bg-[#fee2e2]', value: alarmSummary.active },
     { icon: AlertTriangle, label: 'Критичные', tone: 'text-[#b91c1c] bg-[#fef2f2]', value: alarmSummary.critical },
@@ -172,6 +179,44 @@ export function ProfileWorkdesk() {
       .catch(() => undefined)
   }
 
+  function handleCommentAdded(repairId: string) {
+    setRepairs((currentRepairs) => (
+      currentRepairs.map((repair) => (
+        repair.id === repairId
+          ? { ...repair, commentsCount: (repair.commentsCount ?? 0) + 1 }
+          : repair
+      ))
+    ))
+    setDetailsRepair((currentRepair) => (
+      currentRepair?.id === repairId
+        ? { ...currentRepair, commentsCount: (currentRepair.commentsCount ?? 0) + 1 }
+        : currentRepair
+    ))
+  }
+
+  async function handleTakeRepairToWork(repair: RepairTask) {
+    const confirmedRepair = await confirmRepair(repair)
+
+    updateRepairInState(confirmedRepair)
+  }
+
+  async function handleCompleteRepair(repair: RepairTask) {
+    const completedRepair = await setRepairStatus(repair, 'completed')
+
+    updateRepairInState(completedRepair)
+  }
+
+  function updateRepairInState(updatedRepair: RepairTask) {
+    setRepairs((currentRepairs) => (
+      currentRepairs.map((currentRepair) => (
+        currentRepair.id === updatedRepair.id ? updatedRepair : currentRepair
+      ))
+    ))
+    setDetailsRepair((currentRepair) => (
+      currentRepair?.id === updatedRepair.id ? updatedRepair : currentRepair
+    ))
+  }
+
   return (
     <section className="grid gap-5">
       <div className="grid grid-cols-4 gap-3 max-[1180px]:grid-cols-2 max-[680px]:grid-cols-1">
@@ -206,26 +251,28 @@ export function ProfileWorkdesk() {
           </div>
 
           <div className="grid gap-3">
-            {nextRepair ? (
-              <div className="flex items-start gap-3 rounded-md border border-[#e5e7eb] p-3">
-                <span className="grid h-9 w-9 place-items-center rounded-md bg-[#eff6ff] text-[#2563eb]"><Clock3 size={16} /></span>
-                <div>
-                  <strong className="block text-[14px] text-[#111827]">Ближайший ремонт: {nextRepair.equipment}</strong>
-                  <p className="m-0 pt-1 text-[13px] text-[#6b7280]">{nextRepair.substation} • {nextRepair.date} • {nextRepair.time}</p>
-                </div>
-              </div>
+            {shiftRepairs.length ? (
+              shiftRepairs.slice(0, 3).map((repair) => (
+                <button className="flex items-start gap-3 rounded-md border border-[#e5e7eb] p-3 text-left transition hover:border-[#cbd5e1] hover:bg-[#f9fafb]" key={repair.id} onClick={() => setDetailsRepair(repair)} type="button">
+                  <span className={`grid h-9 w-9 place-items-center rounded-md ${repair.status === 'in-progress' ? 'bg-[#111827] text-white' : 'bg-[#eff6ff] text-[#2563eb]'}`}><Clock3 size={16} /></span>
+                  <div>
+                    <strong className="block text-[14px] text-[#111827]">{repair.status === 'in-progress' ? 'Текущий ремонт' : 'Ближайший ремонт'}: {repair.equipment}</strong>
+                    <p className="m-0 pt-1 text-[13px] text-[#6b7280]">{repair.substation} • {repair.date} • {repair.time}</p>
+                  </div>
+                </button>
+              ))
             ) : (
               <div className="rounded-md border border-dashed border-[#d1d5db] px-4 py-6 text-center text-[14px] text-[#6b7280]">Ближайших ремонтов нет</div>
             )}
 
             {alarmSummary.critical > 0 ? (
-              <div className="flex items-start gap-3 rounded-md border border-[#fecaca] bg-[#fef2f2] p-3">
+              <button className="flex items-start gap-3 rounded-md border border-[#fecaca] bg-[#fef2f2] p-3 text-left transition hover:bg-[#fee2e2]" onClick={() => navigate('/alarms')} type="button">
                 <span className="grid h-9 w-9 place-items-center rounded-md bg-[#fee2e2] text-[#dc2626]"><AlertTriangle size={16} /></span>
                 <div>
                   <strong className="block text-[14px] text-[#991b1b]">Есть критичные аварии</strong>
                   <p className="m-0 pt-1 text-[13px] text-[#7f1d1d]">Проверьте активные события перед продолжением работ</p>
                 </div>
-              </div>
+              </button>
             ) : null}
           </div>
 
@@ -290,6 +337,16 @@ export function ProfileWorkdesk() {
           setExportModalOpen(false)
           handleExportLogs(format)
         }}
+      />
+      <RepairDetailsModal
+        isOpen={Boolean(detailsRepair)}
+        onClose={() => setDetailsRepair(null)}
+        onCommentAdded={handleCommentAdded}
+        onCompleteRepair={handleCompleteRepair}
+        onTakeToWork={handleTakeRepairToWork}
+        repair={detailsRepair}
+        showStatusActions
+        showTakeToWork
       />
     </section>
   )

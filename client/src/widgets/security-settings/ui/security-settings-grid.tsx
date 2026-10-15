@@ -6,7 +6,7 @@ import { SecuritySettingCard } from './security-setting-card'
 
 type SecuritySettingsGridProps = {
   settings: SecuritySettings
-  onChange: (key: keyof SecuritySettings, value: boolean | number | string) => void
+  onChange: (key: keyof SecuritySettings, value: boolean | number | string | string[]) => void
 }
 
 export function SecuritySettingsGrid({ settings, onChange }: SecuritySettingsGridProps) {

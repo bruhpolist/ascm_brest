@@ -10,6 +10,7 @@ import {
   type RoleName,
 } from '../../../entities/role/model/roles'
 import { apiFetch, connectRealtime } from '../../../shared/api/http'
+import { CustomSelect } from '../../../shared/ui/custom-select'
 import { PageContainer } from '../../../shared/ui/page-container'
 import { RolesList } from '../../../widgets/roles-list/ui/roles-list'
 
@@ -159,17 +160,12 @@ export function RolesPage() {
                   Текущая роль: {user.roleName ?? 'Не определено'}
                 </div>
 
-                <select
-                  className="h-10 rounded-md border border-[#d8e0ea] bg-white px-3 text-[14px] text-[#111827] outline-none"
-                  onChange={(event) => handleRoleChange(user, event.target.value)}
+                <CustomSelect
+                  label="Роль пользователя"
+                  onChange={(value) => handleRoleChange(user, value)}
+                  options={roles.map((role) => ({ label: role.name, value: role.id }))}
                   value={user.roleId ?? roleByName.get('Не определено')?.id ?? ''}
-                >
-                  {roles.map((role) => (
-                    <option key={role.id} value={role.id}>
-                      {role.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             ))}
           </div>

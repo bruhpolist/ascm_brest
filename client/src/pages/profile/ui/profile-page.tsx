@@ -171,16 +171,70 @@ const defaultNotificationSettings: NotificationSettings = {
   subscribedDeviceIds: [],
 }
 
+const notificationRolePresets: Record<RoleName, { description: string; settings: NotificationSettings }> = {
+  Администратор: {
+    description: 'Все критичные события, аудит устройств и изменения ремонтов.',
+    settings: {
+      ...defaultNotificationSettings,
+      alarmPriorities: ['Критичная', 'Высокая', 'Средняя', 'Низкая'],
+      notifyAuditDeviceActions: true,
+    },
+  },
+  Диспетчер: {
+    description: 'Аварии всех рабочих приоритетов и оперативные статусы ремонтов.',
+    settings: {
+      ...defaultNotificationSettings,
+      alarmPriorities: ['Критичная', 'Высокая', 'Средняя'],
+      notifyAuditDeviceActions: true,
+      notifyRepairComments: false,
+    },
+  },
+  Инженер: {
+    description: 'Назначенные ремонты, комментарии и критичные аварии.',
+    settings: {
+      ...defaultNotificationSettings,
+      alarmPriorities: ['Критичная', 'Высокая'],
+      notifyAlarmUpdates: false,
+      notifyAuditDeviceActions: true,
+      notifyNewAlarms: true,
+    },
+  },
+  Наблюдатель: {
+    description: 'Только аварии высокого уровня без ремонтных и audit-событий.',
+    settings: {
+      ...defaultNotificationSettings,
+      alarmPriorities: ['Критичная', 'Высокая'],
+      notifyAlarmUpdates: true,
+      notifyAssignedRepairs: false,
+      notifyAuditDeviceActions: false,
+      notifyRepairComments: false,
+      notifyRepairStatusChanges: false,
+    },
+  },
+  'Не определено': {
+    description: 'Минимальный набор до назначения роли.',
+    settings: {
+      ...defaultNotificationSettings,
+      alarmPriorities: ['Критичная'],
+      notifyAlarmUpdates: false,
+      notifyAssignedRepairs: false,
+      notifyAuditDeviceActions: false,
+      notifyRepairComments: false,
+      notifyRepairStatusChanges: false,
+    },
+  },
+}
+
 const favoriteSectionPaths = ['/', '/alarms', '/statistics', '/devices', '/logging']
 const favoriteDevices = [
-  { name: 'АВ-4', meta: 'ПС-2 • предупреждение' },
-  { name: 'ТСН-1', meta: 'ТП-1 • онлайн' },
-  { name: 'АВ-10', meta: 'ТП-5 • оффлайн' },
+  { name: 'ЛВ 4', meta: 'ТП №2 • предупреждение' },
+  { name: 'А 1', meta: 'ТП №1 • онлайн' },
+  { name: 'ЛВ 8', meta: 'ТП №5 • оффлайн' },
 ]
 const favoriteSubstations = [
-  { name: 'ПС-2', meta: 'Высокая нагрузка' },
-  { name: 'ТП-1', meta: 'Норма' },
-  { name: 'ТП-5', meta: 'Требует внимания' },
+  { name: 'ТП №2', meta: 'Высокая нагрузка' },
+  { name: 'ТП №1', meta: 'Норма' },
+  { name: 'ТП №5', meta: 'Требует внимания' },
 ]
 
 function ProfileSelect<Value extends string>({
@@ -587,6 +641,11 @@ export function ProfilePage() {
     setWorkspaceMessage(null)
   }
 
+  function applyNotificationRolePreset(roleName: RoleName) {
+    setNotificationSettings(notificationRolePresets[roleName].settings)
+    setNotificationMessage({ text: `Применен пресет роли: ${roleName}`, tone: 'success' })
+  }
+
   async function handleNotificationSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setNotificationMessage(null)
@@ -849,6 +908,33 @@ export function ProfilePage() {
                   <span className="inline-flex items-center gap-2"><Bell size={16} className="text-[#6b7280]" /> Уведомления включены</span>
                   <input checked={notificationSettings.enabled} onChange={(event) => updateNotificationSetting('enabled', event.target.checked)} type="checkbox" />
                 </label>
+
+                <section className="grid gap-4 rounded-md border border-[#e5e7eb] p-4">
+                  <div>
+                    <h3 className="m-0 text-[15px] font-semibold text-[#111827]">Настройки по ролям</h3>
+                    <p className="m-0 pt-1 text-[13px] leading-5 text-[#6b7280]">Быстрые пресеты уведомлений для разных рабочих сценариев. Текущая роль: {profile?.roleName ?? user?.position ?? 'Не определено'}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
+                    {(Object.entries(notificationRolePresets) as Array<[RoleName, typeof notificationRolePresets[RoleName]]>).map(([roleName, preset]) => {
+                      const isCurrentRole = roleName === (profile?.roleName ?? 'Не определено')
+
+                      return (
+                        <button
+                          className={`rounded-md border p-3 text-left transition ${isCurrentRole ? 'border-[#111827] bg-[#f9fafb]' : 'border-[#e5e7eb] bg-white hover:border-[#cbd5e1]'}`}
+                          key={roleName}
+                          onClick={() => applyNotificationRolePreset(roleName)}
+                          type="button"
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <strong className="text-[14px] text-[#111827]">{roleName}</strong>
+                            {isCurrentRole ? <em className="not-italic rounded-md bg-[#111827] px-2 py-0.5 text-[11px] font-semibold text-white">Текущая</em> : null}
+                          </span>
+                          <span className="mt-1 block text-[12px] leading-5 text-[#6b7280]">{preset.description}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
 
                 <section className="grid gap-4 rounded-md border border-[#e5e7eb] p-4">
                   <div>

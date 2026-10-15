@@ -59,6 +59,7 @@ export function ProfileSmartFeed() {
   const [unreadCount, setUnreadCount] = useState(0)
   const [activeFilter, setActiveFilter] = useState<'all' | 'alarms' | 'repairs'>('all')
   const [isLoading, setLoading] = useState(true)
+  const [readingIds, setReadingIds] = useState<Set<string>>(() => new Set())
 
   const loadFeed = useCallback(() => {
     setLoading(true)
@@ -72,7 +73,11 @@ export function ProfileSmartFeed() {
   }, [])
 
   useEffect(() => {
-    void loadFeed()
+    const timeoutId = window.setTimeout(() => {
+      void loadFeed()
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
   }, [loadFeed])
 
   useEffect(() => connectRealtime((event) => {
@@ -81,6 +86,36 @@ export function ProfileSmartFeed() {
       setUnreadCount(event.unreadCount)
     }
   }), [])
+
+  const markNotificationRead = useCallback((notification: FeedNotification) => {
+    if (notification.status !== 'unread' || readingIds.has(notification.id)) return
+
+    setReadingIds((currentIds) => new Set(currentIds).add(notification.id))
+    setItems((currentItems) => (
+      currentItems.map((item) => (
+        item.id === notification.id ? { ...item, status: 'read' } : item
+      ))
+    ))
+    setUnreadCount((currentCount) => Math.max(0, currentCount - 1))
+
+    void apiFetch<{ unreadCount: number }>(`/profile/notifications/${notification.id}/read`, { method: 'POST' })
+      .then((response) => setUnreadCount(response.unreadCount))
+      .catch(() => {
+        setItems((currentItems) => (
+          currentItems.map((item) => (
+            item.id === notification.id ? { ...item, status: 'unread' } : item
+          ))
+        ))
+        setUnreadCount((currentCount) => currentCount + 1)
+      })
+      .finally(() => {
+        setReadingIds((currentIds) => {
+          const nextIds = new Set(currentIds)
+          nextIds.delete(notification.id)
+          return nextIds
+        })
+      })
+  }, [readingIds])
 
   const filteredItems = useMemo(() => items.filter((item) => {
     if (activeFilter === 'alarms') return item.notificationType.startsWith('alarm')
@@ -130,8 +165,16 @@ export function ProfileSmartFeed() {
           ) : null}
           {filteredItems.map((item) => {
             const Icon = getFeedIcon(item.notificationType)
+            const isUnread = item.status === 'unread'
             return (
-              <article className={`grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-lg border p-4 ${getPriorityTone(item.priority)}`} key={item.id}>
+              <article
+                className={`relative grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-lg border p-4 transition ${getPriorityTone(item.priority)} ${isUnread ? 'ring-2 ring-[#2563eb]/20 shadow-[0_10px_30px_rgba(37,99,235,0.10)]' : 'opacity-85'}`}
+                key={item.id}
+                onFocus={() => markNotificationRead(item)}
+                onMouseEnter={() => markNotificationRead(item)}
+                tabIndex={0}
+              >
+                {isUnread ? <span className="absolute left-0 top-4 h-8 w-1 rounded-r bg-[#2563eb]" /> : null}
                 <span className="grid h-10 w-10 place-items-center rounded-md bg-white/80">
                   <Icon size={17} />
                 </span>
@@ -139,6 +182,7 @@ export function ProfileSmartFeed() {
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="text-[14px] text-[#111827]">{item.title}</strong>
                     <span className="rounded-md bg-white/70 px-2 py-0.5 text-[11px] font-semibold">{typeLabels[item.notificationType] ?? 'Событие'}</span>
+                    {isUnread ? <span className="rounded-md bg-[#2563eb] px-2 py-0.5 text-[11px] font-semibold text-white">Новое</span> : null}
                     <time className="text-[12px] text-[#6b7280]">{formatFeedTime(item.createdAt)}</time>
                   </div>
                   <p className="m-0 pt-1 text-[13px] leading-5 text-[#374151]">{item.message}</p>

@@ -34,11 +34,11 @@ const typeOptions: FilterOption[] = [
 
 const deviceOptions: FilterOption[] = [
   { label: 'Все устройства', value: 'all' },
-  { label: 'ПС-03', value: 'ПС-03' },
-  { label: 'ПС-05', value: 'ПС-05' },
-  { label: 'ПС-08', value: 'ПС-08' },
-  { label: 'ПС-09', value: 'ПС-09' },
-  { label: 'ПС-11', value: 'ПС-11' },
+  { label: 'ТП №3', value: 'ТП №3' },
+  { label: 'ТП №5', value: 'ТП №5' },
+  { label: 'ТП №8', value: 'ТП №8' },
+  { label: 'ТП №7', value: 'ТП №7' },
+  { label: 'ТП №6', value: 'ТП №6' },
 ]
 
 const userOptions: FilterOption[] = [

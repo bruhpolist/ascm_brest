@@ -12,21 +12,57 @@ export type StatisticsTabId =
 
 export type AnalyticsWidgetId =
   | 'summary'
+  | 'summary-current-load'
+  | 'summary-risk'
+  | 'summary-feeders'
+  | 'summary-temperature'
   | 'load-forecast'
   | 'substation-load'
   | 'feeder-status'
   | 'risk-matrix'
+  | 'risk-overall'
+  | 'risk-critical-equipment'
+  | 'risk-max-failure'
+  | 'risk-incidents'
+  | 'risk-charts'
+  | 'risk-distribution'
+  | 'risk-factors'
+  | 'risk-equipment'
+  | 'risk-recommendations'
   | 'incident-history'
   | 'repairs'
+  | 'repairs-planned'
+  | 'repairs-in-progress'
+  | 'repairs-completed'
+  | 'repairs-risk-reduction'
+  | 'repairs-recommendations'
+  | 'repairs-list'
   | 'telemetry'
+  | 'telemetry-average-current'
+  | 'telemetry-average-voltage'
+  | 'telemetry-max-temperature'
+  | 'telemetry-total-power'
+  | 'telemetry-history'
+  | 'telemetry-feeders'
+  | 'telemetry-transformers'
+  | 'telemetry-rectifiers'
   | 'weather'
   | 'warnings'
+
+export type AnalyticsWidgetWidth = 3 | 4 | 6 | 8 | 12
+export type AnalyticsWidgetHeight = 2 | 3 | 4 | 5 | 6 | 8
+
+export type AnalyticsWidgetLayout = {
+  width?: AnalyticsWidgetWidth
+  height?: AnalyticsWidgetHeight
+}
 
 export type AnalyticsPageConfig = {
   id: string
   title: string
   tabId: StatisticsTabId
   widgetIds: AnalyticsWidgetId[]
+  widgetLayouts?: Partial<Record<AnalyticsWidgetId, AnalyticsWidgetLayout>>
 }
 
 export type AnalyticsModuleSettings = {
@@ -52,40 +88,70 @@ export const allowedStatisticsTabs = [
 
 export const allowedAnalyticsWidgets = [
   'summary',
+  'summary-current-load',
+  'summary-risk',
+  'summary-feeders',
+  'summary-temperature',
   'load-forecast',
   'substation-load',
   'feeder-status',
   'risk-matrix',
+  'risk-overall',
+  'risk-critical-equipment',
+  'risk-max-failure',
+  'risk-incidents',
+  'risk-charts',
+  'risk-distribution',
+  'risk-factors',
+  'risk-equipment',
+  'risk-recommendations',
   'incident-history',
   'repairs',
+  'repairs-planned',
+  'repairs-in-progress',
+  'repairs-completed',
+  'repairs-risk-reduction',
+  'repairs-recommendations',
+  'repairs-list',
   'telemetry',
+  'telemetry-average-current',
+  'telemetry-average-voltage',
+  'telemetry-max-temperature',
+  'telemetry-total-power',
+  'telemetry-history',
+  'telemetry-feeders',
+  'telemetry-transformers',
+  'telemetry-rectifiers',
   'weather',
   'warnings',
 ] as const
+
+export const allowedAnalyticsWidgetWidths = [3, 4, 6, 8, 12] as const
+export const allowedAnalyticsWidgetHeights = [2, 3, 4, 5, 6, 8] as const
 
 export const defaultAnalyticsSettings: AnalyticsModuleSettings = {
   enabled: true,
   industry: 'energy',
   visibleTabs: ['overview', 'load-forecast', 'risks', 'telemetry', 'repairs', 'weather', 'warnings'],
   pages: [
-    {
-      id: 'energy-dispatch',
-      title: 'Диспетчерский обзор',
-      tabId: 'overview',
-      widgetIds: ['summary', 'load-forecast', 'substation-load', 'feeder-status', 'warnings'],
-    },
-    {
-      id: 'energy-reliability',
-      title: 'Надежность и риски',
-      tabId: 'risks',
-      widgetIds: ['risk-matrix', 'incident-history', 'repairs'],
-    },
-    {
-      id: 'energy-telemetry',
-      title: 'Телеметрия и метео',
-      tabId: 'telemetry',
-      widgetIds: ['telemetry', 'weather'],
-    },
+      {
+        id: 'energy-dispatch',
+        title: 'Диспетчерский обзор',
+        tabId: 'overview',
+        widgetIds: ['summary-current-load', 'summary-risk', 'summary-feeders', 'summary-temperature', 'load-forecast', 'substation-load', 'feeder-status', 'warnings'],
+      },
+      {
+        id: 'energy-reliability',
+        title: 'Надежность и риски',
+        tabId: 'risks',
+        widgetIds: ['risk-overall', 'risk-critical-equipment', 'risk-max-failure', 'risk-incidents', 'risk-distribution', 'risk-factors', 'risk-equipment', 'risk-recommendations', 'incident-history'],
+      },
+      {
+        id: 'energy-telemetry',
+        title: 'Телеметрия и метео',
+        tabId: 'telemetry',
+        widgetIds: ['telemetry-total-power', 'telemetry-average-current', 'telemetry-feeders', 'telemetry-transformers', 'telemetry-rectifiers', 'telemetry-history', 'weather'],
+      },
   ],
 }
 
@@ -108,6 +174,29 @@ function normalizeId(value: unknown, fallback: string) {
 function normalizeTitle(value: unknown, fallback: string) {
   if (typeof value !== 'string') return fallback
   return value.trim().slice(0, 120) || fallback
+}
+
+function normalizeWidgetLayouts(value: unknown, widgetIds: AnalyticsWidgetId[]) {
+  if (!value || typeof value !== 'object') return undefined
+  const source = value as Partial<Record<AnalyticsWidgetId, AnalyticsWidgetLayout>>
+  const widgetIdSet = new Set(widgetIds)
+  const entries = Object.entries(source).flatMap(([widgetId, layout]) => {
+    if (!isIncluded(allowedAnalyticsWidgets, widgetId) || !widgetIdSet.has(widgetId)) return []
+    if (!layout || typeof layout !== 'object') return []
+
+    const width = isIncluded(allowedAnalyticsWidgetWidths.map(String), String(layout.width))
+      ? Number(layout.width) as AnalyticsWidgetWidth
+      : undefined
+    const height = isIncluded(allowedAnalyticsWidgetHeights.map(String), String(layout.height))
+      ? Number(layout.height) as AnalyticsWidgetHeight
+      : undefined
+
+    if (!width && !height) return []
+
+    return [[widgetId, { ...(width ? { width } : {}), ...(height ? { height } : {}) }]] as const
+  })
+
+  return entries.length ? Object.fromEntries(entries) : undefined
 }
 
 export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSettings {
@@ -133,6 +222,7 @@ export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSetti
         tabId,
         title: normalizeTitle(candidate.title, `Страница ${index + 1}`),
         widgetIds: Array.from(new Set(widgetIds)),
+        widgetLayouts: normalizeWidgetLayouts(candidate.widgetLayouts, Array.from(new Set(widgetIds))),
       }
     }).filter((page) => page.widgetIds.length > 0).slice(0, 12)
     : defaultAnalyticsSettings.pages

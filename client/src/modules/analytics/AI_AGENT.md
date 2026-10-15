@@ -1,0 +1,227 @@
+# AI Agent Notes: ExtBel Analytics
+
+Этот файл нужен следующему ИИ-агенту, который будет продолжать модуль Analytics. Не смешивай Analytics с общими `widgets/` и `pages/`, если изменение относится к статистике, аналитике, AI-анализу, прогнозам, рискам, предупреждениям или виджетам дашборда.
+
+## Быстрая карта
+
+Frontend:
+
+- `client/src/modules/index.ts` - registry модулей платформы.
+- `client/src/modules/analytics/index.ts` - публичные экспорты Analytics.
+- `client/src/modules/analytics/model/analytics-config.ts` - widget registry, отраслевые пресеты, типы.
+- `client/src/modules/analytics/ui/analytics-admin-page.tsx` - конструктор страниц/виджетов.
+- `client/src/modules/analytics/ui/analytics-module-page.tsx` - runtime-страница Analytics.
+- `client/src/modules/analytics/widgets/statistics-dashboard` - все виджеты и данные аналитики.
+
+Backend:
+
+- `server/src/modules/analytics/index.ts` - главный entrypoint backend-модуля.
+- `server/src/modules/analytics/router.ts` - API `/api/analytics/*`.
+- `server/src/modules/analytics/config.ts` - настройки модуля и sanitizer.
+- `server/src/modules/analytics/ai-statistics.ts` - AI pipeline.
+- `server/src/modules/analytics/ai-scheduler.ts` - плановый запуск.
+- `server/src/modules/index.ts` - подключение модулей платформы к Express.
+
+Docs/API:
+
+- `client/src/modules/analytics/readme.md` - human-readable module docs.
+- `docs/analytics-module-architecture.md` - общая архитектурная заметка.
+- `server/src/openapi.ts` - Swagger/OpenAPI.
+
+## Не нарушай границу модуля
+
+Делай так:
+
+- новые аналитические виджеты добавляй в `client/src/modules/analytics/widgets/statistics-dashboard`;
+- новые настройки добавляй в `analytics-config.ts` и серверный `server/src/modules/analytics/config.ts`;
+- новые backend endpoints добавляй в `server/src/modules/analytics/router.ts`;
+- новые AI-данные добавляй через нормализаторы в `ai-statistics.ts`;
+- наружу экспортируй только то, что нужно хосту, через `client/src/modules/analytics/index.ts`.
+
+Не делай так:
+
+- не возвращай аналитику в `client/src/widgets/statistics-dashboard`;
+- не добавляй новые Analytics API в общий `server/src/routes.ts`;
+- не импортируй внутренние файлы Analytics из других модулей напрямую, если можно использовать public `index.ts`;
+- не удаляй legacy `/statistics` и `/api/statistics/ai-analysis/*`, пока клиенты не мигрированы.
+
+## Модели данных
+
+### Client settings
+
+```ts
+type AnalyticsIndustry = 'energy' | 'water'
+
+type StatisticsTabId =
+  | 'overview'
+  | 'load-forecast'
+  | 'risks'
+  | 'telemetry'
+  | 'repairs'
+  | 'weather'
+  | 'warnings'
+  | 'transport'
+
+type AnalyticsWidgetId =
+  | 'summary'
+  | 'load-forecast'
+  | 'substation-load'
+  | 'feeder-status'
+  | 'risk-matrix'
+  | 'incident-history'
+  | 'repairs'
+  | 'telemetry'
+  | 'weather'
+  | 'warnings'
+
+type AnalyticsPageConfig = {
+  id: string
+  title: string
+  tabId: StatisticsTabId
+  widgetIds: AnalyticsWidgetId[]
+}
+
+type AnalyticsModuleSettings = {
+  enabled: boolean
+  industry: AnalyticsIndustry
+  visibleTabs: StatisticsTabId[]
+  pages: AnalyticsPageConfig[]
+  updatedAt?: string
+}
+```
+
+### Backend tables
+
+```sql
+analytics_module_settings(
+  id boolean primary key,
+  config jsonb,
+  updated_at timestamptz
+)
+
+daily_reports(
+  id uuid primary key,
+  report_date date unique,
+  completion_status text,
+  source text,
+  created_by uuid,
+  updated_by uuid,
+  created_at timestamptz,
+  updated_at timestamptz
+)
+
+daily_report_rows(
+  id uuid primary key,
+  report_id uuid references daily_reports(id),
+  device_id uuid references devices(id),
+  inventory_number text,
+  device_name text,
+  device_type text,
+  device_status text,
+  substation_code text,
+  substation_name text,
+  temperature numeric,
+  voltage numeric,
+  current_value numeric,
+  power numeric,
+  metrics jsonb
+)
+
+statistics_ai_analyses(
+  id uuid primary key,
+  period_start date,
+  period_end date,
+  status text,
+  model text,
+  trigger_type text,
+  request_payload jsonb,
+  response_payload jsonb,
+  error_message text,
+  created_by uuid,
+  created_at timestamptz,
+  completed_at timestamptz
+)
+
+statistics_ai_snapshots(
+  id uuid primary key,
+  analysis_id uuid references statistics_ai_analyses(id),
+  period_start date,
+  period_end date,
+  summary jsonb,
+  warnings jsonb,
+  risks jsonb,
+  repairs jsonb,
+  load_forecast jsonb,
+  telemetry jsonb,
+  data_quality jsonb,
+  raw_payload jsonb,
+  created_at timestamptz
+)
+```
+
+## AI pipeline
+
+`runStatisticsAiAnalysis(triggerType, userId)`:
+
+1. Собирает контекст из daily reports, active warnings, repairs, thresholds and forecast baseline.
+2. Компактно упаковывает input для OpenRouter.
+3. Требует JSON-ответ по схеме `ai-statistics-analysis.v1`.
+4. Если модель вернула reasoning/plain text/битый JSON, запускает fallback-анализ.
+5. Нормализует результат: фильтрует водоканал/посторонние сущности, оставляет тяговые подстанции `ТП №1..ТП №8`.
+6. Upsert/resolve предупреждений в `warnings`.
+7. Сохраняет запуск в `statistics_ai_analyses` и snapshot в `statistics_ai_snapshots`.
+
+Важно: OpenRouter может вернуть reasoning вместо JSON. В `ai-statistics.ts` уже есть защита `extractJson`, compact/tiny attempts и fallback-модели.
+
+## API contracts
+
+```text
+GET  /api/analytics/settings
+PUT  /api/analytics/settings
+GET  /api/analytics/ai-analysis/latest
+POST /api/analytics/ai-analysis/run
+```
+
+Legacy:
+
+```text
+GET  /api/statistics/ai-analysis/latest
+POST /api/statistics/ai-analysis/run
+```
+
+## Как добавить новый виджет
+
+1. Добавь `AnalyticsWidgetId` в client/server config types.
+2. Добавь запись в `analyticsWidgets` с `defaultLayout`. Если блок должен быть доступен пользователю, не ставь `availableInConstructor: false`.
+3. Добавь UI-компонент внутри `widgets/statistics-dashboard/ui`.
+4. Добавь case в `analytics-configured-page.tsx`.
+5. Проверь `analytics-constants.ts`: это единый каталог блоков конструктора и группировка палитры.
+6. При необходимости добавь backend data/API внутри `server/src/modules/analytics`.
+7. Обнови OpenAPI, если появился новый HTTP endpoint или новый `AnalyticsWidgetId`.
+
+Важно: конструктор должен работать с атомарными блоками, а не только с крупными секциями. Если внутри большого блока есть самостоятельная KPI-карточка, график, таблица или список, добавляй отдельный `AnalyticsWidgetId` для этой части, чтобы пользователь мог разместить ее независимо от родительского раздела.
+
+Размеры блоков хранятся в `widgetLayouts`: `width` - span в 12-колоночной сетке, `height` - количество строк auto-layout. Не зашивай размеры только в CSS, иначе сохраненная конфигурация и реальный дашборд начнут расходиться.
+
+## Как добавить новый собираемый показатель
+
+Новые данные для аналитики добавляются не отдельной ручной страницей, а через существующую цепочку конфигураций и ежедневных отчетов.
+
+1. На фронте смотри `client/src/pages/configurations/ui/configurations-page.tsx`.
+2. Карточки показателей живут в секциях `statistics_device_metric_thresholds` и `statistics_substation_metric_thresholds`.
+3. Для устройства новый показатель должен иметь стабильный `id`, `metricName`, `unit` и пороги. Этот `id` становится колонкой ежедневного отчета.
+4. При сохранении отчета сервер сохраняет все динамические значения в `daily_report_rows.metrics`. Legacy-поля `temperature`, `voltage`, `current_value`, `power` оставлены для старого кода.
+5. `server/src/modules/analytics/ai-statistics.ts` выбирает `drr.metrics` вместе со старыми колонками, поэтому новые показатели попадают в AI input.
+
+Не возвращай отдельную `/analytics/data` страницу и `analytics_data_categories`, если задача про данные устройств/подстанций. Для этого проекта source of truth - конфигурация собираемых показателей и ежедневный отчет.
+
+## Проверки
+
+Минимум после изменений:
+
+```bash
+npm --prefix client run build
+npm --prefix server run build
+```
+
+Если трогал OpenAPI, проверь `GET /api/docs/openapi.json` после запуска сервера.

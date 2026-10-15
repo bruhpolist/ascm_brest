@@ -13,7 +13,7 @@ function getRiskLabel(value: string | undefined) {
   return value ?? 'Средний'
 }
 
-function getAnalysisCards(analysis?: AiStatisticsAnalysis | null): StatSummaryCard[] {
+export function getStatisticsSummaryCards(analysis?: AiStatisticsAnalysis | null): StatSummaryCard[] {
   if (!analysis?.summary) return statSummaryCards
 
   return statSummaryCards.map((card) => {
@@ -61,41 +61,47 @@ function getAnalysisCards(analysis?: AiStatisticsAnalysis | null): StatSummaryCa
 }
 
 export function StatisticsSummaryGrid({ analysis }: StatisticsSummaryGridProps) {
-  const cards = getAnalysisCards(analysis)
+  const cards = getStatisticsSummaryCards(analysis)
 
   return (
     <section className="statistics-summary-grid" aria-label="Общая статистика">
-      {cards.map((card) => {
-        const Icon = card.icon
-        const HintIcon = card.hintIcon
-
-        return (
-          <article className="statistics-summary-card" key={card.title}>
-            <div>
-              <span>{card.title}</span>
-              <strong>
-                {card.numericValue != null ? (
-                  <>
-                    {card.title === 'Температура' && card.numericValue > 0 ? '+' : null}
-                    <CountUpNumber value={card.numericValue} />
-                  </>
-                ) : (
-                  card.valueText
-                )}
-                {card.unit ? <em>{card.unit}</em> : null}
-              </strong>
-              <small className={`statistics-summary-card__hint statistics-summary-card__hint--${card.tone}`}>
-                <HintIcon aria-hidden="true" size={16} strokeWidth={2} />
-                {card.hint}
-              </small>
-            </div>
-
-            <span className={`statistics-summary-card__icon statistics-summary-card__icon--${card.tone}`}>
-              <Icon aria-hidden="true" size={24} strokeWidth={2} />
-            </span>
-          </article>
-        )
-      })}
+      {cards.map((card) => <StatisticsSummaryCard card={card} key={card.title} />)}
     </section>
+  )
+}
+
+type StatisticsSummaryCardProps = {
+  card: StatSummaryCard
+}
+
+export function StatisticsSummaryCard({ card }: StatisticsSummaryCardProps) {
+  const Icon = card.icon
+  const HintIcon = card.hintIcon
+
+  return (
+    <article className="statistics-summary-card">
+      <div>
+        <span>{card.title}</span>
+        <strong>
+          {card.numericValue != null ? (
+            <>
+              {card.title === 'Температура' && card.numericValue > 0 ? '+' : null}
+              <CountUpNumber value={card.numericValue} />
+            </>
+          ) : (
+            card.valueText
+          )}
+          {card.unit ? <em>{card.unit}</em> : null}
+        </strong>
+        <small className={`statistics-summary-card__hint statistics-summary-card__hint--${card.tone}`}>
+          <HintIcon aria-hidden="true" size={16} strokeWidth={2} />
+          {card.hint}
+        </small>
+      </div>
+
+      <span className={`statistics-summary-card__icon statistics-summary-card__icon--${card.tone}`}>
+        <Icon aria-hidden="true" size={24} strokeWidth={2} />
+      </span>
+    </article>
   )
 }

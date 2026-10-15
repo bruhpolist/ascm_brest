@@ -29,16 +29,14 @@ export type ManagedSubstation = {
 }
 
 const substationCardsConfig: Record<number, { aggregates: number; disabled: number[]; feeders: string[]; inputs: number }> = {
-  1: { aggregates: 3, disabled: [1, 5, 6, 7], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЗВ'], inputs: 2 },
-  2: { aggregates: 2, disabled: [3], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЗВ'], inputs: 3 },
-  3: { aggregates: 4, disabled: [1, 2, 6], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6'], inputs: 1 },
-  4: { aggregates: 1, disabled: [], feeders: ['ЛВ1', 'ЛВ2', 'ЗВ'], inputs: 2 },
-  5: { aggregates: 3, disabled: [2, 4], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4'], inputs: 4 },
-  6: { aggregates: 2, disabled: [1, 2, 5], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5'], inputs: 2 },
-  7: { aggregates: 5, disabled: [4], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЗВ'], inputs: 3 },
-  8: { aggregates: 2, disabled: [1, 3, 4], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4'], inputs: 1 },
-  9: { aggregates: 4, disabled: [2, 7], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7'], inputs: 2 },
-  10: { aggregates: 1, disabled: [1], feeders: ['ЛВ1', 'ЛВ2'], inputs: 3 },
+  1: { aggregates: 3, disabled: [1, 5, 6, 7], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  2: { aggregates: 3, disabled: [3], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  3: { aggregates: 3, disabled: [1, 2, 6], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  4: { aggregates: 3, disabled: [], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  5: { aggregates: 3, disabled: [2, 4], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  6: { aggregates: 3, disabled: [1, 2, 5], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  7: { aggregates: 3, disabled: [4], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
+  8: { aggregates: 3, disabled: [1, 3, 4], feeders: ['ЛВ1', 'ЛВ2', 'ЛВ3', 'ЛВ4', 'ЛВ5', 'ЛВ6', 'ЛВ7', 'ЛВ8', 'ЗВ', 'ПЗШ'], inputs: 3 },
 }
 
 function getState(index: number, disabled: number[]): ControlState {
@@ -51,10 +49,10 @@ function createInputs(substationNumber: number, count: number, disabled: number[
 
     return {
       id: `tp-${substationNumber}-mv-${number}`,
-      label: `МВ${number}`,
+      label: `МВ ${number}`,
       mode: 'ТУ',
       state: getState(number, disabled),
-      text: `Ввод ${number}`,
+      text: `Масляный выключатель ${number}`,
       variant: 'breaker',
     }
   })
@@ -66,10 +64,10 @@ function createAggregates(substationNumber: number, count: number, disabled: num
 
     return {
       id: `tp-${substationNumber}-a-${number}`,
-      label: `А${number}`,
+      label: `А ${number}`,
       mode: number % 3 === 0 ? 'МУ' : 'ТУ',
       state: getState(number, disabled),
-      text: `Агрегат ${number}`,
+      text: `Трансформатор ${number}`,
       variant: 'aggregate',
     }
   })
@@ -81,10 +79,10 @@ function createFeeders(substationNumber: number, labels: string[], disabled: num
 
     return {
       id: `tp-${substationNumber}-feeder-${label.toLowerCase()}`,
-      label,
+      label: label.replace('ЛВ', 'ЛВ '),
       mode: 'ТУ',
       state: getState(number, disabled),
-      text: label === 'ЗВ' ? 'Запасной ввод' : `Фидер ${label.replace('ЛВ', '')}`,
+      text: label === 'ЗВ' ? 'Запасной выключатель' : label === 'ПЗШ' ? 'Переключатель запасной шины' : `Линейный выключатель ${label.replace('ЛВ', '')}`,
       variant: 'breaker',
       voltage: '+600В',
     }
@@ -99,14 +97,14 @@ const panelStates: SubstationControlPanel['states'] = [
   { label: 'Потенциальная защита', state: 'enabled' },
 ]
 
-export const managedSubstations: ManagedSubstation[] = Array.from({ length: 10 }, (_, index) => {
+export const managedSubstations: ManagedSubstation[] = Array.from({ length: 8 }, (_, index) => {
   const number = index + 1
   const config = substationCardsConfig[number]
-  const offline = [3, 6, 8, 9, 10].includes(number)
+  const offline = [3, 6, 8].includes(number)
 
   return {
     id: `tp-${number}`,
-    label: `ТП${number}`,
+    label: `ТП №${number}`,
     status: offline ? 'offline' : 'online',
     inputs: createInputs(number, config.inputs, config.disabled),
     aggregates: createAggregates(number, config.aggregates, config.disabled),
