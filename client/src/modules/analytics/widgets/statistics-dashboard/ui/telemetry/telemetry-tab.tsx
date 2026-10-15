@@ -21,13 +21,13 @@ export function TelemetryTab() {
       <header className="telemetry-page-header">
         <div>
           <h1>Телеметрия в реальном времени</h1>
-          <p>Обновлено: 14:32:15 • Интервал: 5 сек</p>
+          <p>Демонстрационные показатели оборудования</p>
         </div>
 
         <div className="telemetry-page-header__actions">
           <button className="telemetry-page-header__live" type="button">
             <span />
-            Live
+            Демо
           </button>
           <button className="telemetry-tab__refresh-button" onClick={() => setExportModalOpen(true)} type="button">
             <Download aria-hidden="true" size={16} strokeWidth={2} />
@@ -43,6 +43,7 @@ export function TelemetryTab() {
         onSelect={handleExport}
       />
 
+      <p>Демонстрационные показатели: пока не связаны с MQTT. Экспорт содержит демонстрационные данные.</p>
       <div className="telemetry-metrics-grid">
         {telemetryMetrics.map((metric) => (
           <TelemetryMetricCard key={metric.id} metric={metric} />
