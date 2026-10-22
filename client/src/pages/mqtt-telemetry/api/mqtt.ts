@@ -7,7 +7,9 @@ export type MqttMessage = {
   encoding: string; receivedAt: string; qos: number; retained: boolean
 }
 export type MqttInbox = { status: MqttStatus; messages: MqttMessage[]; hasMore: boolean; nextCursor: string | null }
-export type DeviceField = { key: string; label: string; unit: string; value: number | string; updatedAt: string; chart: boolean }
+export type MetricLimits = { min: number | null; max: number | null; critical: number | null; criticalDirection: 'above' | 'below' }
+export type MqttMetricSetting = MetricLimits & { topic: string; key: string; label: string; unit: string; deviceName: string; currentValue: number | null; updatedAt: string; retained: boolean; isCritical: boolean }
+export type DeviceField = { key: string; label: string; unit: string; value: number | string; updatedAt: string; chart: boolean; numericValue?: number; limits?: MetricLimits; isCritical?: boolean }
 export type DeviceState = { topic: string; deviceId: string; name: string; lastReceivedAt: string; retained: boolean; fields: DeviceField[]; senderTime?: string }
 export type DevicesResponse = { devices: DeviceState[]; status: MqttStatus }
 export type HistoryPeriod = '15m' | 'hour' | '6h' | 'day' | 'week' | 'month' | 'custom'

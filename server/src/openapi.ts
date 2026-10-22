@@ -44,6 +44,20 @@ export const openApiDocument = {
     { name: 'Logs', description: 'Журналы авторизации и аудита. Требуется роль Администратор' },
   ],
   paths: {
+    '/api/mqtt/settings': {
+      get: {
+        tags: ['Configuration'], summary: 'Все текущие MQTT-показатели с независимыми порогами',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json({ type: 'object', properties: { metrics: { type: 'array', items: ref('MqttMetricSetting') } } }), 401: ok('Требуется авторизация') },
+      },
+      put: {
+        tags: ['Configuration'], summary: 'Сохранить диапазоны графиков и критические пороги MQTT',
+        description: 'Право Конфигурации/edit. Пустые границы передаются как null. min < max; criticalDirection задаёт включительное сравнение above (>=) или below (<=).',
+        security: [{ cookieAuth: [] }],
+        requestBody: json({ type: 'object', required: ['metrics'], properties: { metrics: { type: 'array', items: ref('MqttMetricSetting') } } }),
+        responses: { 200: json({ type: 'object', properties: { metrics: { type: 'array', items: ref('MqttMetricSetting') } } }), 400: json(ref('ErrorResponse')), 403: ok('Недостаточно прав') },
+      },
+    },
     '/api/mqtt/status': {
       get: {
         tags: ['Analytics'],
@@ -735,6 +749,16 @@ export const openApiDocument = {
       LogsScopeQueryParameter: { name: 'scope', in: 'query', schema: { type: 'string', enum: ['auth', 'audit'], default: 'auth' } },
     },
     schemas: {
+      MqttMetricSetting: {
+        type: 'object', required: ['topic', 'key', 'min', 'max', 'critical', 'criticalDirection'], properties: {
+          topic: { type: 'string' }, key: { type: 'string' },
+          min: { type: 'number', nullable: true }, max: { type: 'number', nullable: true }, critical: { type: 'number', nullable: true },
+          criticalDirection: { type: 'string', enum: ['above', 'below'] },
+          label: { type: 'string', readOnly: true }, unit: { type: 'string', readOnly: true }, deviceName: { type: 'string', readOnly: true },
+          currentValue: { type: 'number', nullable: true, readOnly: true }, updatedAt: { type: 'string', format: 'date-time', readOnly: true },
+          retained: { type: 'boolean', readOnly: true }, isCritical: { type: 'boolean', readOnly: true },
+        },
+      },
       MqttTelemetryDevice: {
         type: 'object', properties: {
           topic: { type: 'string' }, deviceId: { type: 'string' }, name: { type: 'string' },
@@ -743,6 +767,11 @@ export const openApiDocument = {
             key: { type: 'string' }, label: { type: 'string' }, unit: { type: 'string' },
             value: { oneOf: [{ type: 'number' }, { type: 'string' }] }, chart: { type: 'boolean' },
             updatedAt: { type: 'string', format: 'date-time' },
+            numericValue: { type: 'number' }, isCritical: { type: 'boolean' },
+            limits: { type: 'object', properties: {
+              min: { type: 'number', nullable: true }, max: { type: 'number', nullable: true }, critical: { type: 'number', nullable: true },
+              criticalDirection: { type: 'string', enum: ['above', 'below'] },
+            } },
           } } },
         },
       },

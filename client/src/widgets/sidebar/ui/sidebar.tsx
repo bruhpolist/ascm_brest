@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown, Layers3, ShieldCheck } from 'lucide-react'
+import { ChevronDown, Layers3, ShieldCheck, Radio } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../features/auth/model/use-auth'
-import { appRoutes, type AppRoute } from '../../../shared/config/routes'
+import { appRoutes, mqttRoutes, type AppRoute } from '../../../shared/config/routes'
 
 function ScadaIcon() {
   return (
@@ -59,6 +59,7 @@ export function Sidebar() {
   const adminRoutes = visibleRoutes.filter((route) => 'adminOnly' in route && route.adminOnly)
   const hasActiveAdminRoute = adminRoutes.some((route) => location.pathname === route.path)
   const hasActiveAdditionalRoute = additionalRoutes.some((route) => location.pathname === route.path)
+  const [mqttOpen, setMqttOpen] = useState(location.pathname.startsWith('/mqtt-telemetry'))
   const [isAdditionalGroupOpen, setAdditionalGroupOpen] = useState(hasActiveAdditionalRoute)
   const [isAdminGroupOpen, setAdminGroupOpen] = useState(hasActiveAdminRoute)
 
@@ -78,6 +79,18 @@ export function Sidebar() {
         {regularRoutes.map((item) => (
           <RouteLink item={item} key={item.path} />
         ))}
+
+        <div className="sidebar__group">
+          <button type="button" aria-expanded={mqttOpen} aria-controls="mqtt-sidebar-menu"
+            className={`sidebar__group-trigger ${location.pathname.startsWith('/mqtt-telemetry') ? 'sidebar__group-trigger--active' : ''}`}
+            onClick={() => setMqttOpen((open) => !open)}>
+            <Radio className="sidebar__icon" size={16} /><span>Телеметрия MQTT</span>
+            <ChevronDown size={16} className={`sidebar__group-arrow ${mqttOpen ? 'sidebar__group-arrow--open' : ''}`} />
+          </button>
+          <div id="mqtt-sidebar-menu" inert={!mqttOpen} className={`sidebar__group-content ${mqttOpen ? 'sidebar__group-content--open' : ''}`}>
+            <div className="sidebar__group-inner">{mqttRoutes.map((item) => <RouteLink key={item.path} item={item} nested />)}</div>
+          </div>
+        </div>
 
         {additionalRoutes.length ? (
           <div className="sidebar__group">

@@ -3,6 +3,8 @@ import { buildDeviceState, describeMetric, historyRange, excludedLoraDeviceTopic
 import { db } from '../../db.js'
 import { shouldStoreMqttMessage, type MqttMessage } from './message.js'
 import { loraTopicPattern } from './topics.js'
+import { getMetricSettings } from './settings.js'
+import { exceedsCritical } from './limits.js'
 
 export async function storeMessage(message: MqttMessage) {
   if (!shouldStoreMqttMessage(message.topic, message.rawPayload)) return
@@ -54,7 +56,12 @@ export async function getDeviceStates(topic?: string) {
     select topic, payload, field_times as "fieldTimes", received_at as "receivedAt", retained
     from mqtt_device_states where topic ~ $1 and ($2::text is null or topic = $2) order by topic
   `, [loraTopicPattern, topic ?? null])
+  const settings = await getMetricSettings()
   return result.rows.map((row) => buildDeviceState({ ...row, receivedAt: new Date(row.receivedAt).toISOString() })).filter(isVisibleLoraDevice)
+    .map((device) => ({ ...device, fields: device.fields.map((field) => {
+      const limits = settings.find((s) => s.topic === device.topic && s.key === field.key)
+      return { ...field, limits, isCritical: exceedsCritical(field.numericValue ?? field.value, limits) }
+    }) }))
 }
 
 export async function getTelemetryHistory(period: HistoryPeriod, end: Date, topic?: string, start?: Date) {

@@ -17,6 +17,10 @@ test('PostgreSQL history, latest partial state, aggregation and cursor pages', {
       received_at timestamptz not null, retained boolean not null, last_message_id bigint not null
     )`)
     db.query = (...args) => connection.query(...args)
+    await connection.query(`create temp table mqtt_metric_limits (
+      topic text, key text, min double precision, max double precision, critical double precision,
+      critical_direction text default 'above'
+    )`)
     const topic = 'lora/am319/test'
     const deviceTopic = 'lora/test'
     async function write(payload, receivedAt, messageTopic = topic) {
@@ -27,8 +31,13 @@ test('PostgreSQL history, latest partial state, aggregation and cursor pages', {
     await write({ temperature: 24 }, '2026-10-15T10:01:00Z')
     await write({ humidity: 50 }, '2026-10-15T10:02:00Z')
     await write({ temperature: 99 }, '2026-10-15T10:02:00Z', 'raw/am319/test')
+    await connection.query(`insert into mqtt_metric_limits (topic,key,min,max,critical,critical_direction)
+      values ('lora/test','temperature',0,30,18,'above')`)
     const [state] = await getDeviceStates()
     assert.equal(state.fields.find(field => field.key === 'temperature').value, 24)
+    assert.equal(state.fields.find(field => field.key === 'temperature').isCritical, true)
+    assert.equal(state.fields.find(field => field.key === 'temperature').limits.max, 30)
+    assert.equal(state.fields.find(field => field.key === 'humidity').isCritical, false)
     assert.equal(state.fields.find(field => field.key === 'humidity').value, 50)
     assert.equal(Date.parse(state.fields.find(field => field.key === 'temperature').updatedAt), Date.parse('2026-10-15T10:01:00Z'))
     const day = await getTelemetryHistory('day', new Date('2026-10-15T11:00:00Z'), topic)
@@ -87,7 +96,7 @@ test('PostgreSQL history, latest partial state, aggregation and cursor pages', {
 
   } finally {
     db.query = originalQuery
-    await connection.query('drop table if exists pg_temp.mqtt_device_states, pg_temp.mqtt_messages')
+    await connection.query('drop table if exists pg_temp.mqtt_device_states, pg_temp.mqtt_messages, pg_temp.mqtt_metric_limits')
     connection.release()
     await db.end()
   }

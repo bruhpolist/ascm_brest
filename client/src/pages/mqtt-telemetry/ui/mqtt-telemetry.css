@@ -192,3 +192,6 @@
 .mqtt-air-quality__charts { padding: 18px; background: #fcfcfd; }
 @media (max-width: 600px) { .mqtt-air-quality > summary { gap: 9px; padding: 14px; } .mqtt-air-quality > summary .mqtt-count { display: none; } .mqtt-air-quality__charts { padding: 12px; } }
 @media (prefers-reduced-motion: reduce) { .mqtt-air-quality__arrow { transition: none; } }
+.mqtt-device-card.mqtt-device-card--critical { border: 2px solid #d92d20; }
+.mqtt-field--critical { outline: 2px solid #d92d20; outline-offset: 3px; border-radius: 8px; background: #fff1f0; }
+.mqtt-critical-label { color: #b42318; font-size: 12px; }

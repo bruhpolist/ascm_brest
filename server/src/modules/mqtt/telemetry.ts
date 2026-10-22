@@ -1,6 +1,7 @@
 import { isLoraTopic } from './topics.js'
+import type { MetricLimits } from './limits.js'
 type Payload = Record<string, unknown>
-export type DeviceField = { key: string; label: string; unit: string; value: number | string; updatedAt: string; chart: boolean }
+export type DeviceField = { key: string; label: string; unit: string; value: number | string; updatedAt: string; chart: boolean; numericValue?: number; limits?: MetricLimits; isCritical?: boolean }
 export type DeviceState = {
   topic: string; deviceId: string; name: string; lastReceivedAt: string; retained: boolean; fields: DeviceField[]; senderTime?: string
 }
@@ -71,7 +72,8 @@ export function buildDeviceState(row: { topic: string; payload: Payload; fieldTi
         : rawKey === 'position' ? String(value)
         : rawKey === 'pir' ? (value === 'idle' || value === 0 ? 'Нет движения' : value === 'trigger' || value === 'occupied' || value === 1 ? 'Обнаружено' : String(value))
         : value === 0 || value === false ? 'Нет срабатывания' : value === 1 || value === true ? 'Активен' : String(value)
-      fields.push({ key: rawKey, label: statusLabels[rawKey], unit: '', value: label, chart: false, updatedAt })
+      fields.push({ key: rawKey, label: statusLabels[rawKey], unit: '', value: label, chart: false, updatedAt,
+        ...(typeof value === 'number' ? { numericValue: value } : typeof value === 'boolean' ? { numericValue: Number(value) } : {}) })
     } else if (typeof value === 'number' && Number.isFinite(value)) {
       const metric = describeMetric(rawKey, topic)
       if (metric) fields.push({ ...metric, value, updatedAt })

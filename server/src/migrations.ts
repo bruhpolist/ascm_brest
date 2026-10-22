@@ -126,6 +126,22 @@ const migrations: Migration[] = [
     description: 'Remove empty and legacy decoded MQTT messages and rebuild latest states',
     sql: mqttCleanupSql,
   },
+  {
+    id: '0008_mqtt_metric_limits',
+    description: 'Independent MQTT chart ranges and critical thresholds',
+    sql: `create table if not exists mqtt_metric_limits (
+      topic text not null, key text not null,
+      min double precision, max double precision, critical double precision,
+      critical_direction text not null default 'above' check (critical_direction in ('above','below')),
+      updated_at timestamptz not null default now(), primary key(topic,key),
+      check (min is null or max is null or min < max)
+    );
+    create table if not exists mqtt_metric_alert_states (
+      topic text not null, key text not null, active boolean not null,
+      updated_at timestamptz not null default now(), primary key(topic,key),
+      foreign key(topic,key) references mqtt_metric_limits(topic,key) on delete cascade
+    );`,
+  },
 ]
 
 async function ensureMigrationsTable() {

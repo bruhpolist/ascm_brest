@@ -4,6 +4,7 @@ import { decodeMessage, saveSample, shouldStoreMqttMessage } from './message.js'
 import { storeMessage } from './repository.js'
 import { isLoraTopic } from './topics.js'
 import { queueMqttChange, queueMqttStatus } from './updates.js'
+import { evaluateMqttAlerts } from './alerts.js'
 
 let client: MqttClient | undefined
 let sampleSaved = false
@@ -67,6 +68,10 @@ export function startMqttService() {
       status.lastError = null
       queueMqttChange(deviceTopic, message.topic)
       if (recovered) queueMqttStatus()
+      await evaluateMqttAlerts(message).catch(() => {
+        status.lastError = 'Не удалось обработать критические показатели MQTT'
+        queueMqttStatus()
+      })
     })().catch(() => {
       status.lastError = 'Не удалось сохранить MQTT-сообщение в БД'
       console.error('[MQTT]', status.lastError)

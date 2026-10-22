@@ -1,5 +1,8 @@
 import { Router } from 'express'
-import { requireAuth } from '../../auth.js'
+import { requireAuth, requirePermission } from '../../auth.js'
+import { getMetricInventory, saveMetricSettings } from './settings.js'
+import { validateMetricSettings } from './limits.js'
+import { queueMqttChange } from './updates.js'
 import { getDeviceStates, getTelemetryHistory, listMessagePage } from './repository.js'
 import { getMqttStatus } from './service.js'
 import { historyPeriods, historyRange, type HistoryPeriod } from './telemetry.js'
@@ -7,6 +10,20 @@ import { historyPeriods, historyRange, type HistoryPeriod } from './telemetry.js
 export const mqttRouter = Router()
 mqttRouter.use(requireAuth)
 mqttRouter.get('/status', (_req, res) => { res.json(getMqttStatus()) })
+
+mqttRouter.get('/settings', async (_req, res, next) => {
+  try { res.json({ metrics: await getMetricInventory() }) } catch (error) { next(error) }
+})
+mqttRouter.put('/settings', requirePermission('Конфигурации', 'edit'), async (req, res, next) => {
+  let settings
+  try { settings = validateMetricSettings(req.body?.metrics) }
+  catch (error) { res.status(400).json({ message: (error as Error).message }); return }
+  try {
+    await saveMetricSettings(settings)
+    for (const row of settings) queueMqttChange(row.topic, row.topic)
+    res.json({ metrics: await getMetricInventory() })
+  } catch (error) { next(error) }
+})
 
 function validDate(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value))

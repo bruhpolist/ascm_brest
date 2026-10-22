@@ -27,7 +27,7 @@ export const appRoutes = [
   { path: '/security', label: 'Безопасность', icon: securityIcon, adminOnly: true },
   { path: '/integrations', label: 'Интеграции', icon: integrationsIcon },
   { path: '/devices', label: 'Устройства', icon: devicesIcon },
-  { path: '/mqtt-telemetry', label: 'Телеметрия MQTT', icon: monitoringIcon },
+  { path: '/mqtt-telemetry', label: 'Телеметрия MQTT', icon: monitoringIcon, hideInSidebar: true },
   { path: '/requests', label: 'Заявки', icon: loggingIcon },
   { path: '/maps', label: 'Карты', icon: mapsIcon },
   { path: '/schemes', label: 'Схемы', icon: configurationsIcon },
@@ -52,3 +52,10 @@ export type AppRoutePath = (typeof appRoutes)[number]['path']
 export function canAccessRoute(route: AppRoute, userRole?: string) {
   return !('adminOnly' in route && route.adminOnly) || userRole === 'Администратор'
 }
+
+export const mqttRoutes: AppRoute[] = [
+  { path: '/mqtt-telemetry/devices', label: 'Устройства и графики', icon: monitoringIcon },
+  { path: '/mqtt-telemetry/schemes', label: 'Схемы MQTT', icon: configurationsIcon },
+  { path: '/mqtt-telemetry/messages', label: 'История сообщений', icon: loggingIcon },
+  { path: '/mqtt-telemetry/configurations', label: 'Конфигурации MQTT', icon: configurationsIcon },
+]
