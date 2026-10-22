@@ -12,7 +12,7 @@ export type MqttMetricAnalysis = {
   warnings: AnalysisWarning[];
 }
 export type AiSeverity = 'critical' | 'warning' | 'info'
-export type AiFinding = { title: string; severity: AiSeverity; metricIds: string[]; evidence: string[]; possibleCauses: string[]; actions: string[]; verification: string }
+export type AiFinding = { origin?: 'rules'; title: string; severity: AiSeverity; metricIds: string[]; evidence: string[]; possibleCauses: string[]; actions: string[]; verification: string }
 export type AiForecast = { sourceAt?: string | null; sourceValue?: number | null; metricId: string; status: 'available' | 'unavailable'; reason: string; points: Array<{ time: string; value: number }>; assumptions: string[] }
 export type AiWeatherImpact = {
   summary: string;
@@ -22,8 +22,8 @@ export type AiWeatherImpact = {
 }
 export type AiReport = {
   summary: string; warnings: Array<{ metricId: string | null; severity: AiSeverity; text: string }>; recommendations: string[]; limitations: string[];
-  version?: 2; findings?: AiFinding[];
-  metricAssessments?: Array<{ metricId: string; status: 'critical' | 'attention' | 'observing' | 'no_data'; assessment: string }>;
+  validationNotes?: string[]; version?: 2; findings?: AiFinding[];
+  metricAssessments?: Array<{ origin?: 'rules'; metricId: string; status: 'critical' | 'attention' | 'observing' | 'no_data'; assessment: string }>;
   forecasts?: AiForecast[]; weatherImpact?: AiWeatherImpact | null; weatherSource?: { time: string; coLocated: boolean } | null;
 }
 export type SavedAiReport = { id: string; model: string; createdAt: string; sourceUntil: string; sourceLastAt: string; result: AiReport; outdated?: boolean }

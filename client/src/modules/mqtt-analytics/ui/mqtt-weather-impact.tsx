@@ -16,12 +16,12 @@ export function MqttWeatherImpact({ weather, report, metrics, mode }: { weather:
   const outdated = !!report?.outdated || !!source && source.time !== weather.time
   if (mode === 'system') return <section className="weather-system-impact mqtt-weather-impact" aria-label="Влияние на систему">
     <h2><Sparkles size={20} />Влияние на систему</h2>
-    <p className="mqtt-analysis-note">{impact ? impact.summary : 'ИИ сопоставит погодные условия со всеми доступными показателями, состояниями и историей MQTT. Запустите анализ ниже с учётом погоды.'}</p>
+    <p className="mqtt-analysis-note">{impact ? impact.summary : 'ИИ сопоставит погодные условия со всеми доступными показателями, состояниями и историей MQTT. Нажмите «Запустить анализ» и включите погодный контекст.'}</p>
     {outdated && impact && <p className="mqtt-ai-outdated">Контекст изменился после анализа. Показана оценка от {new Date(report!.createdAt).toLocaleString('ru-RU')}.</p>}
     {source && impact && <p className="mqtt-analysis-note">{source.coLocated ? 'Место установки подтверждено пользователем; условия размещения приборов требуют уточнения.' : 'Совпадение мест не подтверждено: влияние рассматривается условно.'}</p>}
     <div className="weather-system-impact__list">{impact ? impact.systemImpacts.map((item, index) => <article className={`weather-impact-card weather-impact-card--${item.severity === 'critical' ? 'orange' : 'blue'}`} key={index}>
       <h3><Activity size={20} />{item.title}</h3><p>{item.evidence}</p><p><strong>Проверка:</strong> {item.action}</p><MetricLinks ids={item.metricIds} metrics={metrics} />
-    </article>) : ['Гидравлические показания', 'Измерения и связь', 'Электропитание'].map(title => <article className="weather-impact-card weather-impact-card--blue" key={title}><h3><Activity size={20} />{title}</h3><p>Ожидается ИИ-анализ погодного контекста и фактической телеметрии.</p></article>)}</div>
+    </article>) : <p className="mqtt-analysis-note">{report?.result.validationNotes?.find(note => note.startsWith('Погода:')) ?? 'Оценка появится после завершения анализа с погодой.'}</p>}</div>
   </section>
   return <section className="weather-factor-analysis mqtt-weather-impact"><h2><Sparkles size={20} />Анализ влияния погодных факторов</h2>
     <p className="mqtt-analysis-note">Пять погодных факторов и возможные пути влияния на стенд. Оценка ИИ не заменяет проверку условий на месте.</p>

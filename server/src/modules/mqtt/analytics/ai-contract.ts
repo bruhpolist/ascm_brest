@@ -8,7 +8,7 @@ export type AiWeatherContext = {
   current: Pick<LocationWeather, 'temperature' | 'apparentTemperature' | 'humidity' | 'windSpeed' | 'pressure' | 'precipitation' | 'thunderstorm' | 'description'>;
   hourly: LocationWeather['hourly']; days: Array<Omit<LocationWeather['days'][number], 'label'>>;
 }
-export type AiFinding = { title: string; severity: Severity; metricIds: string[]; evidence: string[]; possibleCauses: string[]; actions: string[]; verification: string }
+export type AiFinding = { origin?: 'rules'; title: string; severity: Severity; metricIds: string[]; evidence: string[]; possibleCauses: string[]; actions: string[]; verification: string }
 export type AiForecast = { sourceAt?: string | null; sourceValue?: number | null; metricId: string; status: 'available' | 'unavailable'; reason: string; points: Array<{ time: string; value: number }>; assumptions: string[] }
 export type AiWeatherImpact = {
   summary: string;
@@ -18,19 +18,20 @@ export type AiWeatherImpact = {
 }
 export type AiReport = {
   summary: string; warnings: Array<{ metricId: string | null; severity: Severity; text: string }>; recommendations: string[]; limitations: string[];
+  validationNotes?: string[];
   version?: 2; findings?: AiFinding[];
-  metricAssessments?: Array<{ metricId: string; status: 'critical' | 'attention' | 'observing' | 'no_data'; assessment: string }>;
+  metricAssessments?: Array<{ origin?: 'rules'; metricId: string; status: 'critical' | 'attention' | 'observing' | 'no_data'; assessment: string }>;
   forecasts?: AiForecast[]; weatherImpact?: AiWeatherImpact | null;
   weatherSource?: { time: string; coLocated: boolean } | null;
 }
 export class AiFormatError extends Error {
-  constructor() { super('ИИ-сервис вернул неполный или некорректный анализ. Повторите запрос позже.'); this.name = 'AiFormatError' }
+  constructor(public detail = 'invalid_json') { super('ИИ-сервис вернул неполный или некорректный анализ. Повторите запрос позже.'); this.name = 'AiFormatError' }
 }
 const factors: WeatherFactor[] = ['temperature', 'humidity', 'wind', 'precipitation', 'storm']
 const severity = (v: unknown) => ['critical', 'warning', 'info'].includes(String(v))
 const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 20000
 const texts = (v: unknown, min = 0, max = Infinity): v is string[] => Array.isArray(v) && v.length >= min && v.length <= max && v.every(text)
-const fail = () => { throw new AiFormatError() }
+const fail = (detail = 'invalid_structure') => { throw new AiFormatError(detail) }
 
 export function validateAiReport(data: AiReport, ids: Set<string>, analysis?: MqttAnalysis, weather?: AiWeatherContext | null): AiReport {
   if (!data || !text(data.summary) || !Array.isArray(data.warnings)
@@ -43,12 +44,12 @@ export function validateAiReport(data: AiReport, ids: Set<string>, analysis?: Mq
     && refs(f.metricIds, 1) && texts(f.evidence, 1) && texts(f.possibleCauses) && texts(f.actions, 1) && text(f.verification))) fail()
   if (!Array.isArray(data.metricAssessments) || data.metricAssessments.length !== ids.size
     || new Set(data.metricAssessments.map(m => m?.metricId)).size !== ids.size
-    || !data.metricAssessments.every(m => m && ids.has(m.metricId) && ['critical', 'attention', 'observing', 'no_data'].includes(m.status) && text(m.assessment))) fail()
+    || !data.metricAssessments.every(m => m && ids.has(m.metricId) && ['critical', 'attention', 'observing', 'no_data'].includes(m.status) && text(m.assessment))) fail('metric_coverage')
   for (const metric of analysis?.metrics ?? []) {
     if (!metric.warnings.some(w => w.code === 'threshold' && w.severity === 'critical')) continue
     const id = `${metric.topic}/${metric.key}`
     if (!data.metricAssessments!.some(m => m.metricId === id && m.status === 'critical')
-      || !data.findings!.some(f => f.severity === 'critical' && f.metricIds.includes(id))) fail()
+      || !data.findings!.some(f => f.severity === 'critical' && f.metricIds.includes(id))) fail('critical_coverage')
   }
   if (!Array.isArray(data.forecasts) || data.forecasts.length > ids.size || new Set(data.forecasts.map(f => f?.metricId)).size !== data.forecasts.length) fail()
   for (const forecast of data.forecasts!) {
@@ -72,12 +73,13 @@ export function validateAiReport(data: AiReport, ids: Set<string>, analysis?: Mq
   if (analysis && !analysis.metrics.filter(m => !m.discrete).every(m => data.forecasts!.some(f => f.metricId === `${m.topic}/${m.key}`))) fail()
   if (weather) {
     const impact = data.weatherImpact
-    if (!impact || !text(impact.summary) || !texts(impact.limitations, 1) || !Array.isArray(impact.systemImpacts)
+    if (impact === null && data.validationNotes?.some(note => note.startsWith('Погода:'))) { /* Optional section is unavailable, core report stays usable. */ }
+    else if (!impact || !text(impact.summary) || !texts(impact.limitations, 1) || !Array.isArray(impact.systemImpacts)
       || impact.systemImpacts.length < 1 || !impact.systemImpacts.every(i => i && text(i.title) && severity(i.severity) && text(i.evidence) && text(i.action) && refs(i.metricIds))
-      || !Array.isArray(impact.factors) || impact.factors.length !== factors.length || new Set(impact.factors.map(f => f?.factor)).size !== factors.length
+      || !Array.isArray(impact.factors) || impact.factors.length > factors.length || new Set(impact.factors.map(f => f?.factor)).size !== impact.factors.length
       || !impact.factors.every(f => f && factors.includes(f.factor) && severity(f.severity) && text(f.assessment) && text(f.action) && refs(f.metricIds))) fail()
   } else if (analysis && data.weatherImpact !== null) fail()
-  return { ...base, version: 2, findings: data.findings, metricAssessments: data.metricAssessments, forecasts: data.forecasts?.map(f => {
+  return { ...base, ...(data.validationNotes?.length ? { validationNotes: data.validationNotes } : {}), version: 2, findings: data.findings, metricAssessments: data.metricAssessments, forecasts: data.forecasts?.map(f => {
       const metric = analysis?.metrics.find(m => `${m.topic}/${m.key}` === f.metricId)
       return { metricId: f.metricId, status: f.status, reason: f.reason, points: f.points, assumptions: f.assumptions,
         sourceAt: metric?.lastAt ?? null, sourceValue: metric?.lastValue ?? null }

@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { analyseMetric } from '../../src/modules/mqtt/analytics/model.ts'
 import { parseAiReport, compactMqttAnalysis, AiFormatError } from '../../src/modules/mqtt/analytics/ai.ts'
 import { currentAiForecast } from '../../../client/src/modules/mqtt-analytics/model/ai-forecast.ts'
+import { normalizeAiReport } from '../../src/modules/mqtt/analytics/ai-normalize.ts'
+import { validateAiReport } from '../../src/modules/mqtt/analytics/ai-contract.ts'
 import { extendedReport } from './fixtures/ai-report.mjs'
 
 const now = '2026-10-22T12:00:00.000Z'
@@ -22,7 +24,7 @@ const available = () => {
 
 test('extended diagnostic report requires coverage of every metric and known references', () => {
   assert.equal(parse(available()).metricAssessments.length, 1)
-  for (const mutate of [r => { r.metricAssessments = [] }, r => r.metricAssessments.push(r.metricAssessments[0]), r => { r.findings[0].metricIds = ['invented'] }, r => { r.findings[0].actions = [] }, r => { r.forecasts = [] }, r => { r.metricAssessments = [null] }]) {
+  for (const mutate of [r => { r.metricAssessments = [] }, r => r.metricAssessments.push(r.metricAssessments[0]), r => { r.findings[0].metricIds = ['invented'] }, r => { r.findings[0].actions = [] }, r => { r.metricAssessments = [null] }]) {
     const report = available(); mutate(report); assert.throws(() => parse(report), AiFormatError)
   }
   assert.throws(() => parse({ summary: 'old', warnings: [], recommendations: [], limitations: [] }), AiFormatError)
@@ -31,22 +33,23 @@ test('extended diagnostic report requires coverage of every metric and known ref
 test('AI forecast validation prevents invented time ranges, backwards counters and forecasts through missing data', () => {
   assert.equal(parse(available()).forecasts[0].sourceAt, metric.lastAt)
   for (const mutate of [r => { r.forecasts[0].points[0].time = now }, r => { r.forecasts[0].points[1].time = '2026-10-22T13:00:00Z' }, r => { r.forecasts[0].points.reverse() }, r => { r.forecasts[0].status = 'unavailable' }]) {
-    const report = available(); mutate(report); assert.throws(() => parse(report), AiFormatError)
+    const report = available(); mutate(report); const result = parse(report); assert.equal(result.forecasts[0].status, 'unavailable'); assert(result.validationNotes.length)
   }
   for (const changed of [{ ...metric, discrete: true }, { ...metric, stale: true }, { ...metric, forecast: { ...metric.forecast, points: [] } }, { ...metric, cumulative: true, lastValue: 99 }]) {
-    assert.throws(() => parseAiReport(JSON.stringify(available()), ids, { ...analysis, metrics: [changed] }), AiFormatError)
+    assert.equal(parseAiReport(JSON.stringify(available()), ids, { ...analysis, metrics: [changed] }).forecasts[0].status, 'unavailable')
   }
 })
 
-test('weather report requires all five factors and distinguishes absent and supplied context', () => {
+test('incomplete optional weather preserves valid core without fabricating missing factors', () => {
   const weather = { source: 'Open-Meteo', coLocated: false, time: now, current: { temperature: 5 }, hourly: [], days: [] }
   const report = extendedReport([metric], true)
   const valid = parseAiReport(JSON.stringify(report), ids, analysis, weather)
   assert.equal(valid.weatherImpact.factors.length, 5)
   assert.equal(valid.weatherSource.coLocated, false)
-  assert.throws(() => parseAiReport(JSON.stringify(report), ids, analysis), AiFormatError)
+  assert.equal(parseAiReport(JSON.stringify(report), ids, analysis).weatherImpact, null)
   report.weatherImpact.factors.pop()
-  assert.throws(() => parseAiReport(JSON.stringify(report), ids, analysis, weather), AiFormatError)
+  const partial = parseAiReport(JSON.stringify(report), ids, analysis, weather)
+  assert.equal(partial.weatherImpact.factors.length, 4); assert(partial.validationNotes.some(n => n.startsWith('Погода:')))
 })
 
 test('AI input includes chronological history and states, without graphical limits', () => {
@@ -85,4 +88,27 @@ test('known critical thresholds require a critical assessment and an actionable 
   report.metricAssessments[0].status='critical'
   report.findings[0].severity='critical'
   assert.equal(parseAiReport(JSON.stringify(report),ids,context).findings[0].severity,'critical')
+})
+
+
+test('missing optional forecasts never discard diagnostics or manufacture numeric predictions', () => {
+  for (const forecasts of [[], null, {}, 'invalid']) {
+    const result = parse({ ...available(), forecasts })
+    assert.equal(result.findings.length, 1)
+    assert.equal(result.forecasts[0].status, 'unavailable')
+    assert.deepEqual(result.forecasts[0].points, [])
+  }
+})
+
+test('final recovery labels factual coverage and critical checks separately from AI', () => {
+  const critical = { ...metric, warnings: [{ code: 'threshold', severity: 'critical', message: 'Actual configured threshold exceeded' }] }
+  const context = { ...analysis, metrics: [critical] }
+  const incomplete = { ...available(), metricAssessments: [] }
+  const recovered = validateAiReport(normalizeAiReport(incomplete, context, null, true), ids, context)
+  assert.equal(recovered.metricAssessments[0].origin, 'rules')
+  assert.equal(recovered.findings.find(f => f.severity === 'critical').origin, 'rules')
+  assert(recovered.validationNotes.length)
+  assert.throws(() => normalizeAiReport({ ...incomplete, findings: [] }, context, null, true), AiFormatError)
+  incomplete.findings[0].metricIds = ['invented']
+  assert.throws(() => validateAiReport(normalizeAiReport(incomplete, context, null, true), ids, context), AiFormatError)
 })

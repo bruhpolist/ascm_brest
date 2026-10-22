@@ -25,7 +25,7 @@ export async function saveMqttAiSchedule(input: { enabled?: boolean; weatherLoca
 }
 export async function getMqttAiStatus(options: AnalysisOptions) {
   const [schedule, result] = await Promise.all([getMqttAiSchedule(), db.query<MqttAiJob>(`select ${jobColumns} from mqtt_ai_jobs
-    where period=$1 and topic is not distinct from $2::text and forecast_minutes=$3 order by id desc limit 1`, [options.period, options.topic ?? null, options.forecastMinutes])])
+    where period=$1 and topic is not distinct from $2::text and forecast_minutes=$3 order by mqtt_ai_jobs.id desc limit 1`, [options.period, options.topic ?? null, options.forecastMinutes])])
   const job = result.rows[0] ?? null
   const report = job?.analysisId ? (await db.query(`select id::text,model,result,created_at as "createdAt",source_until as "sourceUntil",source_last_at as "sourceLastAt"
     from mqtt_ai_analyses where id=$1`, [job.analysisId])).rows[0] : null
@@ -43,7 +43,7 @@ export async function enqueueMqttAi(options: AnalysisOptions, weather: AiWeather
   const inserted = await db.query<MqttAiJob>(`insert into mqtt_ai_jobs(trigger_type,scheduled_slot,period,topic,forecast_minutes,weather_request,scope_key)
     values($1,$2,$3,$4,$5,$6::jsonb,$7) on conflict do nothing returning ${jobColumns}`,
     [trigger, slot ?? null, options.period, options.topic ?? null, options.forecastMinutes, JSON.stringify(weather ?? null), scopeKey])
-  const active = inserted.rows[0] ?? (await db.query<MqttAiJob>(`select ${jobColumns} from mqtt_ai_jobs where (scope_key=$1 and status in ('queued','running')) or scheduled_slot=$2 order by (scheduled_slot=$2) desc nulls last,id desc limit 1`, [scopeKey, slot ?? null])).rows[0]
+  const active = inserted.rows[0] ?? (await db.query<MqttAiJob>(`select ${jobColumns} from mqtt_ai_jobs where (scope_key=$1 and status in ('queued','running')) or scheduled_slot=$2 order by (scheduled_slot=$2) desc nulls last,mqtt_ai_jobs.id desc limit 1`, [scopeKey, slot ?? null])).rows[0]
   if (!active) return enqueueMqttAi(options, weather, trigger, slot)
   if (slot && !inserted.rows.length) {
     await db.query('update mqtt_ai_jobs set scheduled_slot=$1 where id=$2 and scheduled_slot is null', [slot, active.id])

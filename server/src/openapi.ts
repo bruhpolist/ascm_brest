@@ -852,9 +852,10 @@ export const openApiDocument = {
         version: { type: 'integer', enum: [2] }, summary: { type: 'string' },
         warnings: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string', nullable: true }, severity: { type: 'string', enum: ['critical','warning','info'] }, text: { type: 'string' } } } },
         recommendations: { type: 'array', items: { type: 'string' } }, limitations: { type: 'array', items: { type: 'string' } },
-        metricAssessments: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string' }, status: { type: 'string', enum: ['critical','attention','observing','no_data'] }, assessment: { type: 'string' } } } },
+        validationNotes: { type: 'array', items: { type: 'string' }, description: 'Части ответа, которые не удалось проверить или получить от модели.' },
+        metricAssessments: { type: 'array', items: { type: 'object', properties: { origin: { type: 'string', enum: ['rules'], description: 'Фактическая автоматическая проверка вместо отсутствующей оценки ИИ.' }, metricId: { type: 'string' }, status: { type: 'string', enum: ['critical','attention','observing','no_data'] }, assessment: { type: 'string' } } } },
         findings: { type: 'array', items: { type: 'object', properties: {
-          title: { type: 'string' }, severity: { type: 'string', enum: ['critical','warning','info'] },
+          origin: { type: 'string', enum: ['rules'] }, title: { type: 'string' }, severity: { type: 'string', enum: ['critical','warning','info'] },
           metricIds: { type: 'array', items: { type: 'string' } },
           evidence: { type: 'array', items: { type: 'string' } }, possibleCauses: { type: 'array', items: { type: 'string' } }, actions: { type: 'array', items: { type: 'string' } }, verification: { type: 'string' },
         } } },

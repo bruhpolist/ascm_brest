@@ -36,6 +36,8 @@ export function Modal({ children, className = '', isOpen, onClose, title }: Moda
   return createPortal(
     <div className={isExiting ? 'modal-overlay modal-overlay--closing' : 'modal-overlay'} onMouseDown={onClose}>
       <section
+        role="dialog"
+        aria-modal="true"
         aria-label={title}
         className={`modal-panel ${isExiting ? 'modal-panel--closing' : ''} ${className}`.trim()}
         onMouseDown={(event) => event.stopPropagation()}

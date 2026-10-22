@@ -43,7 +43,7 @@ export async function getMqttAnalysis(options: AnalysisOptions, now = new Date()
       and ($3::text is null or device_topic=$3) and lower(device_topic) <> all($4::text[])`,
     [from.toISOString(), now.toISOString(), options.topic ?? null, excludedLoraDeviceTopics]),
     db.query(`select id::text,model,result,created_at as "createdAt",source_last_at as "sourceLastAt",source_until as "sourceUntil",input_summary->>'fingerprint' as fingerprint,input_summary->>'contextFingerprint' as "contextFingerprint"
-      from mqtt_ai_analyses where period=$1 and topic is not distinct from $2::text and forecast_minutes=$3 order by id desc limit 1`,
+      from mqtt_ai_analyses where period=$1 and topic is not distinct from $2::text and forecast_minutes=$3 order by mqtt_ai_analyses.id desc limit 1`,
     [options.period, options.topic ?? null, options.forecastMinutes]),
     db.query<{ topic: string; key: string; value: string | number | boolean; previous: string | number | boolean | null; lastAt: Date; count: number; transitions: number; cadence: number | null }>(`
       with samples as (

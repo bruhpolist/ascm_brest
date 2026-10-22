@@ -6,7 +6,7 @@ import type { MqttMetricAnalysis, SavedAiReport } from '../model/types'
 
 ChartJS.register(LinearScale, LineElement, PointElement, Tooltip, Legend, Filler)
 const format = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 3 })
-export function ForecastChart({ metric, report }: { metric: MqttMetricAnalysis; report: SavedAiReport | null }) {
+export function ForecastChart({ metric, report, onOpenAi }: { metric: MqttMetricAnalysis; report: SavedAiReport | null; onOpenAi: () => void }) {
   const threshold: Plugin<'line'> = { id: 'mqtt-analysis-threshold', afterDraw(chart) {
     if (metric.limits.critical === null) return
     const y = chart.scales.y.getPixelForValue(metric.limits.critical)
@@ -51,7 +51,7 @@ export function ForecastChart({ metric, report }: { metric: MqttMetricAnalysis; 
   if (!metric.points.length) return <p className="mqtt-analysis-note">За выбранный период нет обычных показаний для этого ряда.</p>
   return <><div className="mqtt-analysis-chart"><Line options={options} data={data} plugins={[threshold]} role="img" aria-label={`${metric.label}: фактическая история, линейный прогноз и прогноз ИИ`} /></div>
     {ai.forecast ? <div className="mqtt-ai-forecast-caption"><strong>Прогноз ИИ</strong><p>{ai.forecast.reason}</p><span>Анализ от {new Date(report!.createdAt).toLocaleString('ru-RU')}. Сценарная оценка по снимку на {new Date(ai.forecast.sourceAt!).toLocaleString('ru-RU')}. Новые измерения позволяют сравнивать прогноз с фактом; сам прогноз обновляется при новом ИИ-анализе.</span>{ai.forecast.assumptions.length > 0 && <details><summary>Условия прогноза</summary><ul>{ai.forecast.assumptions.map((text, i) => <li key={i}>{text}</li>)}</ul></details>}</div>
-      : <p className="mqtt-analysis-note"><strong>Прогноз ИИ:</strong> {ai.reason} <a href="#mqtt-ai-analysis">Перейти к ИИ-анализу</a></p>}
+      : <p className="mqtt-analysis-note"><strong>Прогноз ИИ:</strong> {ai.reason} <button type="button" className="mqtt-analysis-inline-action" onClick={onOpenAi}>Открыть ИИ-диагностику</button></p>}
     <p className="mqtt-analysis-note">История — средние значения интервалов. Прогноз — экстраполяция последнего непрерывного участка, до {format(metric.forecast.horizonMinutes)} мин.
       Диапазон вокруг прогноза оценивает разброс остатков модели, не является гарантией или вероятностью аварии. Времена — получение сервером.</p></>
 }

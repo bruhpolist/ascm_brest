@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { CustomSelect } from '../../../shared/ui/custom-select'
 import { useLocationWeather } from '../model/use-location-weather'
 import { MqttWeather } from './mqtt-weather'
-import { Activity, AlertTriangle, Clock3, Database, RefreshCw, TrendingUp, CloudSun } from 'lucide-react'
+import { Activity, AlertTriangle, Clock3, Database, RefreshCw, TrendingUp, CloudSun, Sparkles, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMqttResource } from '../../../pages/mqtt-telemetry/model/use-mqtt-resource'
 import type { DevicesResponse } from '../../../pages/mqtt-telemetry/api/mqtt'
-import type { MqttAnalysis, MqttAiStatus } from '../model/types'
+import type { MqttAnalysis, MqttAiStatus, MqttAiJob } from '../model/types'
 import { AnalysisSummaryCard } from './analysis-summary-card'
 import { ForecastChart } from './forecast-chart'
 import { AiPanel } from './ai-panel'
@@ -20,16 +20,20 @@ export function MqttAnalyticsPage() {
   const [horizon, setHorizon] = useState(60)
   const [metricKey, setMetricKey] = useState('')
   const [source, setSource] = useState('')
-  const [tab, setTab] = useState<'overview' | 'weather'>('overview')
+  const [tab, setTab] = useState<'overview' | 'ai' | 'weather'>('overview')
+  const [dialog, setDialog] = useState<'run' | 'settings' | null>(null)
+  const [accepted, setAccepted] = useState<{ scope: string; job: MqttAiJob } | null>(null)
   const weather = useLocationWeather()
   const [coLocated, setCoLocated] = useState(false)
   const [statusVersion, setStatusVersion] = useState(0)
   const [version, setVersion] = useState(0)
   const options = { period, forecastMinutes: horizon, ...(topic ? { topic } : {}) }
   const query = new URLSearchParams({ period, forecastMinutes: String(horizon), ...(topic ? { topic } : {}) })
-  const { data: analysis, error, isLoading } = useMqttResource<MqttAnalysis>(`/mqtt/analytics?${query}`, version, tab === 'overview', true)
-  const { data: devices } = useMqttResource<DevicesResponse>('/mqtt/devices', version, tab === 'overview')
-  const { data: aiStatus, error: aiStatusError } = useMqttResource<MqttAiStatus>(`/mqtt/analytics/ai/status?${query}`, version + statusVersion)
+  const { data: analysis, error, isLoading } = useMqttResource<MqttAnalysis>(`/mqtt/analytics?${query}`, version, true, true)
+  const { data: devices } = useMqttResource<DevicesResponse>('/mqtt/devices', version)
+  const { data: fetchedStatus, error: aiStatusError } = useMqttResource<MqttAiStatus>(`/mqtt/analytics/ai/status?${query}`, version + statusVersion)
+  const localJob = accepted?.scope === query.toString() ? accepted.job : null
+  const aiStatus = fetchedStatus && localJob && (!fetchedStatus.job || BigInt(localJob.id) > BigInt(fetchedStatus.job.id)) ? { ...fetchedStatus, job: localJob } : fetchedStatus
   const pending = aiStatus?.job?.status === 'queued' || aiStatus?.job?.status === 'running'
   useEffect(() => {
     if (!pending) return
@@ -47,25 +51,25 @@ export function MqttAnalyticsPage() {
   const completed = aiStatus?.report ?? null
   const latest = analysis?.aiLatest ?? null
   const currentScope = analysis?.period === period && (analysis?.topic ?? '') === topic && analysis?.forecastMinutes === horizon
-  const report = currentScope ? completed && completed.id !== latest?.id && (!latest || Date.parse(completed.createdAt) >= Date.parse(latest.createdAt)) ? completed : latest : null
+  const report = currentScope ? completed && (!latest || BigInt(completed.id) > BigInt(latest.id)) ? completed : latest : null
   const aiPanel = analysis && currentScope ? <AiPanel key={scope} analysis={analysis} options={options} report={report}
-    status={aiStatus} statusError={aiStatusError} onQueued={() => setVersion(v => v + 1)} weather={weather.weather} coLocated={coLocated} onCoLocated={setCoLocated} /> : null
+    status={aiStatus} statusError={aiStatusError} visible={tab === 'ai'} dialog={dialog} onClose={() => setDialog(null)} onQueued={job => { if (job) { setAccepted({ scope, job }); setTab('ai') } setVersion(v => v + 1) }} weather={weather.weather} coLocated={coLocated} onCoLocated={setCoLocated} /> : null
   return <section className="mqtt-page mqtt-analysis-page statistics-dashboard" aria-label="Аналитика MQTT">
     <header className="statistics-page-header"><div>
       <h1>Аналитика MQTT</h1><p>История измерений, краткосрочные прогнозы, предупреждения и ИИ-рекомендации</p></div>
-      <button className="statistics-button statistics-button--secondary" type="button" onClick={() => setVersion(v => v + 1)}><RefreshCw size={16} />Обновить</button></header>
-    <nav className="statistics-tabs" aria-label="Разделы аналитики MQTT">{([{ id: 'overview', label: 'Обзор', icon: Activity }, { id: 'weather', label: 'Метеоданные', icon: CloudSun }] as const).map(({ id, label, icon: Icon }) =>
+      <div className="mqtt-analysis-actions"><button className="statistics-button statistics-button--secondary" aria-label="Обновить данные" title="Обновить данные" type="button" onClick={() => setVersion(v => v + 1)}><RefreshCw size={16} /></button><button className="statistics-button statistics-button--secondary" disabled={!currentScope} type="button" onClick={() => setDialog('settings')}><Settings2 size={16} />Настройки</button><button className="statistics-button statistics-button--primary" disabled={!currentScope || pending} type="button" onClick={() => { setTab('ai'); setDialog('run') }}><Sparkles size={16} />{pending ? 'Анализ выполняется' : 'Запустить анализ'}</button></div></header>
+    <nav className="statistics-tabs" aria-label="Разделы аналитики MQTT">{([{ id: 'overview', label: 'Обзор', icon: Activity }, { id: 'ai', label: 'ИИ-диагностика', icon: Sparkles }, { id: 'weather', label: 'Метеоданные', icon: CloudSun }] as const).map(({ id, label, icon: Icon }) =>
       <button key={id} type="button" className={`statistics-tabs__button${tab === id ? ' statistics-tabs__button--active' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon size={18} />{label}</button>)}</nav>
-    {tab === 'weather' ? <MqttWeather state={weather} report={report} metrics={metrics} aiPanel={aiPanel} /> : <>
     <div className="mqtt-analysis-filters">
       <CustomSelect label="История" value={period} onChange={setPeriod} options={[{ value: 'hour', label: 'Последний час' }, { value: 'day', label: 'Последние сутки' }, { value: 'week', label: 'Последняя неделя' }]} />
       <CustomSelect label="Устройство" value={topic} onChange={setTopic} options={[{ value: '', label: 'Все устройства' }, ...(devices?.devices ?? []).map(device => ({ value: device.topic, label: `${device.name} · ${device.deviceId}` }))]} />
       <CustomSelect label="Горизонт прогноза" value={String(horizon)} onChange={value => setHorizon(Number(value))} options={[{ value: '15', label: 'До 15 минут' }, { value: '30', label: 'До 30 минут' }, { value: '60', label: 'До 1 часа' }]} />
       {isLoading && <span role="status">Обновляем анализ…</span>}
     </div>
-    <MqttWeather state={weather} compact />
+    {tab === 'weather' && <MqttWeather state={weather} report={report} metrics={metrics} />}
     {error && <p className="mqtt-alert" role="alert">{error}{analysis ? ' Показана предыдущая сводка.' : ''}</p>}
     {!analysis && !error && <p role="status">Загружаем историю MQTT…</p>}
+    {tab === 'overview' && <>
     {analysis && <div aria-busy={isLoading} className={isLoading ? 'mqtt-analysis-loading' : ''}>
       <div className="mqtt-analysis-summary-grid">
         <AnalysisSummaryCard label="Обычных публикаций" value={analysis.counts.ordinary} hint={`Retained исключены: ${analysis.counts.retained}`} icon={Database} />
@@ -87,18 +91,20 @@ export function MqttAnalyticsPage() {
           {chosen.cumulative && <p className="mqtt-analysis-note">Накопленный счётчик. Средняя скорость изменения последнего непрерывного участка: {format(chosen.ratePerHour)} {chosen.unit || 'ед. источника'}/ч. Это не подтверждение утечки или неисправности.</p>}
           {!chosen.unit && <p className="mqtt-analysis-note">Единица и шкала источника не подтверждены. Пороги нормы автоматически не назначаются.</p>}
           {chosen.forecast.reason && <p className="mqtt-analysis-note">Статистический прогноз не строится: {chosen.forecast.reason}</p>}
-          <ForecastChart metric={chosen} report={report} />
+          <ForecastChart metric={chosen} report={report} onOpenAi={() => setTab('ai')} />
         </> : <p className="mqtt-analysis-note">Ожидаем распознанные показатели устройств MQTT.</p>}
       </section>
-      <section className="mqtt-analysis-panel"><h2><AlertTriangle size={19} /> Предупреждения по данным</h2>
+      <details className="mqtt-analysis-panel mqtt-analysis-checks"><summary><AlertTriangle size={19} /> Проверки по данным <span>{warnings.length ? `Замечаний: ${warnings.length}` : 'Без замечаний'}</span></summary>
         <p className="mqtt-analysis-note">Проверки порогов, задержек и разрывов выполняются по измерениям независимо от ИИ.</p>
         {warnings.length ? <div className="mqtt-analysis-warning-grid">{warnings.map(warning => <article className={`mqtt-analysis-warning mqtt-analysis-warning--${warning.severity}`} key={`${warning.metric.topic}/${warning.metric.key}/${warning.code}`}>
           <strong>{warning.metric.label} · {warning.metric.topic.split('/').at(-1)}</strong><p>{warning.message}</p>
           <Link to={`/mqtt-telemetry/devices/${encodeURIComponent(warning.metric.topic)}`}>Открыть устройство</Link></article>)}</div>
           : <p className="mqtt-analysis-note">По доступным данным выбранного периода предупреждений не обнаружено. Это не подтверждение исправности всех приборов.</p>}
-      </section>
-      {aiPanel}
+      </details>
+      <section className="mqtt-analysis-panel mqtt-analysis-preview"><div><h2><Sparkles size={19} />Последняя диагностика</h2><p className="mqtt-analysis-note">{report ? `Отчёт от ${new Date(report.createdAt).toLocaleString('ru-RU')}` : 'ИИ рассмотрит совместные симптомы и предложит план проверки.'}</p>{report && <p className="mqtt-analysis-preview__summary">{report.result.summary}</p>}</div><button type="button" className="statistics-button statistics-button--secondary" onClick={() => setTab('ai')}>Открыть диагностику</button></section>
+      <button type="button" className="mqtt-analysis-weather-link" onClick={() => setTab('weather')}><CloudSun size={18} />{weather.weather ? `${weather.weather.temperature.toLocaleString('ru-RU')} °C · ${weather.weather.description}` : 'Погода и её влияние на систему'}<span>Метеоданные →</span></button>
     </div>}
     </>}
+    {aiPanel}
   </section>
 }

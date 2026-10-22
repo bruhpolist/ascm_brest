@@ -86,3 +86,67 @@
 .mqtt-ai-schedule { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 16px; margin: 16px 0; border-radius: 8px; background: #f8fafc; font-size: 12px; line-height: 1.6; color: #475569; }
 .mqtt-ai-schedule strong { color: #1f2937; font-size: 13px; }.mqtt-ai-schedule p { margin: 5px 0 0; }.mqtt-ai-schedule__actions { display: flex; flex-direction: column; gap: 8px; align-items: start; }
 .mqtt-ai-job-status { display: flex; align-items: start; gap: 12px; background: #eff6ff; color: #1d4ed8; padding: 16px; border-radius: 8px; font-size: 13px; line-height: 1.65; }.mqtt-ai-job-status svg { flex-shrink: 0; margin-top: 3px; }.mqtt-ai-job-status p { margin: 5px 0 0; }
+
+/* Keep the data, diagnostics and settings in separate reading paths. */
+.mqtt-analysis-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mqtt-analysis-page > .mqtt-analysis-panel { margin-block-start: 0; }
+.mqtt-analysis-heading p, .mqtt-analysis-note, .mqtt-analysis-facts { font-size: 13px; line-height: 1.65; }
+.mqtt-analysis-page :is(section, article, details, .custom-select), .mqtt-ai-dialog { min-inline-size: 0; overflow-wrap: anywhere; }
+.mqtt-analysis-page :is(strong, .mqtt-analysis-facts) { font-variant-numeric: tabular-nums; }
+.mqtt-analysis-checks > summary { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.mqtt-analysis-checks > summary > span { margin-inline-start: auto; font-size: 13px; font-weight: 400; color: #64748b; }
+.mqtt-analysis-warning-grid { margin-block-start: 20px; }
+.mqtt-analysis-preview { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
+.mqtt-analysis-preview__summary { max-inline-size: 75ch; font-size: 14px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mqtt-analysis-weather-link { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; inline-size: 100%; margin-block-start: 20px; padding: 16px; border-radius: 10px; border: 1px solid #e5e7eb; background: #fff; color: #334155; text-align: start; cursor: pointer; font-size: 14px; }
+.mqtt-analysis-weather-link span { margin-inline-start: auto; color: #175cd3; }
+.mqtt-ai-panel > .mqtt-ai-details { margin-block-start: 24px; }
+.mqtt-ai-report { gap: 24px; }
+.mqtt-analysis-insight { background: #f8fafc; color: #334155; line-height: 1.75; }
+.mqtt-analysis-insight p { max-inline-size: 75ch; white-space: pre-line; }
+.mqtt-ai-findings { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mqtt-ai-finding > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 20px; cursor: pointer; font-size: 14px; line-height: 1.6; background: #f8fafc; }
+.mqtt-ai-finding > summary::after { content: '+'; margin-inline-start: auto; font-size: 20px; color: #64748b; }
+.mqtt-ai-finding[open] > summary::after { content: '−'; }
+.mqtt-ai-finding--critical > summary { background: #fef2f2; }
+.mqtt-ai-finding--warning > summary { background: #fffbeb; }
+.mqtt-ai-finding__links { padding: 16px 20px 0; }
+.mqtt-ai-finding__body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; font-size: 14px; }
+.mqtt-ai-finding__body > :last-child { grid-column: 1 / -1; }
+.mqtt-ai-badge, .mqtt-analysis-page .mqtt-ai-metric-links a, .mqtt-ai-coverage small, .mqtt-ai-report-meta { font-size: 12px; line-height: 1.5; }
+.mqtt-ai-finding h4 { font-size: 13px; }
+.mqtt-ai-finding :is(ul, ol), .mqtt-analysis-list { padding-inline-start: 20px; padding-inline-end: 0; }
+.mqtt-ai-finding .mqtt-ai-actions { padding-inline-start: 0; }
+.mqtt-ai-report-meta { gap: 8px 16px; padding-block: 12px; margin-block: 12px 24px; border-block-end: 1px solid #e5e7eb; }
+.mqtt-ai-outdated { margin-block-end: 24px; }
+.mqtt-ai-empty { padding-block: 48px; color: #64748b; text-align: center; }
+.mqtt-ai-empty svg { margin-inline: auto; }
+.mqtt-ai-empty h3 { color: #334155; font-size: 18px; }
+.mqtt-ai-empty p { max-inline-size: 55ch; margin-inline: auto; font-size: 14px; line-height: 1.7; }
+.mqtt-ai-dialog { inline-size: min(600px, calc(100vw - 32px)); max-block-size: calc(100dvh - 32px); overflow-y: auto; color: #334155; }
+.mqtt-ai-dialog__body { padding: 24px; display: grid; gap: 24px; font-size: 14px; line-height: 1.7; }
+.mqtt-ai-dialog__body p { margin-block: 0 12px; }
+.mqtt-ai-dialog__body h3 { margin-block: 0 8px; font-size: 16px; color: #111827; }
+.mqtt-ai-dialog__body fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.mqtt-ai-dialog__body legend { font-weight: 600; margin-block-end: 12px; }
+.mqtt-ai-dialog__body label { display: flex; gap: 10px; align-items: start; margin-block: 10px; font-size: 14px; line-height: 1.6; }
+.mqtt-ai-dialog__body input[type=checkbox] { margin-block-start: 5px; flex-shrink: 0; }
+.mqtt-ai-dialog__actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 12px; }
+.mqtt-ai-dialog .statistics-button { white-space: normal; min-block-size: 40px; height: auto; }
+.mqtt-analysis-page :is(button, summary, a):focus-visible, .mqtt-ai-dialog :is(button, summary, input):focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+@media(max-width:640px) {
+  .mqtt-analysis-actions { inline-size: 100%; }
+  .mqtt-analysis-actions > :last-child { flex: 1; }
+  .mqtt-analysis-page .statistics-tabs { flex-wrap: wrap; }
+  .mqtt-analysis-page .statistics-tabs__button { padding-inline: 12px; font-size: 14px; }
+  .mqtt-analysis-page .custom-select__trigger { font-size: 16px; }
+  .mqtt-analysis-filters > .custom-select { max-inline-size: none; flex-basis: 100%; }
+  .mqtt-analysis-preview { flex-direction: column; gap: 12px; }
+  .mqtt-ai-finding__body { grid-template-columns: minmax(0, 1fr); }
+  .mqtt-ai-finding > summary { padding: 16px; }
+  .mqtt-ai-dialog__body { padding: 16px; }
+  .mqtt-ai-dialog__actions > button { flex: 1 1 100%; }
+}
+.mqtt-ai-dialog { overscroll-behavior: contain; }
+@media (hover: none) { .mqtt-analysis-page .mqtt-ai-metric-links a:hover { background: #ffffffb3; } }
+.mqtt-analysis-inline-action { color: #175cd3; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; font: inherit; }

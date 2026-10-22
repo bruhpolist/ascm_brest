@@ -25,7 +25,7 @@ test('durable queue deduplicates scopes/slots, completes asynchronously, restore
       insert into mqtt_ai_analyses(model,result,source_until,source_last_at) values('mock','{"summary":"ready"}',now(),now());`)
     await connection.query(mqttAiJobsMigrationSql.replaceAll('create table if not exists ', 'create temp table '))
     db.query=(...args)=>connection.query(...args)
-    db.connect=async()=>({query:(...args)=>connection.query(...args),release:()=>{}})
+    db.connect=async()=>({query:(sql,...args)=>connection.query(sql.replaceAll('22102026, 1010','22102026, 991010'),...args),release:()=>{}})
     config.openRouterApiKey='test-only'
     const options={period:'day',forecastMinutes:60}, weather={latitude:52.1,longitude:23.73,coLocated:true}
     const [first,duplicate]=await Promise.all([enqueueMqttAi(options,weather,'manual'),enqueueMqttAi(options,weather,'manual')])
@@ -36,7 +36,8 @@ test('durable queue deduplicates scopes/slots, completes asynchronously, restore
       assert.deepEqual(received,options);assert.deepEqual(location,weather);assert.equal(force,true)
       await new Promise(resolve=>{releaseWork=resolve});return {id:'1'}
     })
-    while(!releaseWork) await new Promise(resolve=>setImmediate(resolve))
+    for(let retries=0;!releaseWork && retries<1000;retries++) await new Promise(resolve=>setTimeout(resolve,1))
+    assert(releaseWork,'isolated test worker must acquire its lease')
     assert.equal((await getMqttAiStatus(options)).job.status,'running')
     await processNextMqttAiJob(async()=>assert.fail('second concurrent worker must not run'))
     releaseWork();await work
@@ -56,6 +57,16 @@ test('durable queue deduplicates scopes/slots, completes asynchronously, restore
     await connection.query("update mqtt_ai_jobs set status='running',lease_until=now()+interval '1 hour',attempts=1 where id=$1",[recovery.job.id])
     await processNextMqttAiJob(async()=>({id:'1'}))
     assert.equal((await getMqttAiStatus({period:'hour',forecastMinutes:15})).job.status,'completed')
+    // Numeric ordering must keep #17 above #9 despite selecting IDs as text.
+    const orderingOptions={period:'hour',forecastMinutes:30,topic:'lora/ordering'}
+    await connection.query(`insert into mqtt_ai_jobs(id,period,forecast_minutes,topic,scope_key,trigger_type,status)
+      values(9,'hour',30,'lora/ordering','ordering-old','manual','failed'),
+            (17,'hour',30,'lora/ordering','ordering-new','manual','queued')`)
+    assert.equal((await getMqttAiStatus(orderingOptions)).job.id,'17')
+    await connection.query("update mqtt_ai_jobs set status='completed' where id=17")
+    const fresh=await enqueueMqttAi(options,weather,'manual')
+    assert.notEqual(fresh.job.id,first.job.id)
+    assert.equal(fresh.job.status,'queued')
     const app=express();app.use(express.json());app.use('/analytics',mqttAnalyticsRouter)
     server=app.listen(0,'127.0.0.1');await once(server,'listening')
     // No external provider is called: POST returns as soon as the durable job is inserted.

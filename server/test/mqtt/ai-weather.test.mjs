@@ -82,3 +82,26 @@ test('weather validates coordinates, preserves negative values, uses real fields
     await assert.rejects(getLocationWeather({ latitude: 0, longitude: 0 }), /недоступен/)
   } finally { globalThis.fetch = originalFetch }
 })
+
+
+test('missing weather triggers a targeted repair while valid MQTT diagnostics remain recoverable', async () => {
+  const original = { fetch: globalThis.fetch, model: config.openRouterModel, key: config.openRouterApiKey, fallback: config.openRouterFallbackModels }
+  config.openRouterModel='synthetic-test-model';config.openRouterApiKey='synthetic-test-key';config.openRouterFallbackModels=[]
+  const weather={source:'Open-Meteo',coLocated:false,time:analysis.generatedAt,current:{temperature:5},hourly:[],days:[]}
+  try {
+    let requests=0
+    globalThis.fetch=async (_url,options)=>{
+      requests++
+      if(requests>1)assert(JSON.parse(options.body).messages[1].content.includes('weather_coverage'))
+      return Response.json({choices:[{message:{content:JSON.stringify(extendedReport(analysis.metrics,requests>1))}}]})
+    }
+    const repaired=await requestAi(analysis,weather)
+    assert.equal(requests,2);assert.equal(repaired.result.weatherImpact.factors.length,5)
+    requests=0
+    globalThis.fetch=async()=>{requests++;return Response.json({choices:[{message:{content:JSON.stringify(extendedReport(analysis.metrics))}}]})}
+    const partial=await requestAi(analysis,weather)
+    assert.equal(requests,3);assert.equal(partial.result.weatherImpact,null)
+    assert.equal(partial.result.metricAssessments.length,analysis.metrics.length)
+    assert(partial.result.validationNotes.some(note=>note.startsWith('Погода:')))
+  }finally{globalThis.fetch=original.fetch;config.openRouterModel=original.model;config.openRouterApiKey=original.key;config.openRouterFallbackModels=original.fallback}
+})

@@ -179,9 +179,15 @@ test('real SQL analytics excludes retained and mocked AI responses persist, cach
     assert.equal(weatherCalls, 1)
     await runMqttAi({ period: 'day', forecastMinutes: 60 }, { ...coordinates, coLocated: true })
     assert.equal(aiCalls, 2)
+    await runMqttAi({ period: 'day', forecastMinutes: 60 }, { ...coordinates, coLocated: true }, true)
+    assert.equal(aiCalls, 3, 'manual force must bypass a fresh cached report')
     const savedContext = (await connection.query('select input_summary from mqtt_ai_analyses order by id desc limit 1')).rows[0].input_summary
     assert(!JSON.stringify(savedContext).includes('latitude'))
     assert(!JSON.stringify(savedContext).includes('longitude'))
+    for(const id of [9,17]) await connection.query(`insert into mqtt_ai_analyses(id,period,topic,forecast_minutes,model,result,input_summary,source_until,source_last_at)
+      select $1,period,topic,forecast_minutes,model,result,input_summary,source_until,source_last_at from mqtt_ai_analyses order by id desc limit 1`,[id])
+    assert.equal((await getMqttAnalysis({period:'day',forecastMinutes:60})).aiLatest.id,'17')
+
   } finally {
     db.query = originalQuery; globalThis.fetch = originalFetch; config.openRouterApiKey = originalKey; config.openRouterFallbackModels = originalModels
     await connection.query(`drop table if exists ${tables.map(name => `pg_temp.${name}`).join(',')}`)

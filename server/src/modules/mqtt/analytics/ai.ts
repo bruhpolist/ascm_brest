@@ -2,6 +2,7 @@ import { db } from '../../../db.js'
 import { config } from '../../../config.js'
 import { createHash } from 'node:crypto'
 import { AiFormatError, validateAiReport, aiReportSchema, type AiReport, type AiWeatherContext } from './ai-contract.js'
+import { normalizeAiReport } from './ai-normalize.js'
 import { mqttDiagnosticPrompt } from './ai-prompt.js'
 import { getLocationWeather } from './weather.js'
 export { AiFormatError } from './ai-contract.js'
@@ -31,7 +32,8 @@ function jsonObject(content: string): unknown {
   throw new AiFormatError()
 }
 export function parseAiReport(content: string, metricIds: Set<string>, analysis?: MqttAnalysis, weather?: AiWeatherContext | null): AiReport {
-  return validateAiReport(jsonObject(content) as AiReport, metricIds, analysis, weather)
+  const raw = jsonObject(content) as AiReport
+  return validateAiReport(analysis ? normalizeAiReport(raw, analysis, weather ?? null) : raw, metricIds, analysis, weather)
 }
 
 export function compactMqttAnalysis(analysis: MqttAnalysis, weather: AiWeatherContext | null = null) {
@@ -50,12 +52,15 @@ export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContex
   const freeReserve = !config.openRouterFallbackModels.length && config.openRouterModel.endsWith(':free')
     && new URL(config.openRouterBaseUrl).hostname === 'openrouter.ai' ? ['openrouter/free'] : []
   const models = [...new Set([config.openRouterModel, ...config.openRouterFallbackModels, ...freeReserve])].slice(0, 3)
+  let candidate: { content: string; model: string } | null = null
+  let usable: { model: string; result: AiReport } | null = null
+  let detail = ''
   let failure: Error = new Error('ИИ-сервис недоступен')
   const deadline = Date.now() + config.openRouterTimeoutMs
-  for (const model of models) {
+  modelRequests: for (const model of models) {
     // Fall back from JSON Schema to JSON mode, then a schema-directed text request.
     for (let attempt = 0; attempt < 3; attempt++) {
-      if (Date.now() >= deadline) throw failure
+      if (Date.now() >= deadline) break modelRequests
       try {
         const response = await fetch(`${config.openRouterBaseUrl}/chat/completions`, {
           method: 'POST', headers: { Authorization: `Bearer ${config.openRouterApiKey}`, 'Content-Type': 'application/json',
@@ -79,7 +84,7 @@ export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContex
                 mqttDiagnosticPrompt,
                 JSON.stringify(aiReportSchema([...ids])),
               ].join('\n') },
-              { role: 'user', content: JSON.stringify(input) + (attempt ? '\nПовторный запрос: предыдущий ответ не удалось принять. Верни только законченный JSON по указанной схеме. Не добавляй текст вне JSON.' : '') },
+              { role: 'user', content: JSON.stringify(input) + (attempt ? `\nИсправь ответ: ${detail || 'invalid_json'}. Для metric_coverage: верни ровно по одной metricAssessments на каждый из ${ids.size} metricId. Для critical_coverage: добавь critical-оценку и actionable finding на каждое фактическое превышение. Для weather_coverage: weather передан, верни weatherImpact с systemImpacts и всеми 5 factors. Даже при coLocated=false нужен условный сценарий, а не null. Верни полный JSON по схеме.` : '') },
             ] }),
         })
         if (!response.ok) throw new Error(`ИИ-сервис вернул HTTP ${response.status}`)
@@ -89,8 +94,14 @@ export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContex
         const raw = choice?.message?.content
         const content = typeof raw === 'string' ? raw : Array.isArray(raw)
           ? raw.filter((part): part is { type: string; text: string } => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('') : ''
-        return { model: typeof data.model === 'string' && data.model.length < 200 ? data.model : model, result: parseAiReport(content, ids, analysis, weather) }
+        candidate = { content, model: typeof data.model === 'string' && data.model.length < 200 ? data.model : model }
+        const answer = { model: candidate.model, result: parseAiReport(content, ids, analysis, weather) }
+        usable = answer
+        if (weather && attempt < 2 && (!answer.result.weatherImpact || answer.result.weatherImpact.factors.length < 5)) throw new AiFormatError('weather_coverage')
+        return answer
       } catch (error) {
+        detail = error instanceof AiFormatError ? error.detail : 'provider_unavailable'
+        console.warn('[MQTT AI] attempt failed', { model, attempt: attempt + 1, detail })
         failure = error instanceof Error && error.name === 'TimeoutError' ? new Error('ИИ-сервис не успел сформировать анализ. Попробуйте повторить запрос позже.')
           : error instanceof AiFormatError ? error : error instanceof Error && error.message.startsWith('ИИ-сервис вернул HTTP') ? error
           : new Error('Не удалось получить ИИ-анализ. Проверьте доступность сервиса и повторите запрос.')
@@ -103,6 +114,11 @@ export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContex
         if (!(error instanceof AiFormatError) && !/HTTP (400|422)/.test(failure.message)) break
       }
     }
+  }
+  if (usable) return usable
+  if (candidate) {
+    try { return { model: candidate.model, result: validateAiReport(normalizeAiReport(jsonObject(candidate.content) as AiReport, analysis, weather, true), ids, analysis, weather) } }
+    catch { /* No usable core report; preserve failure rather than manufacture analysis. */ }
   }
   throw failure
 }
