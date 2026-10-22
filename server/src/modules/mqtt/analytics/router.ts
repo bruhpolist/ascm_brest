@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { getLocationWeather, parseCoordinates } from './weather.js'
 import { analysisPeriods, getMqttAnalysis, type AnalysisOptions, type AnalysisPeriod } from './service.js'
 import { runMqttAi } from './ai.js'
 
@@ -29,4 +30,12 @@ mqttAnalyticsRouter.post('/ai', async (req, res) => {
   catch (error) { res.status(400).json({ message: (error as Error).message }); return }
   try { res.json(await runMqttAi(options)) }
   catch (error) { res.status(503).json({ message: error instanceof Error ? error.message : 'ИИ-анализ временно недоступен' }) }
+})
+
+mqttAnalyticsRouter.get('/weather', async (req, res) => {
+  let coordinates
+  try { coordinates = parseCoordinates(req.query) }
+  catch (error) { res.status(400).json({ message: (error as Error).message }); return }
+  try { res.json(await getLocationWeather(coordinates)) }
+  catch { res.status(502).json({ message: 'Не удалось получить актуальные метеоданные. Попробуйте обновить погоду позже.' }) }
 })

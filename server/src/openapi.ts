@@ -57,6 +57,18 @@ export const openApiDocument = {
         responses: { 200: json(ref('MqttAnalysis')), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация') },
       },
     },
+    '/api/mqtt/analytics/weather': {
+      get: {
+        tags: ['Analytics'], summary: 'Текущая погода и прогноз по геолокации браузера',
+        description: 'Open-Meteo. Координаты округляются до 2 знаков; кеш в памяти до 10 минут. Нет записи в БД и демонстрационных значений.',
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          { name: 'latitude', in: 'query', required: true, schema: { type: 'number', minimum: -90, maximum: 90 } },
+          { name: 'longitude', in: 'query', required: true, schema: { type: 'number', minimum: -180, maximum: 180 } },
+        ],
+        responses: { 200: json(ref('MqttLocationWeather')), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация'), 502: json(ref('ErrorResponse')) },
+      },
+    },
     '/api/mqtt/analytics/ai': {
       post: {
         tags: ['Analytics'], summary: 'ИИ-рекомендации по агрегированной MQTT-сводке с сохранением результата',
@@ -775,6 +787,16 @@ export const openApiDocument = {
       LogsScopeQueryParameter: { name: 'scope', in: 'query', schema: { type: 'string', enum: ['auth', 'audit'], default: 'auth' } },
     },
     schemas: {
+      MqttLocationWeather: { type: 'object', properties: {
+        ...Object.fromEntries(['temperature', 'apparentTemperature', 'humidity', 'windSpeed', 'pressure', 'precipitation'].map(key => [key, { type: 'number' }])),
+        ...Object.fromEntries(['time', 'fetchedAt'].map(key => [key, { type: 'string', format: 'date-time' }])),
+        timezone: { type: 'string' }, location: { type: 'string' }, description: { type: 'string' }, thunderstorm: { type: 'boolean' },
+        hourly: { type: 'array', items: { type: 'object', properties: { time: { type: 'string', format: 'date-time' }, temperature: { type: 'number' } } } },
+        days: { type: 'array', items: { type: 'object', properties: {
+          time: { type: 'string', format: 'date-time' }, label: { type: 'string' }, description: { type: 'string' },
+          temperature: { type: 'number' }, temperatureMin: { type: 'number' }, precipitation: { type: 'number' }, windSpeed: { type: 'number' },
+        } } },
+      } },
       MqttAnalysis: { type: 'object', properties: {
         generatedAt: { type: 'string', format: 'date-time' }, from: { type: 'string', format: 'date-time' }, to: { type: 'string', format: 'date-time' },
         period: { type: 'string', enum: ['hour', 'day', 'week'] }, topic: { type: 'string' }, forecastMinutes: { type: 'number' }, bucketSeconds: { type: 'number' },

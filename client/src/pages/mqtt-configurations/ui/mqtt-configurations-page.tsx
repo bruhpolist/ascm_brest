@@ -1,3 +1,5 @@
+import './mqtt-configurations.css'
+import { CustomSelect } from '../../../shared/ui/custom-select'
 // Независимая MQTT-копия страницы configurations/ui/configurations-page.tsx:
 // скопированы структура страницы и карточки настроек; исходник не изменяется.
 import { useState } from 'react'
@@ -48,7 +50,7 @@ export function MqttConfigurationsPage() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось сохранить настройки') }
     finally { setSaving(false) }
   }
-  return <PageContainer className="configuration-settings-page">
+  return <PageContainer className="configuration-settings-page mqtt-configurations-page">
     <header className="configuration-settings-header"><h1>Конфигурации MQTT</h1>
       <p>Диапазоны графиков и критические значения показателей устройств MQTT</p></header>
     <div className="configuration-metrics-toolbar"><div><strong>Показателей: {metrics.length}</strong>
@@ -75,9 +77,7 @@ export function MqttConfigurationsPage() {
               <span className="configuration-metric-row__control">{editing
                 ? <input inputMode="decimal" aria-label={`${row.topic}: ${row.label}, ${field}`} disabled={saving} value={draft[field]} onChange={(event) => change(row, field, event.target.value)} />
                 : <strong>{draft[field] || 'Не задано'}</strong>}<em>{row.unit}</em></span></label>)}
-            <label className="configuration-metric-row"><span>Критическая ситуация</span>
-              <select disabled={!editing || saving} value={draft.criticalDirection} onChange={(event) => change(row, 'criticalDirection', event.target.value)}>
-                <option value="above">Значение ≥ порога</option><option value="below">Значение ≤ порога</option></select></label>
+            <CustomSelect className="mqtt-critical-direction" label="Критическая ситуация" disabled={!editing || saving} value={draft.criticalDirection} onChange={value => change(row, 'criticalDirection', value)} options={[{ value: 'above', label: 'Значение ≥ порога' }, { value: 'below', label: 'Значение ≤ порога' }]} />
           </div></article>
       })}
     </section>

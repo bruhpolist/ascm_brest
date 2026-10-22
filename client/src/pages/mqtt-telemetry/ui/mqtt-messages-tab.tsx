@@ -1,3 +1,4 @@
+import { CustomSelect } from '../../../shared/ui/custom-select'
 import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronUp, Search } from 'lucide-react'
 import type { DeviceState, MqttInbox, MqttMessage } from '../api/mqtt'
@@ -43,7 +44,7 @@ export function MqttMessagesTab({ devices, refreshVersion }: { devices: DeviceSt
     <div className="mqtt-panel-heading"><div><h2>История сообщений</h2><p>Все сохранённые сообщения lora. Повторные публикации также сохраняются.</p></div><span className="mqtt-count">Страница {cursors.length}</span></div>
     <div className="mqtt-filters mqtt-message-filters">
       <label className="mqtt-search"><Search size={18} aria-hidden="true" /><input aria-label="Поиск по топику и содержимому" placeholder="Поиск по топику и содержимому" maxLength={200} value={search} onChange={(event) => { setSearch(event.target.value); resetPage() }} /></label>
-      <label>Устройство / топик<select aria-label="Устройство или топик" value={topic} onChange={(event) => { setTopic(event.target.value); resetPage() }}><option value="">Все топики</option>{devices.map((device) => <option key={device.topic} value={device.topic}>{device.name} · {device.deviceId}</option>)}</select></label>
+      <CustomSelect label="Устройство / топик" value={topic} onChange={value => { setTopic(value); resetPage() }} options={[{ value: '', label: 'Все топики' }, ...devices.map(device => ({ value: device.topic, label: `${device.name} · ${device.deviceId}` }))]} />
       <label>Получено с<input type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); resetPage() }} /></label>
       <label>Получено по<input type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); resetPage() }} /></label>
     </div>

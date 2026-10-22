@@ -22,7 +22,7 @@ export function AiPanel({ analysis, options }: { analysis: MqttAnalysis; options
   }
   return <section className="mqtt-analysis-panel">
     <div className="mqtt-analysis-heading"><div><h2><Sparkles size={19} /> ИИ-рекомендации и предупреждения</h2><p>Анализ фактической MQTT-сводки и рассчитанных прогнозов</p></div>
-      <button className="mqtt-button" disabled={loading || !consent || !analysis.aiConfigured || !analysis.metrics.some(m => m.sampleCount)} type="button" onClick={() => { void run() }}>{loading ? 'ИИ анализирует…' : 'Выполнить ИИ-анализ'}</button></div>
+      <button className="statistics-button statistics-button--secondary" disabled={loading || !consent || !analysis.aiConfigured || !analysis.metrics.some(m => m.sampleCount)} type="button" onClick={() => { void run() }}>{loading ? 'ИИ анализирует…' : 'Выполнить ИИ-анализ'}</button></div>
     {analysis.aiConfigured && <label className="mqtt-analysis-consent"><input type="checkbox" checked={consent} disabled={loading} onChange={event => setConsent(event.target.checked)} />Разрешаю передать в {analysis.aiDestination} сводку MQTT: идентификаторы приборов, значения, время, пороги и прогнозы. Исходные payload и секреты подключения не передаются.</label>}
     {!analysis.aiConfigured && <p className="mqtt-analysis-note">ИИ-сервис не настроен на сервере. Статистика и линейные прогнозы доступны независимо от ИИ.</p>}
     {error && <p className="mqtt-alert" role="alert">{error}</p>}

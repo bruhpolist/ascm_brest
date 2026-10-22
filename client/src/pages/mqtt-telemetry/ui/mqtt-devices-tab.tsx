@@ -1,3 +1,4 @@
+import { CustomSelect } from '../../../shared/ui/custom-select'
 import { useState, type FormEvent } from 'react'
 import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock3, Wind, ZoomIn, ZoomOut } from 'lucide-react'
 import { MqttMetricChart } from './mqtt-metric-chart'
@@ -90,7 +91,7 @@ export function MqttDevicesTab({ devices, loading, refreshVersion, deviceTopic }
           <button className="mqtt-button mqtt-button--primary" type="submit">Показать</button><span>Время указано в часовом поясе браузера</span>
           {rangeError && <p role="alert">{rangeError}</p>}
         </form>}
-        <div className="mqtt-history-controls">{!deviceTopic && <label>Устройство<select value={topic} onChange={(event) => setTopic(event.target.value)}><option value="">Все устройства</option>{devices.map((device) => <option value={device.topic} key={device.topic}>{device.name} · {device.deviceId}</option>)}</select></label>}<span className="mqtt-muted">Можно выделить нужный отрезок прямо на любом графике.</span></div>
+        <div className="mqtt-history-controls">{!deviceTopic && <CustomSelect label="Устройство" value={topic} onChange={setTopic} options={[{ value: '', label: 'Все устройства' }, ...devices.map(device => ({ value: device.topic, label: `${device.name} · ${device.deviceId}` }))]} />}<span className="mqtt-muted">Можно выделить нужный отрезок прямо на любом графике.</span></div>
       </div>
       {isLoading && <p className="mqtt-range-loading" role="status">Загружаем выбранный интервал…</p>}
       {error && <p className="mqtt-alert" role="alert">{error}</p>}

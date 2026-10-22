@@ -8,6 +8,7 @@ export type CustomSelectOption<TValue extends string = string> = {
 
 type CustomSelectProps<TValue extends string = string> = {
   className?: string
+  disabled?: boolean
   defaultValue?: TValue
   label: string
   name?: string
@@ -19,6 +20,7 @@ type CustomSelectProps<TValue extends string = string> = {
 export function CustomSelect<TValue extends string = string>({
   className = '',
   defaultValue,
+  disabled = false,
   label,
   name,
   onChange,
@@ -30,12 +32,6 @@ export function CustomSelect<TValue extends string = string>({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const selectedValue = value ?? internalValue
   const selectedOption = options.find((option) => option.value === selectedValue) ?? options[0]
-
-  useEffect(() => {
-    if (value !== undefined) {
-      setInternalValue(value)
-    }
-  }, [value])
 
   useEffect(() => {
     if (!isOpen) {
@@ -66,21 +62,32 @@ export function CustomSelect<TValue extends string = string>({
 
   return (
     <div className={`custom-select ${className}`.trim()} ref={rootRef}>
-      <span>{label}</span>
+      {label && <span>{label}</span>}
       {name ? <input name={name} type="hidden" value={selectedOption?.value ?? ''} /> : null}
       <button
-        aria-expanded={isOpen}
+        aria-label={label || undefined}
+        disabled={disabled}
+        aria-expanded={isOpen && !disabled}
         aria-haspopup="listbox"
         className={isOpen ? 'custom-select__trigger custom-select__trigger--open' : 'custom-select__trigger'}
         onClick={() => setOpen((current) => !current)}
+        onKeyDown={event => {
+          if (event.key === 'Escape') setOpen(false)
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            const index = options.findIndex(option => option.value === selectedValue)
+            const next = options[(index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]
+            if (next) selectOption(next.value)
+          }
+        }}
         type="button"
       >
         <em>{selectedOption?.label ?? ''}</em>
         <ChevronDown aria-hidden="true" size={16} strokeWidth={2} />
       </button>
 
-      {isOpen ? (
-        <div className="custom-select__menu" role="listbox">
+      {isOpen && !disabled ? (
+        <div className="custom-select__menu" role="listbox" aria-label={label || undefined} onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); rootRef.current?.querySelector('button')?.focus() } }}>
           {options.map((option) => (
             <button
               aria-selected={option.value === selectedValue}

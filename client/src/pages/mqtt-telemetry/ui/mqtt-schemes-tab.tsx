@@ -1,3 +1,4 @@
+import { CustomSelect } from '../../../shared/ui/custom-select'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Maximize2, Pause, Play, RotateCw } from 'lucide-react'
@@ -54,7 +55,7 @@ export function MqttSchemesTab({ devices, loading }: { devices: DeviceState[]; l
         <button type="button" className="mqtt-button" onClick={() => setDirection((value) => -value)}><RotateCw size={16} />Сменить направление</button>
         <span className="text-xs text-slate-500" aria-live="polite">{direction > 0 ? 'По часовой стрелке' : 'Против часовой стрелки'}</span>
         <label className="flex items-center gap-2 text-xs text-slate-600">Скорость<input className="w-20 accent-blue-600" type="range" min="0.4" max="2" step="0.1" value={speed} onChange={(event) => setSpeed(Number(event.target.value))} /><output className="w-9 tabular-nums">{speed.toLocaleString('ru-RU')}×</output></label>
-        <label className="flex items-center gap-2 text-xs text-slate-600">Масштаб<select className="rounded-md border border-slate-300 bg-white p-2" value={zoom} onChange={(event) => setZoom(Number(event.target.value))}><option value="1">По ширине</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
+        <CustomSelect label="Масштаб" value={String(zoom)} onChange={value => setZoom(Number(value))} options={[{ value: '1', label: 'По ширине' }, { value: '1.5', label: '150%' }, { value: '2', label: '200%' }]} />
         <button className="mqtt-button ml-auto" type="button" onClick={toggleFullscreen}><Maximize2 size={16} />{fullscreen ? 'Выйти из полного экрана' : 'На весь экран'}</button>
       </div>
       <p className="border-b border-amber-100 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">Стрелки показывают демонстрационное движение воды. Направление и скорость не определяются показаниями MQTT. Питание насоса по розетке не подтверждает фактическую циркуляцию воды.</p>
@@ -100,13 +101,11 @@ export function MqttSchemesTab({ devices, loading }: { devices: DeviceState[]; l
         {schemeSignals.map(({ key, label }) => {
           const candidates = devices.filter((device) => device.fields.some((field) => field.key === key))
           const missing = bindings[key] && bindings[key] !== 'auto' && !candidates.some((device) => device.topic === bindings[key])
-          return <label key={key} className="flex min-w-0 flex-col gap-2 text-xs text-slate-600">{label}
-            <select className="w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm" value={bindings[key] ?? 'auto'} onChange={(event) => bind(key, event.target.value)}>
-              <option value="auto">Автовыбор ({candidates.length} источников)</option><option value="">Не отображать</option>
-              {missing && <option value={bindings[key]}>Недоступен: {bindings[key]}</option>}
-              {candidates.map((device) => <option key={device.topic} value={device.topic}>{device.name} · {device.deviceId}</option>)}
-            </select>
-          </label>
+          return <CustomSelect key={key} label={label} value={bindings[key] ?? 'auto'} onChange={value => bind(key, value)} options={[
+            { value: 'auto', label: `Автовыбор (${candidates.length} источников)` }, { value: '', label: 'Не отображать' },
+            ...(missing ? [{ value: bindings[key]!, label: `Недоступен: ${bindings[key]}` }] : []),
+            ...candidates.map(device => ({ value: device.topic, label: `${device.name} · ${device.deviceId}` })),
+          ]} />
         })}
       </div>
     </details>

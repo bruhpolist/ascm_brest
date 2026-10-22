@@ -53,7 +53,7 @@ export function WeatherCurrentCard({ lastUpdatedAt, weather }: WeatherCurrentCar
 
       <div className="weather-current-card__temperature">
         <strong>
-          +<CountUpNumber value={weather.temperature} />°
+          {weather.temperature > 0 ? '+' : ''}<CountUpNumber value={weather.temperature} />°
         </strong>
         <p>{weather.description}</p>
       </div>
