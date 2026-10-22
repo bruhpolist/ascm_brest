@@ -27,7 +27,7 @@
 - `docs/mqtt-stand-configurations.md` — ветки, URL, диапазоны графиков и ограничения.
 - Аналитика MQTT: `server/src/modules/mqtt/analytics`, `client/src/modules/mqtt-analytics`.
   GET `/api/mqtt/analytics`, POST `/api/mqtt/analytics/ai`; только обычные публикации,
-  линейная модель последнего непрерывного участка и отдельный MQTT-промпт.
+  внутренняя проверка пригодности рядов и отдельный MQTT-промпт.
   Миграция 0009 — `mqtt_ai_analyses`. API ИИ требует allowExternalProcessing=true;
   UI показывает назначение передачи сводки и запрашивает согласие.
   Вкладки Обзор/ИИ-диагностика/Метеоданные, общий CustomSelect во всех MQTT-фильтрах.
@@ -71,6 +71,18 @@
   Переход из ForecastChart на ИИ — callback переключения вкладки, не hash-link.
   Установлены локальные better-layout/ui/typography/writing из jakubkrehel/skills.
   Проверки редизайна: docs/mqtt-analytics-redesign-review.md.
+- Уточнение 22.10: на графике только факт и прогноз ИИ, линейная линия и её
+  диапазон удалены. runMqttAi получает дополнительный getMqttAnalysis(day) с тем
+  же snapshotAt при hour/week; forecastHistory содержит все суточные бакеты,
+  не последние 36. Нормализатор/валидатор прогнозов используют суточный ряд,
+  а диагностика — выбранный период. forecastWindow добавляется сервером;
+  старый прогноз без этого признака требует повторного анализа. Внутренняя
+  статистическая модель остаётся для контроля пригодности рядов, не рисуется.
+- AiSummary общий для обзора/диагностики, без clamp и ограничения ширины по
+  прямому запросу пользователя. Новые summarySections — тематические пункты
+  title/text; старый summary делится Intl.Segmenter без переписывания выводов.
+  AiReportView компонует четыре самостоятельные панели: сводка диагностики,
+  AiWarnings, AiFollowup, AiReportDetails. MetricLinks вынесен отдельно.
 - `targetUrl` MQTT-уведомления формируется из сохранённого payload.mqttTopic в
   REST и WS, включая старые записи. Критические состояния — красноватый фон,
   без красного outline; схема показывает порог рядом с текущим значением.

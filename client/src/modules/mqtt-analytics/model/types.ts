@@ -21,6 +21,8 @@ export type AiWeatherImpact = {
   limitations: string[];
 }
 export type AiReport = {
+  summarySections?: Array<{ title: string; text: string }>;
+  forecastWindow?: { period: 'day'; from: string; to: string };
   summary: string; warnings: Array<{ metricId: string | null; severity: AiSeverity; text: string }>; recommendations: string[]; limitations: string[];
   validationNotes?: string[]; version?: 2; findings?: AiFinding[];
   metricAssessments?: Array<{ origin?: 'rules'; metricId: string; status: 'critical' | 'attention' | 'observing' | 'no_data'; assessment: string }>;

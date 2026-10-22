@@ -9,6 +9,7 @@ import type { DevicesResponse } from '../../../pages/mqtt-telemetry/api/mqtt'
 import type { MqttAnalysis, MqttAiStatus, MqttAiJob } from '../model/types'
 import { AnalysisSummaryCard } from './analysis-summary-card'
 import { ForecastChart } from './forecast-chart'
+import { AiSummary } from './ai-summary'
 import { AiPanel } from './ai-panel'
 import '../../../pages/mqtt-telemetry/ui/mqtt-telemetry.css'
 import './mqtt-analytics.css'
@@ -79,7 +80,7 @@ export function MqttAnalyticsPage() {
       </div>
       <p className="mqtt-analysis-note">Период: {new Date(analysis.from).toLocaleString('ru-RU')} — {new Date(analysis.to).toLocaleString('ru-RU')}.
         Только обычные публикации; время приёма не подтверждает время физического измерения. Обновление по событиям MQTT.</p>
-      <section className="mqtt-analysis-panel"><div className="mqtt-analysis-heading"><div><h2><TrendingUp size={19} /> Динамика и прогноз</h2><p>Краткосрочная линейная модель по последнему непрерывному участку истории</p></div>
+      <section className="mqtt-analysis-panel"><div className="mqtt-analysis-heading"><div><h2><TrendingUp size={19} /> Динамика и прогноз</h2><p>Фактические измерения и прогноз ИИ по истории за последние сутки</p></div>
         <div className="mqtt-analysis-metric-filters"><CustomSelect label="Показатель" value={selectedKey} onChange={value => { setMetricKey(value); setSource('') }} options={metricOptions} disabled={!metricOptions.length} />
           {sources.length > 1 && <CustomSelect label="Источник показателя" value={chosen?.topic ?? ''} onChange={setSource} options={sources.map(metric => ({ value: metric.topic, label: `${devices?.devices.find(device => device.topic === metric.topic)?.name ?? 'Устройство'} · ${metric.topic.split('/').at(-1)}` }))} />}</div></div>
         {chosen ? <>
@@ -90,7 +91,6 @@ export function MqttAnalyticsPage() {
             <Link to={`/mqtt-telemetry/devices/${encodeURIComponent(chosen.topic)}`}>Открыть устройство</Link></div>
           {chosen.cumulative && <p className="mqtt-analysis-note">Накопленный счётчик. Средняя скорость изменения последнего непрерывного участка: {format(chosen.ratePerHour)} {chosen.unit || 'ед. источника'}/ч. Это не подтверждение утечки или неисправности.</p>}
           {!chosen.unit && <p className="mqtt-analysis-note">Единица и шкала источника не подтверждены. Пороги нормы автоматически не назначаются.</p>}
-          {chosen.forecast.reason && <p className="mqtt-analysis-note">Статистический прогноз не строится: {chosen.forecast.reason}</p>}
           <ForecastChart metric={chosen} report={report} onOpenAi={() => setTab('ai')} />
         </> : <p className="mqtt-analysis-note">Ожидаем распознанные показатели устройств MQTT.</p>}
       </section>
@@ -101,7 +101,7 @@ export function MqttAnalyticsPage() {
           <Link to={`/mqtt-telemetry/devices/${encodeURIComponent(warning.metric.topic)}`}>Открыть устройство</Link></article>)}</div>
           : <p className="mqtt-analysis-note">По доступным данным выбранного периода предупреждений не обнаружено. Это не подтверждение исправности всех приборов.</p>}
       </details>
-      <section className="mqtt-analysis-panel mqtt-analysis-preview"><div><h2><Sparkles size={19} />Последняя диагностика</h2><p className="mqtt-analysis-note">{report ? `Отчёт от ${new Date(report.createdAt).toLocaleString('ru-RU')}` : 'ИИ рассмотрит совместные симптомы и предложит план проверки.'}</p>{report && <p className="mqtt-analysis-preview__summary">{report.result.summary}</p>}</div><button type="button" className="statistics-button statistics-button--secondary" onClick={() => setTab('ai')}>Открыть диагностику</button></section>
+      <section className="mqtt-analysis-panel mqtt-analysis-preview"><div className="mqtt-analysis-heading"><div><h2><Sparkles size={19} />Последняя диагностика</h2><p className="mqtt-analysis-note">{report ? `Отчёт от ${new Date(report.createdAt).toLocaleString('ru-RU')}` : 'ИИ рассмотрит совместные симптомы и предложит план проверки.'}</p></div><button type="button" className="statistics-button statistics-button--secondary" onClick={() => setTab('ai')}>Открыть диагностику</button></div>{report && <AiSummary report={report.result} />}</section>
       <button type="button" className="mqtt-analysis-weather-link" onClick={() => setTab('weather')}><CloudSun size={18} />{weather.weather ? `${weather.weather.temperature.toLocaleString('ru-RU')} °C · ${weather.weather.description}` : 'Погода и её влияние на систему'}<span>Метеоданные →</span></button>
     </div>}
     </>}

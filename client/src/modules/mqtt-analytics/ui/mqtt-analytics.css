@@ -96,8 +96,6 @@
 .mqtt-analysis-checks > summary { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
 .mqtt-analysis-checks > summary > span { margin-inline-start: auto; font-size: 13px; font-weight: 400; color: #64748b; }
 .mqtt-analysis-warning-grid { margin-block-start: 20px; }
-.mqtt-analysis-preview { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
-.mqtt-analysis-preview__summary { max-inline-size: 75ch; font-size: 14px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .mqtt-analysis-weather-link { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; inline-size: 100%; margin-block-start: 20px; padding: 16px; border-radius: 10px; border: 1px solid #e5e7eb; background: #fff; color: #334155; text-align: start; cursor: pointer; font-size: 14px; }
 .mqtt-analysis-weather-link span { margin-inline-start: auto; color: #175cd3; }
 .mqtt-ai-panel > .mqtt-ai-details { margin-block-start: 24px; }
@@ -150,3 +148,15 @@
 .mqtt-ai-dialog { overscroll-behavior: contain; }
 @media (hover: none) { .mqtt-analysis-page .mqtt-ai-metric-links a:hover { background: #ffffffb3; } }
 .mqtt-analysis-inline-action { color: #175cd3; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; font: inherit; }
+
+/* User-requested full-width summaries and independent diagnostic sections. */
+.mqtt-analysis-preview { display: block; }
+.mqtt-ai-summary { inline-size: 100%; max-inline-size: none; display: grid; gap: 12px; margin-block: 16px 0; padding-block: 20px; padding-inline: 40px 24px; list-style: disc; border-radius: 8px; background: #f8fafc; color: #334155; font-size: .875rem; line-height: 1.75; text-align: start; overflow-wrap: anywhere; }
+.mqtt-ai-summary li { padding-inline-start: 4px; }
+.mqtt-ai-summary li::marker { color: #3b82f6; }
+.mqtt-ai-summary strong { font-weight: 600; color: #1f2937; }
+.mqtt-ai-report > .mqtt-analysis-panel { margin-block-start: 0; }
+.mqtt-ai-system-diagnostics .mqtt-ai-overview { margin-block-start: 16px; border-block-end: 0; padding-block-end: 0; }
+.mqtt-ai-warnings > .mqtt-analysis-heading { margin-block-end: 20px; }
+.mqtt-ai-report-details { display: grid; gap: 16px; }
+@media(max-width:640px) { .mqtt-ai-summary { padding-block: 16px; padding-inline: 28px 16px; } }

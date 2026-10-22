@@ -1,7 +1,7 @@
 import { Activity, CloudLightning, CloudRain, Droplets, Sparkles, ThermometerSun, Wind } from 'lucide-react'
 import type { LocationWeather } from '../model/use-location-weather'
 import type { MqttMetricAnalysis, SavedAiReport } from '../model/types'
-import { MetricLinks } from './ai-report-view'
+import { MetricLinks } from './metric-links'
 
 const factorDefinitions = [
   { key: 'temperature', title: 'Температура', icon: ThermometerSun, value: (w: LocationWeather) => `${w.temperature} °C` },

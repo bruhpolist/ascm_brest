@@ -850,6 +850,8 @@ export const openApiDocument = {
       } },
       MqttAiReport: { type: 'object', properties: {
         version: { type: 'integer', enum: [2] }, summary: { type: 'string' },
+        summarySections: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' } } } },
+        forecastWindow: { type: 'object', properties: { period: { type: 'string', enum: ['day'] }, from: { type: 'string', format: 'date-time' }, to: { type: 'string', format: 'date-time' } } },
         warnings: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string', nullable: true }, severity: { type: 'string', enum: ['critical','warning','info'] }, text: { type: 'string' } } } },
         recommendations: { type: 'array', items: { type: 'string' } }, limitations: { type: 'array', items: { type: 'string' } },
         validationNotes: { type: 'array', items: { type: 'string' }, description: 'Части ответа, которые не удалось проверить или получить от модели.' },

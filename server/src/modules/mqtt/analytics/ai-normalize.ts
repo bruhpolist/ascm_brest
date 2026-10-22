@@ -1,7 +1,7 @@
 import { AiFormatError, type AiReport, type AiForecast, type AiWeatherContext } from './ai-contract.js'
 import type { MqttAnalysis } from './service.js'
 
-export function normalizeAiReport(input: AiReport, analysis: MqttAnalysis, weather: AiWeatherContext | null, completeCoverage = false): AiReport {
+export function normalizeAiReport(input: AiReport, analysis: MqttAnalysis, weather: AiWeatherContext | null, completeCoverage = false, forecastAnalysis = analysis): AiReport {
   if (!input || input.version !== 2) return input
   const { validationNotes: _untrusted, ...data } = input
   const notes: string[] = []
@@ -11,7 +11,8 @@ export function normalizeAiReport(input: AiReport, analysis: MqttAnalysis, weath
   if (Array.isArray(data.metricAssessments)) data.metricAssessments = data.metricAssessments.map(m => m && ({ ...m, origin: undefined }))
   const ids = new Set(analysis.metrics.map(m => `${m.topic}/${m.key}`))
   const forecasts = new Map<string, AiForecast>()
-  for (const metric of analysis.metrics) {
+  for (const selectedMetric of analysis.metrics) {
+    const metric = forecastAnalysis.metrics.find(m => m.topic === selectedMetric.topic && m.key === selectedMetric.key) ?? selectedMetric
     const id = `${metric.topic}/${metric.key}`
     const candidate = (Array.isArray(input.forecasts) ? input.forecasts : []).find(f => f && f.metricId === id)
     if (!candidate && metric.discrete) continue

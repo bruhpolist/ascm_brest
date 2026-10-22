@@ -63,23 +63,25 @@ export function AiPanel({ analysis, options, report, status, statusError, onQueu
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось сохранить расписание') }
     finally { setSaving(false) }
   }
-  return <>
-    {visible && <section id="mqtt-ai-analysis" className="mqtt-analysis-panel mqtt-ai-panel">
+  const diagnosticsHeader = <>
       <div className="mqtt-analysis-heading"><div><h2><Sparkles size={19} />Диагностика системы</h2><p>Факты, возможные причины и план проверки по выбранному периоду.</p></div></div>
       {pending && <div className="mqtt-ai-job-status" role="status"><Sparkles size={18} /><div><strong>Анализ №{status?.job?.id}: {status?.job?.status === 'queued' ? 'в очереди' : 'выполняется'}</strong><p>Работа продолжается в фоне. Готовый отчёт появится автоматически.</p></div></div>}
       {status?.job?.status === 'failed' && <p className="mqtt-alert" role="alert">Анализ №{status.job.id} не завершён: {status.job.error} Запустите его повторно.</p>}
       {statusError && <p className="mqtt-alert" role="alert">Не удалось обновить статус: {statusError}</p>}
-      {report ? <>
+      {report && <>
         <div className="mqtt-ai-report-meta"><strong>Последний готовый отчёт · {new Date(report.createdAt).toLocaleString('ru-RU')}</strong><span>{report.result.weatherSource ? 'С учётом погоды' : 'Данные MQTT'}</span></div>
         {(newer || weatherChanged) && <p className="mqtt-ai-outdated">После отчёта изменились данные, пороги или погодный контекст. Для свежей оценки запустите новый анализ.</p>}
         {!!report.result.validationNotes?.length && <p className="mqtt-analysis-note">Некоторые части анализа недоступны. Подробности — в разделе «Что не удалось оценить» в конце отчёта.</p>}
-        <AiReportView key={report.id} report={report.result} metrics={analysis.metrics} />
-        <details className="mqtt-ai-details"><summary>Об отчёте</summary><p>Модель: {report.model}. Возможные причины требуют проверки. Команды управления оборудованием не создаются.</p></details>
-      </> : <div className="mqtt-ai-empty"><Sparkles size={28} /><h3>{pending ? 'Готовим первый отчёт' : 'Диагностика пока не выполнялась'}</h3><p>{pending ? 'Можно продолжать работу с графиками и метеоданными.' : 'Нажмите «Запустить анализ». ИИ рассмотрит показатели, пороги и историю выбранного периода.'}</p></div>}
-    </section>}
+      </>}
+    </>
+  return <>
+    {visible && <div id="mqtt-ai-analysis" className="mqtt-ai-report">
+      {report ? <AiReportView key={report.id} report={report.result} metrics={analysis.metrics} intro={diagnosticsHeader} footer={<details className="mqtt-ai-details"><summary>Об отчёте</summary><p>Модель: {report.model}. Возможные причины требуют проверки. Команды управления оборудованием не создаются.</p></details>} />
+        : <section className="mqtt-analysis-panel">{diagnosticsHeader}<div className="mqtt-ai-empty"><Sparkles size={28} /><h3>{pending ? 'Готовим первый отчёт' : 'Диагностика пока не выполнялась'}</h3><p>{pending ? 'Можно продолжать работу с графиками и метеоданными.' : 'Нажмите «Запустить анализ». ИИ рассмотрит показатели, пороги и историю выбранного периода.'}</p></div></section>}
+    </div>}
     <Modal isOpen={dialog === 'run'} onClose={onClose} title="Новый ИИ-анализ" className="mqtt-ai-dialog">
       <div className="mqtt-ai-dialog__body">
-        <p>Будет создан новый отчёт по выбранному периоду {options.topic ? 'для выбранного устройства' : 'для всех устройств'}. Анализ выполняется в фоне, интерфейс остаётся доступным.</p>
+        <p>Будет создан новый отчёт по выбранному периоду {options.topic ? 'для выбранного устройства' : 'для всех устройств'}. Прогноз для графика всегда рассчитывается по истории за последние 24 часа. Анализ выполняется в фоне, интерфейс остаётся доступным.</p>
         {weather ? <fieldset><legend>Погодный контекст</legend><label><input type="checkbox" checked={includeWeather} onChange={e => setIncludeWeather(e.target.checked)} />Учитывать погоду и её прогноз</label>
           {includeWeather && <label><input type="checkbox" checked={coLocated} onChange={e => onCoLocated(e.target.checked)} />Местоположение соответствует месту установки приборов</label>}
           {includeWeather && !coLocated && <p className="mqtt-analysis-note">Влияние погоды будет рассмотрено как условный сценарий.</p>}</fieldset> : <p className="mqtt-analysis-note">Чтобы учесть погоду, сначала определите местоположение в разделе «Метеоданные».</p>}

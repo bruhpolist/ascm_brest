@@ -11,7 +11,7 @@ const now = '2026-10-22T12:00:00.000Z'
 const metric = analyseMetric({ topic: 'lora/synthetic', key: 'temperature', label: 'Температура', unit: '°C', now, forecastMinutes: 30, cadenceSeconds: 600,
   points: Array.from({ length: 7 }, (_, index) => ({ time: new Date(Date.parse(now) - (6 - index) * 600000).toISOString(), value: 20 + index / 10, min: 20 + index / 10, max: 20 + index / 10, count: 1 })),
   limits: { min: 0, max: 40, critical: 30, criticalDirection: 'above' } })
-const analysis = { from: metric.points[0].time, to: now, generatedAt: now, metrics: [metric], counts: { ordinary: 7, retained: 0 }, broker: { enabled: true, connected: true, subscribed: true, lastMessageAt: now } }
+const analysis = { period: 'day', from: new Date(Date.parse(now) - 86400000).toISOString(), to: now, generatedAt: now, metrics: [metric], counts: { ordinary: 7, retained: 0 }, broker: { enabled: true, connected: true, subscribed: true, lastMessageAt: now } }
 const ids = new Set(['lora/synthetic/temperature'])
 const parse = report => parseAiReport(JSON.stringify(report), ids, analysis)
 const available = () => {
@@ -111,4 +111,30 @@ test('final recovery labels factual coverage and critical checks separately from
   assert.throws(() => normalizeAiReport({ ...incomplete, findings: [] }, context, null, true), AiFormatError)
   incomplete.findings[0].metricIds = ['invented']
   assert.throws(() => validateAiReport(normalizeAiReport(incomplete, context, null, true), ids, context), AiFormatError)
+})
+
+
+test('daily forecast context keeps the whole day independently of a short display period', () => {
+  const daily = analyseMetric({topic:metric.topic,key:metric.key,label:metric.label,unit:metric.unit,now,forecastMinutes:30,cadenceSeconds:1800,limits:metric.limits,
+    points:Array.from({length:48},(_,i)=>({time:new Date(Date.parse(now)-(47-i)*1800000).toISOString(),value:20+i/100,min:20+i/100,max:20+i/100,count:1}))})
+  const short = analyseMetric({topic:metric.topic,key:metric.key,label:metric.label,unit:metric.unit,now,forecastMinutes:30,cadenceSeconds:1800,limits:metric.limits,points:daily.points.slice(-3)})
+  assert.equal(short.forecast.points.length,0)
+  const selected={...analysis,period:'hour',metrics:[short]},day={...analysis,metrics:[daily]}
+  const context=compactMqttAnalysis(selected,null,day)
+  assert.equal(context.metrics[0].history.length,3)
+  assert.equal(context.metrics[0].forecastHistory.length,48)
+  assert.equal(context.metrics[0].forecastHistory[0].time,daily.points[0].time)
+  const result=parseAiReport(JSON.stringify(available()),ids,selected,null,day)
+  assert.equal(result.forecasts[0].status,'available')
+  assert.equal(result.forecastWindow.period,'day')
+  assert(currentAiForecast(short,{result,createdAt:now,sourceLastAt:daily.lastAt},Date.parse(now)).forecast)
+  const legacy={...result}; delete legacy.forecastWindow
+  assert.equal(currentAiForecast(short,{result:legacy},Date.parse(now)).forecast,null)
+})
+
+test('structured summaries survive validation and malformed optional sections use the saved summary', () => {
+  const report=available(); report.summarySections=[{title:'Температура',text:'Последнее показание 20,6 °C.'},{title:'Проверка',text:'Сверить источник.'}]
+  assert.deepEqual(parse(report).summarySections,report.summarySections)
+  report.summarySections=[null]
+  assert.equal(parse(report).summarySections,undefined)
 })

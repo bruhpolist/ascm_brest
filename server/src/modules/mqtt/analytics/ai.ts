@@ -31,23 +31,26 @@ function jsonObject(content: string): unknown {
   }
   throw new AiFormatError()
 }
-export function parseAiReport(content: string, metricIds: Set<string>, analysis?: MqttAnalysis, weather?: AiWeatherContext | null): AiReport {
+export function parseAiReport(content: string, metricIds: Set<string>, analysis?: MqttAnalysis, weather?: AiWeatherContext | null, forecastAnalysis = analysis): AiReport {
   const raw = jsonObject(content) as AiReport
-  return validateAiReport(analysis ? normalizeAiReport(raw, analysis, weather ?? null) : raw, metricIds, analysis, weather)
+  return validateAiReport(analysis ? normalizeAiReport(raw, analysis, weather ?? null, false, forecastAnalysis) : raw, metricIds, analysis, weather, forecastAnalysis)
 }
 
-export function compactMqttAnalysis(analysis: MqttAnalysis, weather: AiWeatherContext | null = null) {
-  return { from: analysis.from, to: analysis.to, generatedAt: analysis.generatedAt, counts: analysis.counts, broker: analysis.broker, weather,
-    metrics: analysis.metrics.map(({ points, limits, ...metric }) => ({ ...metric,
+export function compactMqttAnalysis(analysis: MqttAnalysis, weather: AiWeatherContext | null = null, forecastAnalysis = analysis) {
+  return { from: analysis.from, to: analysis.to, generatedAt: analysis.generatedAt, forecastWindow: { period: 'day', from: forecastAnalysis.from, to: forecastAnalysis.to }, counts: analysis.counts, broker: analysis.broker, weather,
+    metrics: analysis.metrics.map(({ points, limits, ...metric }) => {
+      const forecastMetric = forecastAnalysis.metrics.find(m => m.topic === metric.topic && m.key === metric.key) ?? { ...metric, points }
+      return { ...metric,
       limits: { critical: limits.critical, criticalDirection: limits.criticalDirection },
       metricId: `${metric.topic}/${metric.key}`,
       history: points.slice(-36).map(point => ({ time: point.time, value: point.value, last: point.last ?? point.value, min: point.min, max: point.max, count: point.count, reset: !!point.reset })),
-      forecast: { ...metric.forecast, points: metric.forecast.points.slice(-6) } })) }
+      forecastHistory: forecastMetric.points.map(point => ({ time: point.time, value: point.value, last: point.last ?? point.value, min: point.min, max: point.max, count: point.count, reset: !!point.reset })),
+      forecast: { ...forecastMetric.forecast, points: forecastMetric.forecast.points.slice(-6) } } }) }
 }
 
-export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContext | null = null) {
+export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContext | null = null, forecastAnalysis = analysis) {
   if (!config.openRouterApiKey) throw new Error('ИИ не настроен: задайте OPENROUTER_API_KEY на сервере')
-  const input = compactMqttAnalysis(analysis, weather)
+  const input = compactMqttAnalysis(analysis, weather, forecastAnalysis)
   const ids = new Set(input.metrics.map(m => m.metricId))
   const freeReserve = !config.openRouterFallbackModels.length && config.openRouterModel.endsWith(':free')
     && new URL(config.openRouterBaseUrl).hostname === 'openrouter.ai' ? ['openrouter/free'] : []
@@ -95,7 +98,7 @@ export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContex
         const content = typeof raw === 'string' ? raw : Array.isArray(raw)
           ? raw.filter((part): part is { type: string; text: string } => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('') : ''
         candidate = { content, model: typeof data.model === 'string' && data.model.length < 200 ? data.model : model }
-        const answer = { model: candidate.model, result: parseAiReport(content, ids, analysis, weather) }
+        const answer = { model: candidate.model, result: parseAiReport(content, ids, analysis, weather, forecastAnalysis) }
         usable = answer
         if (weather && attempt < 2 && (!answer.result.weatherImpact || answer.result.weatherImpact.factors.length < 5)) throw new AiFormatError('weather_coverage')
         return answer
@@ -117,7 +120,7 @@ export async function requestAi(analysis: MqttAnalysis, weather: AiWeatherContex
   }
   if (usable) return usable
   if (candidate) {
-    try { return { model: candidate.model, result: validateAiReport(normalizeAiReport(jsonObject(candidate.content) as AiReport, analysis, weather, true), ids, analysis, weather) } }
+    try { return { model: candidate.model, result: validateAiReport(normalizeAiReport(jsonObject(candidate.content) as AiReport, analysis, weather, true, forecastAnalysis), ids, analysis, weather, forecastAnalysis) } }
     catch { /* No usable core report; preserve failure rather than manufacture analysis. */ }
   }
   throw failure
@@ -130,7 +133,9 @@ export async function runMqttAi(options: AnalysisOptions, weatherRequest?: AiWea
   if (running.has(key)) return running.get(key)
   if (running.size) throw new Error('Другой ИИ-анализ MQTT ещё выполняется. Повторите позже.')
   const work = (async () => {
-    const analysis = await getMqttAnalysis(options)
+    const snapshotAt = new Date()
+    const analysis = await getMqttAnalysis(options, snapshotAt)
+    const forecastAnalysis = options.period === 'day' ? analysis : await getMqttAnalysis({ ...options, period: 'day' }, snapshotAt)
     if (!analysis.metrics.some(m => m.sampleCount > 0)) throw new Error('Нет обычных показаний за выбранный период для ИИ-анализа')
     const lastAt = analysis.metrics.reduce<string | null>((last, m) => m.lastAt && (!last || m.lastAt > last) ? m.lastAt : last, null)
     const fingerprint = analysisFingerprint(analysis.metrics)
@@ -142,16 +147,16 @@ export async function runMqttAi(options: AnalysisOptions, weatherRequest?: AiWea
         current: { temperature, apparentTemperature, humidity, windSpeed, pressure, precipitation, thunderstorm, description },
         hourly: actual.hourly.slice(0, 12), days: actual.days.slice(0, 3).map(({ label: _label, ...day }) => day) }
     }
-    const contextFingerprint = createHash('sha256').update(JSON.stringify({ version: 2, weather, broker: analysis.broker })).digest('hex')
+    const contextFingerprint = createHash('sha256').update(JSON.stringify({ version: 3, weather, forecastFingerprint: analysisFingerprint(forecastAnalysis.metrics), broker: analysis.broker })).digest('hex')
     const latest = analysis.aiLatest
     if (!force && latest && latest.result?.version === 2 && latest.contextFingerprint === contextFingerprint && Date.now() - new Date(latest.createdAt).getTime() < 300000
       && latest.fingerprint === fingerprint && new Date(latest.sourceLastAt).getTime() === new Date(lastAt!).getTime()) return latest
-    const answer = await requestAi(analysis, weather)
+    const answer = await requestAi(analysis, weather, forecastAnalysis)
     const saved = await db.query(`insert into mqtt_ai_analyses (period,topic,forecast_minutes,model,result,input_summary,source_until,source_last_at)
       values ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)
       returning id::text,model,result,created_at as "createdAt",source_until as "sourceUntil",source_last_at as "sourceLastAt"`,
     [options.period, options.topic ?? null, options.forecastMinutes, answer.model, JSON.stringify(answer.result),
-      JSON.stringify({ ...compactMqttAnalysis(analysis, weather), fingerprint, contextFingerprint }), analysis.to, lastAt])
+      JSON.stringify({ ...compactMqttAnalysis(analysis, weather, forecastAnalysis), fingerprint, contextFingerprint }), analysis.to, lastAt])
     return saved.rows[0]
   })()
   running.set(key, work)
