@@ -10,3 +10,7 @@ dist
 *.log
 .env
 *.local
+
+# Railway local link metadata, deployment credentials and env
+.railway/
+.env.railway

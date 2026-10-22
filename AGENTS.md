@@ -132,6 +132,30 @@ TS-массив в `server/src/migrations.ts`. Bootstrap проверяет БД
 запускает workers, затем HTTP listen. Не запускай API только ради чтения БД:
 его запуск может применить миграции и включить MQTT/AI workers.
 
+## Railway deployment
+
+- `Dockerfile` в корне: Node 22 multi-stage, client/dist и server/dist в одном
+  runtime. `.dockerignore`/`.railwayignore` исключают env, локальные копии и ключи.
+- `railway.json`: /health/db, одна реплика, без сна, restart-on-failure.
+  `npm run deploy:railway` вызывает scripts/deploy-railway.mjs с CLI 5.71.0:
+  project/Postgres/web/volume /data/domain/variables/up. Это реальное облачное
+  действие; --dry-run не обращается к Railway. В задаче подготовки не выполнялось.
+- Скрипт переносит только allowlist интеграций, нормализует server/.env.local
+  API_KEY в OPENROUTER_API_KEY; значения через stdin, не логировать. Креды первого
+  администратора в игнорируемом .railway/credentials-<project-id>.json (0600).
+- Config учитывает PORT раньше API_PORT, Railway domain как origin, secure
+  cookies в production. SERVE_CLIENT=true включает static-client.ts с SPA fallback.
+  HTTP-клиент разворачивает /api в текущий origin для корректного WSS.
+- Production: SEED_DEMO_DATA=false, миграция seed создаёт только роли;
+  bootstrap-admin.ts создаёт первый аккаунт и не меняет существующие пароли.
+  Локальные demo seeds сохранены. Миграции теперь на одном pg client с lock.
+- RESERVES_DIR=/data/reserves для файловых резервов, DB — отдельный Postgres.
+  Локальная БД автоматически не переносится. Redis реально не используется.
+- `DEPLOY_TEST_DB=true npm run test:deployment`: изолированная созданная/удалённая
+  тестовая БД + compiled production startup/login/WS/static; требует local PG.
+  Документация: docs/railway-deployment.md. Docker daemon отсутствовал, живой
+  Railway deploy и Docker image build не проверены.
+
 ## Запуск и проверки
 
 ```sh

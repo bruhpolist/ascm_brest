@@ -1,0 +1,12 @@
+.git
+.agents
+.codex
+.aws
+.railway
+.env*
+**/.env*
+**/*.local
+**/node_modules
+**/dist
+**/*.log
+**/reserves

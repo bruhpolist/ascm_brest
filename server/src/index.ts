@@ -1,3 +1,5 @@
+import { registerStaticClient } from './static-client.js'
+import { ensureBootstrapAdmin } from './bootstrap-admin.js'
 import { stopMqttService } from './modules/mqtt/service.js'
 import http from 'node:http'
 import cors from 'cors'
@@ -11,6 +13,8 @@ import { apiRouter } from './routes.js'
 import { registerPlatformModules, startPlatformModuleWorkers } from './modules/index.js'
 
 const app = express()
+app.disable('x-powered-by')
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1)
 const server = http.createServer(app)
 initRealtime(server)
 
@@ -33,6 +37,8 @@ app.get('/health/db', async (_req, res, next) => {
 registerOpenApi(app)
 registerPlatformModules(app)
 app.use('/api', apiRouter)
+app.use('/api', (_req, res) => { res.status(404).json({ message: 'API-маршрут не найден' }) })
+if (config.serveClient) registerStaticClient(app)
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error)
@@ -40,14 +46,23 @@ app.use((error: unknown, _req: express.Request, res: express.Response, _next: ex
 })
 
 async function bootstrap() {
-  await checkDatabaseConnection()
+  // PostgreSQL may still be starting when Railway starts the application.
+  for (let attempt = 0; ; attempt++) {
+    try { await checkDatabaseConnection(); break }
+    catch (error) {
+      if (attempt >= 19) throw error
+      console.log('Ожидаем PostgreSQL…')
+      await new Promise(resolve => setTimeout(resolve, 2000))
+    }
+  }
   await runMigrations()
+  await ensureBootstrapAdmin()
   startPlatformModuleWorkers()
 
   await new Promise<void>((resolve, reject) => {
     const handleListenError = (error: NodeJS.ErrnoException) => reject(error)
     server.once('error', handleListenError)
-    server.listen(config.port, () => {
+    server.listen(config.port, '0.0.0.0', () => {
       server.off('error', handleListenError)
       console.log(`API запущен на http://localhost:${config.port}`)
       resolve()

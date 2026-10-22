@@ -1,6 +1,7 @@
 import { mqttAiJobsMigrationSql } from './modules/mqtt/analytics/jobs-schema.js'
 import { db } from './db.js'
-import { schemaSql, seedSql } from './schema.js'
+import { config } from './config.js'
+import { schemaSql, seedSql, rolesSeedSql } from './schema.js'
 import { mqttCleanupSql } from './modules/mqtt/cleanup.js'
 
 type Migration = {
@@ -18,7 +19,7 @@ const migrations: Migration[] = [
   {
     description: 'Initial seed data',
     id: '0002_initial_seed',
-    sql: seedSql,
+    sql: config.seedDemoData ? seedSql : rolesSeedSql,
   },
   {
     id: '0003_mqtt_messages',
@@ -159,38 +160,26 @@ const migrations: Migration[] = [
   },
 ]
 
-async function ensureMigrationsTable() {
-  await db.query(`
-    create table if not exists schema_migrations (
-      id text primary key,
-      description text not null,
-      applied_at timestamptz not null default now()
-    )
-  `)
-}
-
 export async function runMigrations() {
-  await ensureMigrationsTable()
-
-  for (const migration of migrations) {
-    const existing = await db.query('select id from schema_migrations where id = $1 limit 1', [migration.id])
-
-    if (existing.rows[0]) {
-      continue
+  // Transactions and the lock must use one connection, not separate pool clients.
+  const connection = await db.connect()
+  try {
+    await connection.query('select pg_advisory_lock(22102026, 2000)')
+    await connection.query(`create table if not exists schema_migrations (
+      id text primary key, description text not null, applied_at timestamptz not null default now()
+    )`)
+    for (const migration of migrations) {
+      const existing = await connection.query('select id from schema_migrations where id = $1 limit 1', [migration.id])
+      if (existing.rows[0]) continue
+      await connection.query('begin')
+      try {
+        await connection.query(migration.sql)
+        await connection.query('insert into schema_migrations (id, description) values ($1, $2)', [migration.id, migration.description])
+        await connection.query('commit')
+      } catch (error) { await connection.query('rollback').catch(() => undefined); throw error }
     }
-
-    await db.query('begin')
-
-    try {
-      await db.query(migration.sql)
-      await db.query(
-        'insert into schema_migrations (id, description) values ($1, $2)',
-        [migration.id, migration.description],
-      )
-      await db.query('commit')
-    } catch (error) {
-      await db.query('rollback').catch(() => undefined)
-      throw error
-    }
+  } finally {
+    await connection.query('select pg_advisory_unlock(22102026, 2000)').catch(() => undefined)
+    connection.release()
   }
 }

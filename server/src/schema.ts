@@ -613,7 +613,7 @@ on conflict (id) do nothing;
 
 `
 
-export const seedSql = `
+export const rolesSeedSql = `
 insert into roles (name, description, permissions)
 values
   ('Администратор', 'Полный доступ ко всем функциям системы', '{"all": true}'::jsonb),
@@ -626,6 +626,9 @@ set description = excluded.description,
     permissions = excluded.permissions,
     updated_at = now();
 
+`
+
+export const seedSql = `${rolesSeedSql}
 with role_refs as (
   select id, name from roles
 )

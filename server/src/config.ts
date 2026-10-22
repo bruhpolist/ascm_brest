@@ -6,16 +6,24 @@ dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? '.env.local' })
 dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? './server/.env.local' })
 dotenv.config()
 
+if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL) throw new Error('DATABASE_URL обязателен в production')
+
+const clientOrigin = process.env.CLIENT_ORIGIN ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173')
+
 export const config = {
-  port: Number(process.env.API_PORT ?? 4000),
-  clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  port: Number(process.env.PORT ?? process.env.API_PORT ?? 4000),
+  clientOrigin,
   databaseUrl:
     process.env.DATABASE_URL ??
     'postgres://ascm:ascm_password@localhost:5432/ascm_brest',
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   authCookieName: process.env.AUTH_COOKIE_NAME ?? 'ascm_session',
   authSessionTtlDays: Number(process.env.AUTH_SESSION_TTL_DAYS ?? 7),
-  authCookieSecure: process.env.AUTH_COOKIE_SECURE === 'true',
+  authCookieSecure: process.env.AUTH_COOKIE_SECURE ? process.env.AUTH_COOKIE_SECURE === 'true' : process.env.NODE_ENV === 'production',
+  serveClient: process.env.SERVE_CLIENT === 'true',
+  seedDemoData: process.env.SEED_DEMO_DATA ? process.env.SEED_DEMO_DATA === 'true' : process.env.NODE_ENV !== 'production',
+  bootstrapAdminEmail: process.env.BOOTSTRAP_ADMIN_EMAIL ?? 'admin@ascm.local',
+  bootstrapAdminPassword: process.env.BOOTSTRAP_ADMIN_PASSWORD ?? '',
   openRouterApiKey:
     process.env.OPENROUTER_API_KEY ??
     process.env.OPEN_ROUTER_API_KEY ??
@@ -33,6 +41,6 @@ export const config = {
     .map((model) => model.trim())
     .filter(Boolean),
   openRouterTimeoutMs: Number(process.env.OPENROUTER_TIMEOUT_MS ?? 300_000),
-  openRouterSiteUrl: process.env.OPENROUTER_SITE_URL ?? process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  openRouterSiteUrl: process.env.OPENROUTER_SITE_URL ?? clientOrigin,
   openRouterAppName: process.env.OPENROUTER_APP_NAME ?? 'ASCM Brest',
 }

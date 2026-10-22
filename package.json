@@ -6,6 +6,10 @@
     "dev": "docker compose up -d postgres redis && npm --prefix server run dev & npm --prefix client run dev",
     "db:up": "docker compose up -d postgres redis",
     "client:dev": "npm --prefix client run dev",
-    "server:dev": "npm --prefix server run dev"
+    "server:dev": "npm --prefix server run dev",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "start": "npm --prefix server start",
+    "deploy:railway": "node scripts/deploy-railway.mjs",
+    "test:deployment": "node --test test/deploy-railway.test.mjs && npm --prefix server run test:deployment"
   }
 }

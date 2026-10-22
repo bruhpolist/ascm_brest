@@ -22,7 +22,7 @@ import { broadcastRealtime, broadcastRealtimeToUser } from '../realtime.js'
 
 export const legacyApiRouter = Router()
 
-const RESERVES_DIR = path.resolve(process.cwd(), 'reserves')
+const RESERVES_DIR = path.resolve(process.env.RESERVES_DIR ?? path.join(process.cwd(), 'reserves'))
 const RESERVE_TABLE_ROW_LIMIT = 1000
 
 const reserveCategories = [

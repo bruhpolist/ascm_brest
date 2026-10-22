@@ -22,8 +22,8 @@ export const openApiDocument = {
   },
   servers: [
     {
-      url: 'http://localhost:4000',
-      description: 'Локальный API-сервер',
+      url: '/',
+      description: 'Текущий API-сервер',
     },
   ],
   tags: [

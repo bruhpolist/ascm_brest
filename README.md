@@ -11,6 +11,16 @@ ASCM Brest - веб-приложение для мониторинга и адм
 - Infrastructure: Docker Compose для PostgreSQL и Redis. Redis сейчас поднимается инфраструктурно, но серверный код напрямую его не использует.
 - Auth: серверные сессии в PostgreSQL + httpOnly cookie.
 
+## Railway
+
+Развёртывание с автоматическим созданием PostgreSQL, приложения, диска и домена:
+
+```sh
+npm run deploy:railway
+```
+
+[Инструкция, первый вход и настройки интеграций](docs/railway-deployment.md).
+
 ## Быстрый старт
 
 1. Установить зависимости:
