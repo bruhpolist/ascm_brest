@@ -1,3 +1,4 @@
+import { extendedReport } from './fixtures/ai-report.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { analyseMetric } from '../../src/modules/mqtt/analytics/model.ts'
@@ -122,7 +123,7 @@ test('real SQL analytics excludes retained and mocked AI responses persist, cach
       const body = JSON.parse(options.body)
       assert(!body.messages[1].content.includes('secret raw source'))
       assert(!body.messages[1].content.includes('9000'))
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ summary: 'Рост температуры по семи публикациям', warnings: [], recommendations: ['Проверить тренд перед достижением порога'], limitations: ['Линейная оценка'] }) } }] }), { status: 200 })
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(extendedReport(analysis.metrics)) } }] }), { status: 200 })
     }
     const [first, duplicate] = await Promise.all([runMqttAi({ period: 'day', forecastMinutes: 60 }), runMqttAi({ period: 'day', forecastMinutes: 60 })])
     assert.equal(first.id, duplicate.id)
@@ -136,6 +137,51 @@ test('real SQL analytics excludes retained and mocked AI responses persist, cach
     globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'unusable' } }] }), { status: 200 })
     await assert.rejects(runMqttAi({ period: 'day', forecastMinutes: 15 }))
     assert.equal((await connection.query('select count(*)::int as n from mqtt_ai_analyses')).rows[0].n, 2)
+
+    // Qualitative and boolean states are ordinary-source observations too.
+    await connection.query(`insert into mqtt_messages (topic,device_topic,raw_payload,telemetry_payload,received_at,retained) values
+      ('lora/test','lora/test','state','{"socket_status":"on","tamper":false,"alarm":"normal"}',now()-interval '2 minutes',false),
+      ('lora/test','lora/test','state','{"socket_status":"off","tamper":true,"alarm":"trigger"}',now()-interval '1 minute',false),
+      ('lora/test','lora/test','retained','{"alarm":"retained-only"}',now(),true);
+      update mqtt_device_states set payload=payload||'{"socket_status":"off","tamper":true,"alarm":"retained-only"}'::jsonb;
+      insert into mqtt_metric_limits values ('lora/test','tamper',null,null,1,'above');`)
+    const withStates = await getMqttAnalysis({ period: 'day', forecastMinutes: 60 })
+    const alarm = withStates.metrics.find(m => m.key === 'alarm')
+    assert.equal(alarm.latestState.value, 'trigger')
+    assert.equal(alarm.latestState.previousValue, 'normal')
+    assert.equal(alarm.latestState.transitions, 1)
+    assert.equal(alarm.sampleCount, 2)
+    assert.equal(withStates.metrics.find(m => m.key === 'tamper').latestState.value, true)
+    assert(withStates.metrics.find(m => m.key === 'tamper').warnings.some(w => w.code === 'threshold' && w.severity === 'critical'))
+    assert(!JSON.stringify(compactMqttAnalysis(withStates)).includes('retained-only'))
+    let aiCalls = 0, weatherCalls = 0
+    globalThis.fetch = async (url, options) => {
+      if (String(url).includes('api.open-meteo.com')) {
+        weatherCalls++
+        const time = Math.floor(Date.now() / 1000)
+        return Response.json({ timezone: 'UTC', current: { time, temperature_2m: 5, apparent_temperature: 3, relative_humidity_2m: 80, wind_speed_10m: 3, pressure_msl: 1000, precipitation: 1, weather_code: 61 },
+          hourly: { time: [time + 3600], temperature_2m: [6] }, daily: { time: [time], temperature_2m_max: [8], temperature_2m_min: [1], precipitation_sum: [2], wind_speed_10m_max: [5], weather_code: [61] } })
+      }
+      aiCalls++
+      const input = JSON.parse(JSON.parse(options.body).messages[1].content)
+      assert(input.weather)
+      assert.equal(input.weather.current.temperature, 5)
+      assert(!JSON.stringify(input).includes('latitude'))
+      assert(!JSON.stringify(input).includes('longitude'))
+      return Response.json({ choices: [{ message: { content: JSON.stringify(extendedReport(input.metrics, true)) } }] })
+    }
+    const coordinates = { latitude: 1, longitude: 2, coLocated: false }
+    const weatherReport = await runMqttAi({ period: 'day', forecastMinutes: 60 }, coordinates)
+    assert.equal(weatherReport.result.weatherImpact.factors.length, 5)
+    assert.equal(weatherReport.result.weatherSource.coLocated, false)
+    await runMqttAi({ period: 'day', forecastMinutes: 60 }, coordinates)
+    assert.equal(aiCalls, 1)
+    assert.equal(weatherCalls, 1)
+    await runMqttAi({ period: 'day', forecastMinutes: 60 }, { ...coordinates, coLocated: true })
+    assert.equal(aiCalls, 2)
+    const savedContext = (await connection.query('select input_summary from mqtt_ai_analyses order by id desc limit 1')).rows[0].input_summary
+    assert(!JSON.stringify(savedContext).includes('latitude'))
+    assert(!JSON.stringify(savedContext).includes('longitude'))
   } finally {
     db.query = originalQuery; globalThis.fetch = originalFetch; config.openRouterApiKey = originalKey; config.openRouterFallbackModels = originalModels
     await connection.query(`drop table if exists ${tables.map(name => `pg_temp.${name}`).join(',')}`)

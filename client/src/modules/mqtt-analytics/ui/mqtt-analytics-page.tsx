@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CustomSelect } from '../../../shared/ui/custom-select'
 import { useLocationWeather } from '../model/use-location-weather'
 import { MqttWeather } from './mqtt-weather'
@@ -6,7 +6,7 @@ import { Activity, AlertTriangle, Clock3, Database, RefreshCw, TrendingUp, Cloud
 import { Link } from 'react-router-dom'
 import { useMqttResource } from '../../../pages/mqtt-telemetry/model/use-mqtt-resource'
 import type { DevicesResponse } from '../../../pages/mqtt-telemetry/api/mqtt'
-import type { MqttAnalysis } from '../model/types'
+import type { MqttAnalysis, MqttAiStatus } from '../model/types'
 import { AnalysisSummaryCard } from './analysis-summary-card'
 import { ForecastChart } from './forecast-chart'
 import { AiPanel } from './ai-panel'
@@ -22,11 +22,20 @@ export function MqttAnalyticsPage() {
   const [source, setSource] = useState('')
   const [tab, setTab] = useState<'overview' | 'weather'>('overview')
   const weather = useLocationWeather()
+  const [coLocated, setCoLocated] = useState(false)
+  const [statusVersion, setStatusVersion] = useState(0)
   const [version, setVersion] = useState(0)
   const options = { period, forecastMinutes: horizon, ...(topic ? { topic } : {}) }
   const query = new URLSearchParams({ period, forecastMinutes: String(horizon), ...(topic ? { topic } : {}) })
   const { data: analysis, error, isLoading } = useMqttResource<MqttAnalysis>(`/mqtt/analytics?${query}`, version, tab === 'overview', true)
   const { data: devices } = useMqttResource<DevicesResponse>('/mqtt/devices', version, tab === 'overview')
+  const { data: aiStatus, error: aiStatusError } = useMqttResource<MqttAiStatus>(`/mqtt/analytics/ai/status?${query}`, version + statusVersion)
+  const pending = aiStatus?.job?.status === 'queued' || aiStatus?.job?.status === 'running'
+  useEffect(() => {
+    if (!pending) return
+    const timer = setInterval(() => setStatusVersion(value => value + 1), 10000)
+    return () => clearInterval(timer)
+  }, [pending])
   const metrics = analysis?.metrics ?? []
   const metricOptions = [...new Map(metrics.map(metric => [metric.key, { value: metric.key, label: metric.label.replace(/\s*\(единица источника\)/g, '') }])).values()]
   const selectedKey = metricOptions.some(option => option.value === metricKey) ? metricKey
@@ -34,13 +43,20 @@ export function MqttAnalyticsPage() {
   const sources = metrics.filter(metric => metric.key === selectedKey)
   const chosen = sources.find(metric => metric.topic === source) ?? sources.find(metric => metric.sampleCount) ?? sources[0]
   const warnings = metrics.flatMap(metric => metric.warnings.map(warning => ({ ...warning, metric })))
+  const scope = query.toString()
+  const completed = aiStatus?.report ?? null
+  const latest = analysis?.aiLatest ?? null
+  const currentScope = analysis?.period === period && (analysis?.topic ?? '') === topic && analysis?.forecastMinutes === horizon
+  const report = currentScope ? completed && completed.id !== latest?.id && (!latest || Date.parse(completed.createdAt) >= Date.parse(latest.createdAt)) ? completed : latest : null
+  const aiPanel = analysis && currentScope ? <AiPanel key={scope} analysis={analysis} options={options} report={report}
+    status={aiStatus} statusError={aiStatusError} onQueued={() => setVersion(v => v + 1)} weather={weather.weather} coLocated={coLocated} onCoLocated={setCoLocated} /> : null
   return <section className="mqtt-page mqtt-analysis-page statistics-dashboard" aria-label="Аналитика MQTT">
     <header className="statistics-page-header"><div>
       <h1>Аналитика MQTT</h1><p>История измерений, краткосрочные прогнозы, предупреждения и ИИ-рекомендации</p></div>
       <button className="statistics-button statistics-button--secondary" type="button" onClick={() => setVersion(v => v + 1)}><RefreshCw size={16} />Обновить</button></header>
     <nav className="statistics-tabs" aria-label="Разделы аналитики MQTT">{([{ id: 'overview', label: 'Обзор', icon: Activity }, { id: 'weather', label: 'Метеоданные', icon: CloudSun }] as const).map(({ id, label, icon: Icon }) =>
       <button key={id} type="button" className={`statistics-tabs__button${tab === id ? ' statistics-tabs__button--active' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon size={18} />{label}</button>)}</nav>
-    {tab === 'weather' ? <MqttWeather state={weather} /> : <>
+    {tab === 'weather' ? <MqttWeather state={weather} report={report} metrics={metrics} aiPanel={aiPanel} /> : <>
     <div className="mqtt-analysis-filters">
       <CustomSelect label="История" value={period} onChange={setPeriod} options={[{ value: 'hour', label: 'Последний час' }, { value: 'day', label: 'Последние сутки' }, { value: 'week', label: 'Последняя неделя' }]} />
       <CustomSelect label="Устройство" value={topic} onChange={setTopic} options={[{ value: '', label: 'Все устройства' }, ...(devices?.devices ?? []).map(device => ({ value: device.topic, label: `${device.name} · ${device.deviceId}` }))]} />
@@ -63,15 +79,15 @@ export function MqttAnalyticsPage() {
         <div className="mqtt-analysis-metric-filters"><CustomSelect label="Показатель" value={selectedKey} onChange={value => { setMetricKey(value); setSource('') }} options={metricOptions} disabled={!metricOptions.length} />
           {sources.length > 1 && <CustomSelect label="Источник показателя" value={chosen?.topic ?? ''} onChange={setSource} options={sources.map(metric => ({ value: metric.topic, label: `${devices?.devices.find(device => device.topic === metric.topic)?.name ?? 'Устройство'} · ${metric.topic.split('/').at(-1)}` }))} />}</div></div>
         {chosen ? <>
-          <div className="mqtt-analysis-facts"><span>Источник: {chosen.topic.split('/').at(-1)}</span><span>Последнее: <strong>{format(chosen.lastValue)} {chosen.unit}</strong></span>
+          <div className="mqtt-analysis-facts"><span>Источник: {chosen.topic.split('/').at(-1)}</span><span>Последнее: <strong>{chosen.latestState ? String(chosen.latestState.value) : format(chosen.lastValue)} {chosen.unit}</strong></span>
             <span>Мин.: {format(chosen.min)} · Среднее: {format(chosen.average)} · Макс.: {format(chosen.max)}</span>
             <span>Публикаций: {chosen.sampleCount} · Типичный интервал: {chosen.cadenceSeconds === null ? 'не определён' : `${format(chosen.cadenceSeconds, 1)} с`}</span>
             <span>Получено: {chosen.lastAt ? new Date(chosen.lastAt).toLocaleString('ru-RU') : 'нет данных за период'}</span>
             <Link to={`/mqtt-telemetry/devices/${encodeURIComponent(chosen.topic)}`}>Открыть устройство</Link></div>
           {chosen.cumulative && <p className="mqtt-analysis-note">Накопленный счётчик. Средняя скорость изменения последнего непрерывного участка: {format(chosen.ratePerHour)} {chosen.unit || 'ед. источника'}/ч. Это не подтверждение утечки или неисправности.</p>}
           {!chosen.unit && <p className="mqtt-analysis-note">Единица и шкала источника не подтверждены. Пороги нормы автоматически не назначаются.</p>}
-          {chosen.forecast.reason && <p className="mqtt-analysis-note">Прогноз не строится: {chosen.forecast.reason}</p>}
-          <ForecastChart metric={chosen} />
+          {chosen.forecast.reason && <p className="mqtt-analysis-note">Статистический прогноз не строится: {chosen.forecast.reason}</p>}
+          <ForecastChart metric={chosen} report={report} />
         </> : <p className="mqtt-analysis-note">Ожидаем распознанные показатели устройств MQTT.</p>}
       </section>
       <section className="mqtt-analysis-panel"><h2><AlertTriangle size={19} /> Предупреждения по данным</h2>
@@ -81,7 +97,7 @@ export function MqttAnalyticsPage() {
           <Link to={`/mqtt-telemetry/devices/${encodeURIComponent(warning.metric.topic)}`}>Открыть устройство</Link></article>)}</div>
           : <p className="mqtt-analysis-note">По доступным данным выбранного периода предупреждений не обнаружено. Это не подтверждение исправности всех приборов.</p>}
       </section>
-      {analysis.period === period && (analysis.topic ?? '') === topic && analysis.forecastMinutes === horizon && <AiPanel key={query.toString()} analysis={analysis} options={options} />}
+      {aiPanel}
     </div>}
     </>}
   </section>

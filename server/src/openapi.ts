@@ -72,14 +72,36 @@ export const openApiDocument = {
     '/api/mqtt/analytics/ai': {
       post: {
         tags: ['Analytics'], summary: 'ИИ-рекомендации по агрегированной MQTT-сводке с сохранением результата',
-        description: 'Ручной запуск. Требуется явное согласие allowExternalProcessing=true на передачу сводки настроенному внешнему провайдеру. Ключ и raw payload не передаются в контекст модели. Кэш до 5 минут при неизменных данных и порогах.',
+        description: 'Асинхронный ручной запуск: HTTP 202 возвращает сохранённое задание без ожидания провайдера. Требуется allowExternalProcessing=true. Сырые payload, координаты и секреты не передаются модели. Статус и готовый отчёт — через GET /ai/status и событие mqtt:ai-changed.',
         security: [{ cookieAuth: [] }],
         requestBody: json({ type: 'object', required: ['allowExternalProcessing'], properties: {
           period: { type: 'string', enum: ['hour', 'day', 'week'], default: 'day' },
           forecastMinutes: { type: 'integer', enum: [15, 30, 60], default: 60 }, topic: { type: 'string' },
           allowExternalProcessing: { type: 'boolean', enum: [true] },
+          weatherLocation: { type: 'object', required: ['latitude', 'longitude', 'coLocated'], properties: {
+            latitude: { type: 'number', minimum: -90, maximum: 90 }, longitude: { type: 'number', minimum: -180, maximum: 180 }, coLocated: { type: 'boolean', description: 'User confirms that browser location matches sensor installation' },
+          } },
         } }),
-        responses: { 200: json(ref('MqttSavedAiReport')), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация'), 503: json(ref('ErrorResponse')) },
+        responses: { 202: json({ type: 'object', properties: { job: ref('MqttAiJob'), deduplicated: { type: 'boolean' } } }), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация'), 503: json(ref('ErrorResponse')) },
+      },
+    },
+    '/api/mqtt/analytics/ai/status': {
+      get: {
+        tags: ['Analytics'], summary: 'Фоновое задание MQTT-ИИ, готовый отчёт и расписание', security: [{ cookieAuth: [] }],
+        parameters: [
+          { name: 'period', in: 'query', schema: { type: 'string', enum: ['hour','day','week'], default: 'day' } },
+          { name: 'forecastMinutes', in: 'query', schema: { type: 'integer', enum: [15,30,60], default: 60 } },
+          { name: 'topic', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: json({ type: 'object', properties: { job: { ...ref('MqttAiJob'), nullable: true }, report: { ...ref('MqttSavedAiReport'), nullable: true }, schedule: ref('MqttAiSchedule') } }), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация') },
+      },
+    },
+    '/api/mqtt/analytics/ai/schedule': {
+      put: {
+        tags: ['Analytics'], summary: 'Включение расписания и сохранение места фоновой погоды',
+        description: 'Право Конфигурации/edit. Расписание каждые 3 часа по Europe/Minsk; анализ всех устройств за сутки, горизонт 60 минут. weatherLocation=null удаляет сохранённую точку.', security: [{ cookieAuth: [] }],
+        requestBody: json({ type: 'object', properties: { enabled: { type: 'boolean' }, weatherLocation: { type: 'object', nullable: true, properties: { latitude: { type: 'number', minimum: -90, maximum: 90 }, longitude: { type: 'number', minimum: -180, maximum: 180 }, coLocated: { type: 'boolean' } } } } }),
+        responses: { 204: ok('Расписание сохранено'), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация'), 403: ok('Недостаточно прав') },
       },
     },
     '/api/mqtt/settings': {
@@ -788,6 +810,7 @@ export const openApiDocument = {
     },
     schemas: {
       MqttLocationWeather: { type: 'object', properties: {
+        latitude: { type: 'number' }, longitude: { type: 'number' },
         ...Object.fromEntries(['temperature', 'apparentTemperature', 'humidity', 'windSpeed', 'pressure', 'precipitation'].map(key => [key, { type: 'number' }])),
         ...Object.fromEntries(['time', 'fetchedAt'].map(key => [key, { type: 'string', format: 'date-time' }])),
         timezone: { type: 'string' }, location: { type: 'string' }, description: { type: 'string' }, thunderstorm: { type: 'boolean' },
@@ -806,16 +829,49 @@ export const openApiDocument = {
           lastValue: { type: 'number', nullable: true }, lastAt: { type: 'string', format: 'date-time', nullable: true },
           sampleCount: { type: 'integer' }, cadenceSeconds: { type: 'number', nullable: true }, stale: { type: 'boolean', nullable: true },
           points: { type: 'array', items: { type: 'object' } }, forecast: { type: 'object', description: 'points, slopePerHour, residualStd, horizonMinutes, thresholdCrossingAt или reason при отказе от прогноза' },
+          latestState: { type: 'object', nullable: true, description: 'Последнее обычное дискретное состояние, предыдущее значение и число переходов' },
           warnings: { type: 'array', items: { type: 'object' } }, limits: { type: 'object' },
         } } },
         aiConfigured: { type: 'boolean' }, aiDestination: { type: 'string' }, aiLatest: { ...ref('MqttSavedAiReport'), nullable: true },
       } },
+      MqttAiJob: { type: 'object', properties: {
+        id: { type: 'string' }, status: { type: 'string', enum: ['queued','running','completed','failed'] }, triggerType: { type: 'string', enum: ['manual','scheduled'] },
+        createdAt: { type: 'string', format: 'date-time' }, startedAt: { type: 'string', format: 'date-time', nullable: true }, finishedAt: { type: 'string', format: 'date-time', nullable: true },
+        analysisId: { type: 'string', nullable: true }, error: { type: 'string', nullable: true },
+      } },
+      MqttAiSchedule: { type: 'object', properties: {
+        enabled: { type: 'boolean' }, configured: { type: 'boolean' }, timezone: { type: 'string', example: 'Europe/Minsk' }, hours: { type: 'array', items: { type: 'integer' }, example: [0,3,6,9,12,15,18,21] },
+        nextRunAt: { type: 'string', format: 'date-time', nullable: true }, weatherConfigured: { type: 'boolean' }, weatherCoLocated: { type: 'boolean' }, updatedAt: { type: 'string', format: 'date-time' },
+      } },
       MqttSavedAiReport: { type: 'object', properties: {
         id: { type: 'string' }, model: { type: 'string' }, createdAt: { type: 'string', format: 'date-time' },
         sourceUntil: { type: 'string', format: 'date-time' }, sourceLastAt: { type: 'string', format: 'date-time', nullable: true },
-        result: { type: 'object', properties: {
-          summary: { type: 'string' }, warnings: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string', nullable: true }, severity: { type: 'string', enum: ['critical', 'warning', 'info'] }, text: { type: 'string' } } } },
-          recommendations: { type: 'array', items: { type: 'string' } }, limitations: { type: 'array', items: { type: 'string' } },
+        result: ref('MqttAiReport'), outdated: { type: 'boolean' },
+      } },
+      MqttAiReport: { type: 'object', properties: {
+        version: { type: 'integer', enum: [2] }, summary: { type: 'string' },
+        warnings: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string', nullable: true }, severity: { type: 'string', enum: ['critical','warning','info'] }, text: { type: 'string' } } } },
+        recommendations: { type: 'array', items: { type: 'string' } }, limitations: { type: 'array', items: { type: 'string' } },
+        metricAssessments: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string' }, status: { type: 'string', enum: ['critical','attention','observing','no_data'] }, assessment: { type: 'string' } } } },
+        findings: { type: 'array', items: { type: 'object', properties: {
+          title: { type: 'string' }, severity: { type: 'string', enum: ['critical','warning','info'] },
+          metricIds: { type: 'array', items: { type: 'string' } },
+          evidence: { type: 'array', items: { type: 'string' } }, possibleCauses: { type: 'array', items: { type: 'string' } }, actions: { type: 'array', items: { type: 'string' } }, verification: { type: 'string' },
+        } } },
+        forecasts: { type: 'array', items: { type: 'object', properties: {
+          metricId: { type: 'string' }, status: { type: 'string', enum: ['available','unavailable'] }, reason: { type: 'string' }, assumptions: { type: 'array', items: { type: 'string' } },
+          sourceAt: { type: 'string', format: 'date-time', nullable: true }, sourceValue: { type: 'number', nullable: true },
+          points: { type: 'array', items: { type: 'object', properties: { time: { type: 'string', format: 'date-time' }, value: { type: 'number' } } } },
+        } } },
+        weatherSource: { type: 'object', nullable: true, properties: { time: { type: 'string', format: 'date-time' }, coLocated: { type: 'boolean' } } },
+        weatherImpact: { type: 'object', nullable: true, properties: {
+          summary: { type: 'string' }, limitations: { type: 'array', items: { type: 'string' } },
+          systemImpacts: { type: 'array', items: { type: 'object', properties: {
+            title: { type: 'string' }, severity: { type: 'string', enum: ['critical','warning','info'] }, evidence: { type: 'string' }, action: { type: 'string' }, metricIds: { type: 'array', items: { type: 'string' } },
+          } } },
+          factors: { type: 'array', items: { type: 'object', properties: {
+            factor: { type: 'string', enum: ['temperature','humidity','wind','precipitation','storm'] }, severity: { type: 'string', enum: ['critical','warning','info'] }, assessment: { type: 'string' }, action: { type: 'string' }, metricIds: { type: 'array', items: { type: 'string' } },
+          } } },
         } },
       } },
       MqttMetricSetting: {

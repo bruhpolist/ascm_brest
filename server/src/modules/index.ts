@@ -1,3 +1,4 @@
+import { startMqttAiWorkers } from './mqtt/analytics/jobs.js'
 import { mqttRouter } from './mqtt/router.js'
 import { startMqttService } from './mqtt/service.js'
 import type express from 'express'
@@ -11,4 +12,5 @@ export function registerPlatformModules(app: express.Express) {
 export function startPlatformModuleWorkers() {
   startAnalyticsServiceWorkers()
   startMqttService()
+  startMqttAiWorkers()
 }

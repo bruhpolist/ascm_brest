@@ -1,3 +1,4 @@
+import { extendedReport } from './fixtures/ai-report.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AiFormatError, parseAiReport, requestAi } from '../../src/modules/mqtt/analytics/ai.ts'
@@ -6,7 +7,7 @@ import { config } from '../../src/config.ts'
 
 const report = { summary: 'По переданным данным нужна проверка датчика', warnings: [], recommendations: ['Проверить источник'], limitations: ['Время измерения неизвестно'] }
 const analysis = { from: '2026-10-22T00:00:00Z', to: '2026-10-22T01:00:00Z', generatedAt: '2026-10-22T01:00:00Z', counts: { ordinary: 1, retained: 0 },
-  metrics: [{ topic: 'lora/synthetic', key: 'temperature', limits: { min: 0, max: 40, critical: 30, criticalDirection: 'above' }, points: [], forecast: { points: [] }, lastValue: 5 }] }
+  metrics: [{ topic: 'lora/synthetic', key: 'temperature', warnings: [], limits: { min: 0, max: 40, critical: 30, criticalDirection: 'above' }, points: [], forecast: { points: [] }, lastValue: 5 }] }
 
 test('AI parser accepts fences and surrounding prose, preserves quoted braces, rejects broken JSON safely', () => {
   for (const source of [JSON.stringify(report), `\`\`\`json\n${JSON.stringify(report)}\n\`\`\``, `Результат:\n${JSON.stringify({ ...report, summary: 'Текст с } и { и "кавычками"' })}\nГотово.`]) {
@@ -18,8 +19,8 @@ test('AI parser accepts fences and surrounding prose, preserves quoted braces, r
 })
 
 test('AI retries malformed/truncated responses and falls back when provider rejects structured formats', async () => {
-  const original = { fetch: globalThis.fetch, key: config.openRouterApiKey, fallback: config.openRouterFallbackModels }
-  config.openRouterApiKey = 'synthetic-test-key'; config.openRouterFallbackModels = []
+  const original = { fetch: globalThis.fetch, model: config.openRouterModel, key: config.openRouterApiKey, fallback: config.openRouterFallbackModels }
+  config.openRouterModel = 'synthetic-test-model'; config.openRouterApiKey = 'synthetic-test-key'; config.openRouterFallbackModels = []
   try {
     for (const failure of ['malformed', 'truncated', 'unsupported']) {
       const requests = []
@@ -29,10 +30,11 @@ test('AI retries malformed/truncated responses and falls back when provider reje
         assert(!body.messages[1].content.includes('\"max\":40'))
         if (failure === 'unsupported' && requests.length <= 2) return new Response('{}', { status: 400 })
         if (requests.length === 1) return Response.json({ choices: [{ finish_reason: failure === 'truncated' ? 'length' : 'stop', message: { content: '{\nsummary: "broken"}' } }] })
-        return Response.json({ choices: [{ finish_reason: 'stop', message: { content: [{ type: 'text', text: JSON.stringify(report) }] } }] })
+        return Response.json({ choices: [{ finish_reason: 'stop', message: { content: [{ type: 'text', text: JSON.stringify(extendedReport(analysis.metrics)) }] } }] })
       }
       const answer = await requestAi(analysis)
-      assert.deepEqual(answer.result, report)
+      assert.equal(answer.result.version, 2)
+      assert.equal(answer.result.metricAssessments.length, analysis.metrics.length)
       assert.equal(requests[0].response_format.type, 'json_schema')
       assert.equal(requests[1].response_format.type, 'json_object')
       assert.equal(requests.length, failure === 'unsupported' ? 3 : 2)
@@ -42,7 +44,7 @@ test('AI retries malformed/truncated responses and falls back when provider reje
     globalThis.fetch = async () => { requests++; return Response.json({ choices: [{ message: { content: 'not JSON' } }] }) }
     await assert.rejects(requestAi(analysis), AiFormatError)
     assert.equal(requests, 3)
-  } finally { globalThis.fetch = original.fetch; config.openRouterApiKey = original.key; config.openRouterFallbackModels = original.fallback }
+  } finally { globalThis.fetch = original.fetch; config.openRouterModel = original.model; config.openRouterApiKey = original.key; config.openRouterFallbackModels = original.fallback }
 })
 
 function weatherFixture() {

@@ -8,11 +8,28 @@ export type MqttMetricAnalysis = {
   sampleCount: number; lastValue: number | null; lastAt: string | null; min: number | null; max: number | null; average: number | null;
   cadenceSeconds: number | null; ageSeconds: number | null; stale: boolean | null; discrete: boolean; cumulative: boolean; ratePerHour: number | null;
   forecast: { points: ForecastPoint[]; reason: string | null; slopePerHour: number | null; horizonMinutes: number; residualStd: number | null; thresholdCrossingAt: string | null };
+  latestState?: { value: string | number | boolean; previousValue: string | number | boolean | null; transitions: number } | null;
   warnings: AnalysisWarning[];
 }
-export type AiReport = { summary: string; warnings: Array<{ metricId: string | null; severity: 'critical' | 'warning' | 'info'; text: string }>; recommendations: string[]; limitations: string[] }
+export type AiSeverity = 'critical' | 'warning' | 'info'
+export type AiFinding = { title: string; severity: AiSeverity; metricIds: string[]; evidence: string[]; possibleCauses: string[]; actions: string[]; verification: string }
+export type AiForecast = { sourceAt?: string | null; sourceValue?: number | null; metricId: string; status: 'available' | 'unavailable'; reason: string; points: Array<{ time: string; value: number }>; assumptions: string[] }
+export type AiWeatherImpact = {
+  summary: string;
+  systemImpacts: Array<{ title: string; severity: AiSeverity; evidence: string; action: string; metricIds: string[] }>;
+  factors: Array<{ factor: 'temperature' | 'humidity' | 'wind' | 'precipitation' | 'storm'; severity: AiSeverity; assessment: string; action: string; metricIds: string[] }>;
+  limitations: string[];
+}
+export type AiReport = {
+  summary: string; warnings: Array<{ metricId: string | null; severity: AiSeverity; text: string }>; recommendations: string[]; limitations: string[];
+  version?: 2; findings?: AiFinding[];
+  metricAssessments?: Array<{ metricId: string; status: 'critical' | 'attention' | 'observing' | 'no_data'; assessment: string }>;
+  forecasts?: AiForecast[]; weatherImpact?: AiWeatherImpact | null; weatherSource?: { time: string; coLocated: boolean } | null;
+}
 export type SavedAiReport = { id: string; model: string; createdAt: string; sourceUntil: string; sourceLastAt: string; result: AiReport; outdated?: boolean }
 export type MqttAnalysis = {
   generatedAt: string; from: string; to: string; period: 'hour' | 'day' | 'week'; topic?: string; forecastMinutes: number; bucketSeconds: number;
   counts: { messages: number; retained: number; ordinary: number }; metrics: MqttMetricAnalysis[]; aiConfigured: boolean; aiDestination: string; aiLatest: SavedAiReport | null;
 }
+export type MqttAiJob = { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; triggerType: 'manual' | 'scheduled'; createdAt: string; startedAt: string | null; finishedAt: string | null; analysisId: string | null; error: string | null }
+export type MqttAiStatus = { job: MqttAiJob | null; report: SavedAiReport | null; schedule: { enabled: boolean; configured: boolean; timezone: string; hours: number[]; nextRunAt: string | null; weatherConfigured: boolean; weatherCoLocated: boolean } }

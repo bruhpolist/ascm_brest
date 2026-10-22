@@ -1,3 +1,4 @@
+import { mqttAiJobsMigrationSql } from './modules/mqtt/analytics/jobs-schema.js'
 import { db } from './db.js'
 import { schemaSql, seedSql } from './schema.js'
 import { mqttCleanupSql } from './modules/mqtt/cleanup.js'
@@ -150,6 +151,11 @@ const migrations: Migration[] = [
       model text not null,result jsonb not null,input_summary jsonb not null,
       created_at timestamptz not null default now(),source_until timestamptz not null,source_last_at timestamptz
     ); create index if not exists mqtt_ai_analyses_scope_idx on mqtt_ai_analyses (period,topic,forecast_minutes,id desc);`,
+  },
+  {
+    id: '0010_mqtt_ai_jobs',
+    description: 'Durable MQTT AI queue and three-hour schedule',
+    sql: mqttAiJobsMigrationSql,
   },
 ]
 

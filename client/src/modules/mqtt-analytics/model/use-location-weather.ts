@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from '../../../shared/api/http'
 
 export type LocationWeather = {
+  latitude: number; longitude: number;
   temperature: number; apparentTemperature: number; humidity: number; windSpeed: number; pressure: number;
   precipitation: number; thunderstorm: boolean; description: string; location: string; time: string;
   fetchedAt: string; timezone: string;

@@ -20,6 +20,7 @@ export function weatherDescription(code: number) {
   return 'Гроза'
 }
 export type LocationWeather = {
+  latitude: number; longitude: number;
   temperature: number; apparentTemperature: number; humidity: number; windSpeed: number; pressure: number;
   precipitation: number; thunderstorm: boolean; description: string; location: string; time: string;
   fetchedAt: string; timezone: string;
@@ -50,6 +51,7 @@ export async function getLocationWeather(coordinates: { latitude: number; longit
     const time = iso(current.time), code = number(current.weather_code)
     const timezone = raw.timezone || 'UTC'
     const data: LocationWeather = {
+      latitude: coordinates.latitude, longitude: coordinates.longitude,
       temperature: number(current.temperature_2m), apparentTemperature: number(current.apparent_temperature),
       humidity: number(current.relative_humidity_2m), windSpeed: number(current.wind_speed_10m),
       pressure: Math.round(number(current.pressure_msl) * 0.750062), precipitation: number(current.precipitation),

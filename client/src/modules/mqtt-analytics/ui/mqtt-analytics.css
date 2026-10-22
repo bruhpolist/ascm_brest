@@ -34,3 +34,55 @@
 .mqtt-weather-context { margin-top: 0; line-height: 1.7; font-size: 14px; color: #4b5563; }
 @media(max-width:800px) { .mqtt-weather-current { grid-template-columns: minmax(0, 1fr); } }
 @media(max-width:640px) { .mqtt-analysis-metric-filters, .mqtt-analysis-metric-filters > .custom-select { width: 100%; } .mqtt-weather-brief { padding: 16px; } }
+
+.mqtt-ai-report { display: grid; gap: 20px; }
+.mqtt-ai-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 0; border-bottom: 1px solid #e5e7eb; color: #64748b; font-size: 12px; }
+.mqtt-ai-overview strong { display: block; color: #111827; font-size: 24px; line-height: 32px; }
+.mqtt-ai-report h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+.mqtt-ai-report .custom-select { min-width: 190px; }
+.mqtt-ai-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.mqtt-ai-finding { overflow: hidden; min-width: 0; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+.mqtt-ai-finding > header { padding: 20px; background: #f8fafc; display: grid; gap: 12px; }
+.mqtt-ai-finding--critical > header { background: #fef2f2; }
+.mqtt-ai-finding--warning > header { background: #fffbeb; }
+.mqtt-ai-badge { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 16px; background: #eff6ff; color: #1d4ed8; }
+.mqtt-ai-badge--critical { background: #fee2e2; color: #b91c1c; }
+.mqtt-ai-badge--warning { background: #fef3c7; color: #92400e; }
+.mqtt-ai-metric-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.mqtt-analysis-page .mqtt-ai-metric-links a { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 5px; background: #ffffffb3; font-size: 11px; line-height: 16px; text-decoration: none; color: #2563eb; }
+.mqtt-analysis-page .mqtt-ai-metric-links a:hover { background: #dbeafe; }
+.mqtt-ai-finding__body { padding: 20px; display: grid; gap: 16px; color: #4b5563; font-size: 13px; line-height: 1.65; }
+.mqtt-ai-finding h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; color: #1f2937; font-size: 12px; font-weight: 600; }
+.mqtt-ai-finding ul { list-style: disc; margin: 0; padding-left: 18px; }
+.mqtt-ai-finding li + li { margin-top: 5px; }
+.mqtt-ai-hypotheses { border-radius: 8px; background: #f8fafc; padding: 12px; }
+.mqtt-ai-actions { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.mqtt-ai-actions li { display: flex; align-items: start; gap: 10px; }
+.mqtt-ai-actions li > span { flex: 0 0 22px; border-radius: 6px; background: #eff6ff; color: #2563eb; font-size: 11px; text-align: center; line-height: 22px; }
+.mqtt-ai-finding > footer { display: flex; gap: 10px; padding: 16px 20px; background: #f0fdf4; color: #166534; font-size: 12px; line-height: 1.6; }
+.mqtt-ai-finding > footer svg { flex-shrink: 0; margin-top: 2px; }
+.mqtt-ai-finding > footer p { margin: 4px 0 0; }
+.mqtt-ai-followup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.mqtt-ai-followup article { display: flex; gap: 12px; padding: 16px; border-radius: 8px; background: #f8fafc; font-size: 13px; line-height: 1.65; color: #4b5563; }
+.mqtt-ai-followup article > span { color: #2563eb; font-weight: 600; }.mqtt-ai-followup p { margin: 0; }
+.mqtt-ai-details { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; font-size: 13px; }
+.mqtt-ai-details summary { cursor: pointer; font-weight: 500; color: #334155; }
+.mqtt-ai-coverage { margin-top: 12px; display: grid; gap: 0; }
+.mqtt-ai-coverage article { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr); gap: 20px; padding: 14px 0; border-top: 1px solid #e5e7eb; }
+.mqtt-ai-coverage article > div { display: grid; gap: 5px; justify-items: start; }
+.mqtt-ai-coverage small { font-size: 11px; color: #64748b; }.mqtt-ai-coverage p { margin: 0; line-height: 1.65; color: #4b5563; }
+.mqtt-ai-weather-options { display: grid; gap: 8px; padding: 14px; margin: 16px 0; border-radius: 8px; background: #f8fafc; color: #4b5563; font-size: 12px; line-height: 1.65; }
+.mqtt-ai-weather-options label { display: flex; align-items: start; gap: 8px; }.mqtt-ai-weather-options input { margin-top: 4px; }.mqtt-ai-weather-options p { margin: 0; color: #64748b; }
+.mqtt-ai-report-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; font-size: 11px; color: #64748b; }
+.mqtt-ai-outdated { border-radius: 8px; background: #fffbeb; color: #92400e; padding: 12px 14px; font-size: 12px; line-height: 1.65; }
+.mqtt-ai-forecast-caption { background: #ecfdf5; border-radius: 8px; padding: 14px 16px; font-size: 12px; line-height: 1.65; color: #065f46; }.mqtt-ai-forecast-caption p { margin: 5px 0; }.mqtt-ai-forecast-caption details { margin-top: 8px; }
+.mqtt-weather-impact h2 { display: flex; align-items: center; gap: 8px; }
+.mqtt-weather-impact .weather-factor-row__main { align-items: start; min-width: 0; }
+.mqtt-weather-impact .weather-factor-row__icon { flex-shrink: 0; }
+.mqtt-weather-impact .weather-factor-row .mqtt-ai-metric-links { margin-top: 8px; }
+.mqtt-weather-impact .weather-factor-row__badge { flex-shrink: 0; }
+@media(max-width:1100px) { .mqtt-ai-findings { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width:640px) { .mqtt-ai-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }.mqtt-ai-followup,.mqtt-ai-coverage article { grid-template-columns: minmax(0, 1fr); }.mqtt-ai-finding > header,.mqtt-ai-finding__body { padding: 16px; } }
+.mqtt-ai-schedule { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 16px; margin: 16px 0; border-radius: 8px; background: #f8fafc; font-size: 12px; line-height: 1.6; color: #475569; }
+.mqtt-ai-schedule strong { color: #1f2937; font-size: 13px; }.mqtt-ai-schedule p { margin: 5px 0 0; }.mqtt-ai-schedule__actions { display: flex; flex-direction: column; gap: 8px; align-items: start; }
+.mqtt-ai-job-status { display: flex; align-items: start; gap: 12px; background: #eff6ff; color: #1d4ed8; padding: 16px; border-radius: 8px; font-size: 13px; line-height: 1.65; }.mqtt-ai-job-status svg { flex-shrink: 0; margin-top: 3px; }.mqtt-ai-job-status p { margin: 5px 0 0; }

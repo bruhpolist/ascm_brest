@@ -28,6 +28,7 @@ export type RealtimeEvent =
   | { type: 'realtime:ready' }
   | { type: 'mqtt:changed'; topics: string[] }
   | { type: 'mqtt:status' }
+  | { type: 'mqtt:ai-changed' }
   | { type: 'security:changed' }
   | { type: 'sessions:changed'; userId?: string }
   | { type: 'alarms:changed' }
