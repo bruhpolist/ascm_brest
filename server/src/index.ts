@@ -1,4 +1,3 @@
-import { stopMqttService } from './modules/mqtt/service.js'
 import http from 'node:http'
 import cors from 'cors'
 import express from 'express'
@@ -55,19 +54,10 @@ async function bootstrap() {
   })
 }
 
-let stopping = false
-async function shutdown() {
-  if (stopping) return
-  stopping = true
-  const deadline = setTimeout(() => process.exit(1), 10000)
-  deadline.unref()
-  server.close()
-  await stopMqttService()
+process.on('SIGINT', async () => {
   await db.end()
   process.exit(0)
-}
-process.on('SIGINT', () => { void shutdown() })
-process.on('SIGTERM', () => { void shutdown() })
+})
 
 bootstrap().catch((error) => {
   if ((error as NodeJS.ErrnoException)?.code === 'EADDRINUSE') {

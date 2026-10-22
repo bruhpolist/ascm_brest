@@ -1,5 +1,3 @@
-import { MqttDeviceDetailsPage } from '../../pages/mqtt-telemetry/ui/mqtt-device-details-page'
-import { MqttTelemetryPage } from '../../pages/mqtt-telemetry/ui/mqtt-telemetry-page'
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '../layouts/app-layout'
@@ -112,8 +110,6 @@ export function AppRouter() {
 
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
-        <Route path="mqtt-telemetry" element={<MqttTelemetryPage />} />
-        <Route path="mqtt-telemetry/devices/:deviceTopic" element={<MqttDeviceDetailsPage />} />
         <Route
           path="alarms"
           element={<AlarmsRoute />}

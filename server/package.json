@@ -7,9 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "build": "tsc -p tsconfig.json",
-    "test:integration": "node --test test/integration/*.test.mjs",
-    "mqtt:capture": "tsx src/modules/mqtt/capture.ts",
-    "test:mqtt": "node --import tsx --test test/mqtt/*.test.mjs"
+    "test:integration": "node --test test/integration/*.test.mjs"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -23,7 +21,6 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "mqtt": "^5.16.1",
     "pg": "^8.22.0",
     "ws": "^8.21.1"
   }

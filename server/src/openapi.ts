@@ -44,69 +44,6 @@ export const openApiDocument = {
     { name: 'Logs', description: 'Журналы авторизации и аудита. Требуется роль Администратор' },
   ],
   paths: {
-    '/api/mqtt/status': {
-      get: {
-        tags: ['Analytics'],
-        summary: 'Состояние подключения и подписки MQTT',
-        security: [{ cookieAuth: [] }],
-        responses: {
-          200: { description: 'Состояние worker без параметров доступа', ...json(ref('MqttStatus')) },
-          401: ok('Требуется авторизация'),
-        },
-      },
-    },
-    '/api/mqtt/devices': {
-      get: {
-        tags: ['Analytics'], summary: 'Последнее значение каждого показателя устройств decoded',
-        security: [{ cookieAuth: [] }],
-        parameters: [{ name: 'topic', in: 'query', schema: { type: 'string' }, description: 'Точное совпадение топика для детальной страницы; без него возвращаются все устройства' }],
-        responses: {
-          200: { description: 'Устройства и состояние подключения', ...json({ type: 'object', properties: {
-            devices: { type: 'array', items: ref('MqttTelemetryDevice') }, status: ref('MqttStatus'),
-          } }) },
-          401: ok('Требуется авторизация'),
-        },
-      },
-    },
-    '/api/mqtt/history': {
-      get: {
-        tags: ['Analytics'], summary: 'Агрегированные показатели по времени получения сервером',
-        security: [{ cookieAuth: [] }],
-        parameters: [
-          { name: 'period', in: 'query', schema: { type: 'string', enum: ['15m', 'hour', '6h', 'day', 'week', 'month', 'custom'], default: 'day' }, description: 'Короткие, стандартные или произвольные интервалы; детализация адаптируется автоматически' },
-          { name: 'start', in: 'query', schema: { type: 'string', format: 'date-time' }, description: 'Обязателен при period=custom; интервал от 1 секунды до 366 дней' },
-          { name: 'end', in: 'query', schema: { type: 'string', format: 'date-time' }, description: 'Конец периода; обязателен при custom, иначе текущий момент' },
-          { name: 'topic', in: 'query', schema: { type: 'string' } },
-        ],
-        responses: {
-          200: { description: 'Диапазон времени и ряды измерений', ...json(ref('MqttHistoryResponse')) },
-          400: ok('Некорректный период или дата'), 401: ok('Требуется авторизация'),
-        },
-      },
-    },
-    '/api/mqtt/messages': {
-      get: {
-        tags: ['Analytics'],
-        summary: 'Полная история decoded с курсорной пагинацией и предыдущим payload',
-        security: [{ cookieAuth: [] }],
-        parameters: [
-          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 } },
-          { name: 'topic', in: 'query', description: 'Точное совпадение топика', schema: { type: 'string' } },
-          { name: 'before', in: 'query', schema: { type: 'string', pattern: '^[1-9][0-9]*$' }, description: 'ID nextCursor предыдущей страницы' },
-          { name: 'search', in: 'query', schema: { type: 'string', maxLength: 200 }, description: 'Поиск по топику и содержимому во всей истории' },
-          { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
-          { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
-        ],
-        responses: {
-          200: { description: 'Сообщения и состояние worker', ...json({ type: 'object', properties: {
-            status: ref('MqttStatus'), messages: { type: 'array', items: ref('MqttMessage') },
-            hasMore: { type: 'boolean' }, nextCursor: { type: 'string', nullable: true },
-          } }) },
-          400: ok('Некорректные параметры'),
-          401: ok('Требуется авторизация'),
-        },
-      },
-    },
     '/health': {
       get: {
         tags: ['Health'],
@@ -735,50 +672,6 @@ export const openApiDocument = {
       LogsScopeQueryParameter: { name: 'scope', in: 'query', schema: { type: 'string', enum: ['auth', 'audit'], default: 'auth' } },
     },
     schemas: {
-      MqttTelemetryDevice: {
-        type: 'object', properties: {
-          topic: { type: 'string' }, deviceId: { type: 'string' }, name: { type: 'string' },
-          lastReceivedAt: { type: 'string', format: 'date-time' }, retained: { type: 'boolean' },
-          fields: { type: 'array', items: { type: 'object', properties: {
-            key: { type: 'string' }, label: { type: 'string' }, unit: { type: 'string' },
-            value: { oneOf: [{ type: 'number' }, { type: 'string' }] }, chart: { type: 'boolean' },
-            updatedAt: { type: 'string', format: 'date-time' },
-          } } },
-        },
-      },
-      MqttHistoryResponse: {
-        type: 'object', properties: {
-          from: { type: 'string', format: 'date-time' }, to: { type: 'string', format: 'date-time' },
-          bucketSeconds: { type: 'integer' },
-          series: { type: 'array', items: { type: 'object', properties: {
-            topic: { type: 'string' }, key: { type: 'string' }, label: { type: 'string' }, unit: { type: 'string' },
-            points: { type: 'array', items: { type: 'object', properties: {
-              time: { type: 'string', format: 'date-time' }, average: { type: 'number' },
-              min: { type: 'number' }, max: { type: 'number' }, count: { type: 'integer' },
-            } } },
-          } } },
-        },
-      },
-      MqttStatus: {
-        type: 'object',
-        properties: {
-          enabled: { type: 'boolean' }, connected: { type: 'boolean' }, subscribed: { type: 'boolean' },
-          topic: { type: 'string' }, lastError: { type: 'string', nullable: true },
-          lastMessageAt: { type: 'string', format: 'date-time', nullable: true },
-          lastStoredAt: { type: 'string', format: 'date-time', nullable: true },
-        },
-      },
-      MqttMessage: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' }, topic: { type: 'string' }, rawPayload: { type: 'string' },
-          encoding: { type: 'string', enum: ['utf8', 'base64'] },
-          parsedPayload: { nullable: true, description: 'Любое JSON-значение; null для не-JSON payload' },
-          previousPayload: { nullable: true, description: 'Payload предыдущего сообщения этого топика, независимо от фильтров текущей страницы' },
-          qos: { type: 'integer', minimum: 0, maximum: 2 }, retained: { type: 'boolean' },
-          receivedAt: { type: 'string', format: 'date-time' },
-        },
-      },
       ErrorResponse: { type: 'object', properties: { message: { type: 'string' } }, required: ['message'] },
       OkResponse: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
       IdResponse: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
