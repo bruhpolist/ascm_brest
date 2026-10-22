@@ -44,6 +44,32 @@ export const openApiDocument = {
     { name: 'Logs', description: 'Журналы авторизации и аудита. Требуется роль Администратор' },
   ],
   paths: {
+    '/api/mqtt/analytics': {
+      get: {
+        tags: ['Analytics'], summary: 'Реальная история MQTT, качество данных, прогнозы и пороговые предупреждения',
+        description: 'Retained исключены. Прогноз — краткосрочная линейная оценка последнего непрерывного участка, а не результат генерации ИИ.',
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          { name: 'period', in: 'query', schema: { type: 'string', enum: ['hour', 'day', 'week'], default: 'day' } },
+          { name: 'forecastMinutes', in: 'query', schema: { type: 'integer', enum: [15, 30, 60], default: 60 } },
+          { name: 'topic', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: json(ref('MqttAnalysis')), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация') },
+      },
+    },
+    '/api/mqtt/analytics/ai': {
+      post: {
+        tags: ['Analytics'], summary: 'ИИ-рекомендации по агрегированной MQTT-сводке с сохранением результата',
+        description: 'Ручной запуск. Требуется явное согласие allowExternalProcessing=true на передачу сводки настроенному внешнему провайдеру. Ключ и raw payload не передаются в контекст модели. Кэш до 5 минут при неизменных данных и порогах.',
+        security: [{ cookieAuth: [] }],
+        requestBody: json({ type: 'object', required: ['allowExternalProcessing'], properties: {
+          period: { type: 'string', enum: ['hour', 'day', 'week'], default: 'day' },
+          forecastMinutes: { type: 'integer', enum: [15, 30, 60], default: 60 }, topic: { type: 'string' },
+          allowExternalProcessing: { type: 'boolean', enum: [true] },
+        } }),
+        responses: { 200: json(ref('MqttSavedAiReport')), 400: json(ref('ErrorResponse')), 401: ok('Требуется авторизация'), 503: json(ref('ErrorResponse')) },
+      },
+    },
     '/api/mqtt/settings': {
       get: {
         tags: ['Configuration'], summary: 'Все текущие MQTT-показатели с независимыми порогами',
@@ -749,6 +775,27 @@ export const openApiDocument = {
       LogsScopeQueryParameter: { name: 'scope', in: 'query', schema: { type: 'string', enum: ['auth', 'audit'], default: 'auth' } },
     },
     schemas: {
+      MqttAnalysis: { type: 'object', properties: {
+        generatedAt: { type: 'string', format: 'date-time' }, from: { type: 'string', format: 'date-time' }, to: { type: 'string', format: 'date-time' },
+        period: { type: 'string', enum: ['hour', 'day', 'week'] }, topic: { type: 'string' }, forecastMinutes: { type: 'number' }, bucketSeconds: { type: 'number' },
+        counts: { type: 'object', properties: { messages: { type: 'integer' }, retained: { type: 'integer' }, ordinary: { type: 'integer' } } },
+        metrics: { type: 'array', items: { type: 'object', properties: {
+          topic: { type: 'string' }, key: { type: 'string' }, label: { type: 'string' }, unit: { type: 'string' },
+          lastValue: { type: 'number', nullable: true }, lastAt: { type: 'string', format: 'date-time', nullable: true },
+          sampleCount: { type: 'integer' }, cadenceSeconds: { type: 'number', nullable: true }, stale: { type: 'boolean', nullable: true },
+          points: { type: 'array', items: { type: 'object' } }, forecast: { type: 'object', description: 'points, slopePerHour, residualStd, horizonMinutes, thresholdCrossingAt или reason при отказе от прогноза' },
+          warnings: { type: 'array', items: { type: 'object' } }, limits: { type: 'object' },
+        } } },
+        aiConfigured: { type: 'boolean' }, aiDestination: { type: 'string' }, aiLatest: { ...ref('MqttSavedAiReport'), nullable: true },
+      } },
+      MqttSavedAiReport: { type: 'object', properties: {
+        id: { type: 'string' }, model: { type: 'string' }, createdAt: { type: 'string', format: 'date-time' },
+        sourceUntil: { type: 'string', format: 'date-time' }, sourceLastAt: { type: 'string', format: 'date-time', nullable: true },
+        result: { type: 'object', properties: {
+          summary: { type: 'string' }, warnings: { type: 'array', items: { type: 'object', properties: { metricId: { type: 'string', nullable: true }, severity: { type: 'string', enum: ['critical', 'warning', 'info'] }, text: { type: 'string' } } } },
+          recommendations: { type: 'array', items: { type: 'string' } }, limitations: { type: 'array', items: { type: 'string' } },
+        } },
+      } },
       MqttMetricSetting: {
         type: 'object', required: ['topic', 'key', 'min', 'max', 'critical', 'criticalDirection'], properties: {
           topic: { type: 'string' }, key: { type: 'string' },
@@ -923,6 +970,7 @@ export const openApiDocument = {
         description:
           'Событие центра уведомлений. `alarmId` и `repairId` используются клиентом для перехода к связанному объекту.',
         properties: {
+          targetUrl: { type: 'string', description: 'Внутренняя ссылка на MQTT-устройство, вычисленная по сохранённому payload' },
           id: { type: 'string', format: 'uuid' },
           alarmId: { type: 'string', format: 'uuid', nullable: true },
           repairId: { type: 'string', format: 'uuid', nullable: true },

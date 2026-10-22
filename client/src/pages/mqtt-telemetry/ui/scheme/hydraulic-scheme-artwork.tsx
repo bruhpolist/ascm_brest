@@ -1,8 +1,8 @@
 // Vector artwork ported from mnemoscheme-developer/scheme.svg; no raster assets.
 import { memo, type ReactNode } from 'react'
 
-export const HydraulicSchemeArtwork = memo(function HydraulicSchemeArtwork({ flow, pressure, pressureUnit, water, waterUnit }: {
-  flow: ReactNode; pressure: string; pressureUnit: string; water: string; waterUnit: string
+export const HydraulicSchemeArtwork = memo(function HydraulicSchemeArtwork({ flow, pressure, pressureUnit, water, waterUnit, pressureCritical, waterCritical }: {
+  pressureCritical?: boolean; waterCritical?: boolean; flow: ReactNode; pressure: string; pressureUnit: string; water: string; waterUnit: string
 }) {
   return <>
 <defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#8d9eac" />
@@ -86,7 +86,7 @@ export const HydraulicSchemeArtwork = memo(function HydraulicSchemeArtwork({ flo
 <circle id="F1-dial-face" cx="750" cy="430" r="54" fill="url(#dial-face)" stroke="#839ba9" strokeWidth="1" />
 <circle id="F1-dial-face-print-ring" cx="750" cy="430" r="49" fill="none" stroke="#d6e0e7" strokeWidth="0.7" />
 <text x="750" y="399" textAnchor="middle" fontSize="9" fill="#506a7d">{waterUnit}</text>
-<rect id="F1-register-frame" x="710" y="407" width="80" height="23" rx="2" fill="#dce5eb" stroke="#8ea4b5" strokeWidth="0.9" />
+<rect id="F1-register-frame" x="710" y="407" width="80" height="23" rx="2" fill={waterCritical ? '#fee2e2' : '#dce5eb'} stroke="#8ea4b5" strokeWidth="0.9" />
 <text x="750" y="423" textAnchor="middle" fontSize="12" fill="#253c51">{water}</text>
 <circle id="F1-small-dial-1" cx="726" cy="453" r="10" fill="#f9fbfc" stroke="#99aebb" strokeWidth="0.8" />
 <path id="F1-small-dial-1-tick-0" d="M732.8 453 L734.5 453" fill="none" stroke="#8a9da9" strokeWidth="0.65" strokeLinejoin="round" />
@@ -195,6 +195,7 @@ export const HydraulicSchemeArtwork = memo(function HydraulicSchemeArtwork({ flo
 <line x1="1331.5476860811013" y1="707.3324468944901" x2="1334.9582467385178" y2="709.4224411533539" stroke="#3d515e" strokeWidth="1" />
 <line x1="1329.0567264425877" y1="710.9064761244638" x2="1332.1979941661107" y2="713.3828519217031" stroke="#3d515e" strokeWidth="1" />
 <line x1="1323.3345237791561" y1="711.334523779156" x2="1328.9913780286486" y2="716.9913780286485" stroke="#3d515e" strokeWidth="1.5" />
+{pressureCritical && <rect x="1273" y="674" width="54" height="28" rx="5" fill="#fee2e2" />}
 <text x="1300" y="695" textAnchor="middle" fontSize="20" fill="#344c5b">{pressure}</text>
 <text x="1300" y="718" fill="#526977" fontFamily="Segoe UI, Arial, sans-serif" fontSize="10" fontWeight="400" textAnchor="middle">{pressureUnit}</text>
 <text x="1110" y="675" fill="#235d83" fontFamily="Segoe UI, Arial, sans-serif" fontSize="18" fontWeight="650" textAnchor="start">PI1</text>

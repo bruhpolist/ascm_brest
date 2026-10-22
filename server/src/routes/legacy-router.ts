@@ -17,6 +17,7 @@ import {
   validatePasswordPolicy,
 } from '../auth.js'
 import { db } from '../db.js'
+import { mqttNotificationTarget } from '../modules/mqtt/notification-target.js'
 import { broadcastRealtime, broadcastRealtimeToUser } from '../realtime.js'
 
 export const legacyApiRouter = Router()
@@ -990,6 +991,7 @@ type WorkspaceSettingsRow = {
 }
 
 type NotificationRow = {
+  payload?: Record<string, unknown> | null
   id: string
   alarmId: string | null
   repairId: string | null
@@ -1103,6 +1105,7 @@ function mapWorkspaceSettings(row: WorkspaceSettingsRow) {
 
 function mapNotification(row: NotificationRow) {
   return {
+    targetUrl: mqttNotificationTarget(row.payload),
     id: row.id,
     alarmId: row.alarmId,
     repairId: row.repairId,
@@ -1857,7 +1860,7 @@ legacyApiRouter.get('/profile/notifications', async (req, res, next) => {
           title,
           message,
           priority,
-          type as "notificationType",
+          type as "notificationType", payload,
           status,
           created_at as "createdAt"
         from notifications

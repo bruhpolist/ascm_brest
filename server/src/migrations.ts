@@ -142,6 +142,15 @@ const migrations: Migration[] = [
       foreign key(topic,key) references mqtt_metric_limits(topic,key) on delete cascade
     );`,
   },
+  {
+    id: '0009_mqtt_ai_analyses',
+    description: 'Independent AI analyses based on ordinary MQTT telemetry',
+    sql: `create table if not exists mqtt_ai_analyses (
+      id bigserial primary key, period text not null, topic text, forecast_minutes integer not null,
+      model text not null,result jsonb not null,input_summary jsonb not null,
+      created_at timestamptz not null default now(),source_until timestamptz not null,source_last_at timestamptz
+    ); create index if not exists mqtt_ai_analyses_scope_idx on mqtt_ai_analyses (period,topic,forecast_minutes,id desc);`,
+  },
 ]
 
 async function ensureMigrationsTable() {

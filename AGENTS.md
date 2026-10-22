@@ -12,7 +12,7 @@
 - Работать с MQTT в `stand`. На GitHub `main` очищена от MQTT коммитом f22a18d;
   история не переписывалась, stand — потомок очищенной main. Исходный снимок
   работы: локальная `backup/mqtt-before-stand-20261022` (ba1d6ee).
-- MQTT теперь группа сайдбара: `/mqtt-telemetry/devices|schemes|messages|configurations`.
+- MQTT теперь группа сайдбара: `/mqtt-telemetry/devices|schemes|messages|configurations|analytics`.
   Корневой адрес перенаправляет на devices, детализация устройств сохранена.
 - MQTT-копия конфигураций: `client/src/pages/mqtt-configurations/`;
   исходная `pages/configurations` остаётся прежней. GET/PUT `/api/mqtt/settings`.
@@ -25,6 +25,18 @@
   публикация не дублирует его до восстановления. Подсветка на карточках по
   последним известным значениям, а не доказанной свежести физического замера.
 - `docs/mqtt-stand-configurations.md` — ветки, URL, диапазоны графиков и ограничения.
+- Аналитика MQTT: `server/src/modules/mqtt/analytics`, `client/src/modules/mqtt-analytics`.
+  GET `/api/mqtt/analytics`, POST `/api/mqtt/analytics/ai`; только обычные публикации,
+  линейная модель последнего непрерывного участка и отдельный MQTT-промпт.
+  Миграция 0009 — `mqtt_ai_analyses`. API ИИ требует allowExternalProcessing=true;
+  UI показывает назначение передачи сводки и запрашивает согласие.
+- Автоматический review отклонил живую отправку MQTT-сводки в OpenRouter без
+  отдельного согласия. Не повторять косвенно; ИИ-клиент проверен с mock fetch.
+  Живая проверка требует согласия пользователя на эту передачу.
+- `targetUrl` MQTT-уведомления формируется из сохранённого payload.mqttTopic в
+  REST и WS, включая старые записи. Критические состояния — красноватый фон,
+  без красного outline; схема показывает порог рядом с текущим значением.
+- `docs/mqtt-analytics.md` — источники, расчёты, ограничения и проверки.
 
 ## Продукт и стек
 

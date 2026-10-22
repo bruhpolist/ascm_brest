@@ -5,6 +5,7 @@ import { normalizeLoraMessage } from './lora.js'
 import { buildDeviceState, isVisibleLoraDevice } from './telemetry.js'
 import { getMetricSettings } from './settings.js'
 import { exceedsCritical } from './limits.js'
+import { mqttNotificationTarget } from './notification-target.js'
 
 export async function evaluateMqttAlerts(message: MqttMessage) {
   // Retained не является подтверждением нового измерения и не создаёт тревогу.
@@ -44,6 +45,7 @@ export async function evaluateMqttAlerts(message: MqttMessage) {
       const unread = await db.query("select count(*)::int as count from notifications where user_id=$1 and status='unread'", [notification.userId])
       broadcastRealtimeToUser(notification.userId, { type: 'notifications:new', userId: notification.userId,
         unreadCount: unread.rows[0].count, notification: { ...notification, alarmId: null, repairId: null,
+          targetUrl: mqttNotificationTarget({ mqttTopic: device.topic }),
           createdAt: new Date(notification.createdAt).toISOString() } })
     }
   }

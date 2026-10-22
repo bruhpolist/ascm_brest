@@ -27,6 +27,7 @@ type RealtimeEvent =
   | {
       type: 'notifications:new'
       notification: {
+        targetUrl?: string
         id: string
         alarmId: string | null
         repairId: string | null

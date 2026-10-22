@@ -6,9 +6,11 @@ import { queueMqttChange } from './updates.js'
 import { getDeviceStates, getTelemetryHistory, listMessagePage } from './repository.js'
 import { getMqttStatus } from './service.js'
 import { historyPeriods, historyRange, type HistoryPeriod } from './telemetry.js'
+import { mqttAnalyticsRouter } from './analytics/router.js'
 
 export const mqttRouter = Router()
 mqttRouter.use(requireAuth)
+mqttRouter.use('/analytics', mqttAnalyticsRouter)
 mqttRouter.get('/status', (_req, res) => { res.json(getMqttStatus()) })
 
 mqttRouter.get('/settings', async (_req, res, next) => {

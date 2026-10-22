@@ -54,6 +54,7 @@ export function canAccessRoute(route: AppRoute, userRole?: string) {
 }
 
 export const mqttRoutes: AppRoute[] = [
+  { path: '/mqtt-telemetry/analytics', label: 'Аналитика MQTT', icon: statisticsIcon },
   { path: '/mqtt-telemetry/devices', label: 'Устройства и графики', icon: monitoringIcon },
   { path: '/mqtt-telemetry/schemes', label: 'Схемы MQTT', icon: configurationsIcon },
   { path: '/mqtt-telemetry/messages', label: 'История сообщений', icon: loggingIcon },

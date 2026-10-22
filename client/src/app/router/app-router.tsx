@@ -1,4 +1,5 @@
 import { MqttConfigurationsPage } from '../../pages/mqtt-configurations/ui/mqtt-configurations-page'
+import { MqttAnalyticsPage } from '../../modules/mqtt-analytics/ui/mqtt-analytics-page'
 import { MqttDeviceDetailsPage } from '../../pages/mqtt-telemetry/ui/mqtt-device-details-page'
 import { MqttTelemetryPage } from '../../pages/mqtt-telemetry/ui/mqtt-telemetry-page'
 import type { ReactNode } from 'react'
@@ -118,6 +119,7 @@ export function AppRouter() {
         <Route path="mqtt-telemetry/schemes" element={<MqttTelemetryPage tab="schemes" />} />
         <Route path="mqtt-telemetry/messages" element={<MqttTelemetryPage tab="messages" />} />
         <Route path="mqtt-telemetry/configurations" element={<MqttConfigurationsPage />} />
+        <Route path="mqtt-telemetry/analytics" element={<MqttAnalyticsPage />} />
         <Route path="mqtt-telemetry/devices/:deviceTopic" element={<MqttDeviceDetailsPage />} />
         <Route
           path="alarms"

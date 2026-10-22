@@ -6,6 +6,7 @@ import { apiFetch, connectRealtime } from '../../../shared/api/http'
 import { appRoutes } from '../../../shared/config/routes'
 
 type HeaderNotification = {
+  targetUrl?: string
   alarmId: string | null
   id: string
   message: string
@@ -198,6 +199,7 @@ export function AppHeader() {
   }, [readingIds, statusFilter])
 
   function getNotificationTarget(notification: HeaderNotification) {
+    if (notification.targetUrl?.startsWith('/mqtt-telemetry/devices/')) return notification.targetUrl
     if (notification.alarmId) return `/alarms?alarmId=${notification.alarmId}`
     if (notification.repairId) return `/statistics?tab=repairs&repairId=${notification.repairId}`
     if (notification.notificationType === 'audit_device_action') return '/logging'
