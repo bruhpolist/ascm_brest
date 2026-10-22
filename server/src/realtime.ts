@@ -3,6 +3,7 @@ import crypto from 'node:crypto'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { config } from './config.js'
 import { db } from './db.js'
+import { getSecuritySettings, validateIpWhitelist } from './auth.js'
 
 type RealtimeEvent =
   | {
@@ -10,6 +11,9 @@ type RealtimeEvent =
       reason?: 'account_blocked' | 'idle_timeout' | 'session_terminated_by_admin'
       userId?: string
     }
+  | { type: 'realtime:ready' }
+  | { type: 'mqtt:changed'; topics: string[] }
+  | { type: 'mqtt:status' }
   | { type: 'security:changed' }
   | { type: 'sessions:changed'; userId?: string }
   | { type: 'alarms:changed' }
@@ -57,22 +61,31 @@ function parseCookies(cookieHeader: string | undefined) {
   )
 }
 
-async function getSocketUserId(cookieHeader: string | undefined) {
+async function getSocketUserId(cookieHeader: string | undefined, ipAddress: string) {
   const token = parseCookies(cookieHeader)[config.authCookieName]
   if (!token) return null
 
-  const result = await db.query<{ userId: string }>(
+  const result = await db.query<{ userId: string; admin: boolean }>(
     `
-      select user_id as "userId"
-      from user_sessions
-      where token_hash = $1
-        and expires_at > now()
+      select s.user_id as "userId", r.name = 'Администратор' as admin
+      from user_sessions s
+      join users u on u.id = s.user_id
+      left join roles r on r.id = u.role_id
+      cross join security_settings ss
+      where s.token_hash = $1
+        and s.expires_at > now()
+        and u.status <> 'blocked'
+        and (r.name = 'Администратор' or
+          s.last_seen_at > now() - (ss.session_idle_timeout_minutes::text || ' minutes')::interval)
       limit 1
     `,
     [hashToken(token)],
   )
 
-  return result.rows[0]?.userId ?? null
+  const user = result.rows[0]
+  if (!user) return null
+  if (!user.admin && validateIpWhitelist(ipAddress, await getSecuritySettings()).length) return null
+  return user.userId
 }
 
 function addUserClient(userId: string, socket: WebSocket) {
@@ -92,7 +105,19 @@ function removeUserClient(userId: string | null, socket: WebSocket) {
 }
 
 export function initRealtime(server: http.Server) {
-  const wss = new WebSocketServer({ server, path: '/ws' })
+  const wss = new WebSocketServer({
+    server, path: '/ws', maxPayload: 16384,
+    verifyClient: ({ origin }: { origin: string }) => !origin || origin === config.clientOrigin,
+  })
+  const alive = new Set<WebSocket>()
+  const heartbeat = setInterval(() => {
+    for (const socket of clients) {
+      if (!alive.delete(socket)) { socket.terminate(); continue }
+      socket.ping()
+    }
+  }, 30000)
+  heartbeat.unref()
+  wss.on('close', () => clearInterval(heartbeat))
 
   wss.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code !== 'EADDRINUSE') {
@@ -101,21 +126,38 @@ export function initRealtime(server: http.Server) {
   })
 
   wss.on('connection', async (socket, request) => {
-    const userId = await getSocketUserId(request.headers.cookie).catch(() => null)
-    clients.add(socket)
-    if (userId) {
-      addUserClient(userId, socket)
+    const forwarded = request.headers['x-forwarded-for']
+    const ipAddress = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0])?.trim() || request.socket.remoteAddress || 'unknown'
+    let userId: string | null = null
+    const cleanup = () => {
+      clients.delete(socket)
+      alive.delete(socket)
+      removeUserClient(userId, socket)
     }
-
-    socket.on('close', () => {
-      clients.delete(socket)
-      removeUserClient(userId, socket)
-    })
-    socket.on('error', () => {
-      clients.delete(socket)
-      removeUserClient(userId, socket)
-    })
+    socket.on('close', cleanup)
+    socket.on('error', cleanup)
+    socket.on('pong', () => alive.add(socket))
+    userId = await getSocketUserId(request.headers.cookie, ipAddress).catch(() => null)
+    if (socket.readyState !== socket.OPEN) return
+    if (!userId) { socket.close(4001, 'Authentication required'); return }
+    clients.add(socket)
+    alive.add(socket)
+    addUserClient(userId, socket)
+    // Ready отправляется после авторизации; клиент пересинхронизируется через REST.
+    socket.send(JSON.stringify({ type: 'realtime:ready' }))
+    const checkSession = setInterval(() => {
+      void getSocketUserId(request.headers.cookie, ipAddress).then((currentUserId) => {
+        if (currentUserId !== userId) {
+          cleanup()
+          if (socket.readyState === socket.OPEN) socket.send(JSON.stringify({ type: 'auth:changed' }))
+          socket.close(4001, 'Session expired')
+        }
+      }).catch(() => { cleanup(); socket.close(1011, 'Session check failed') })
+    }, 30000)
+    checkSession.unref()
+    socket.once('close', () => clearInterval(checkSession))
   })
+  return wss
 }
 
 export function broadcastRealtime(event: RealtimeEvent) {
@@ -123,7 +165,8 @@ export function broadcastRealtime(event: RealtimeEvent) {
 
   for (const client of clients) {
     if (client.readyState === client.OPEN) {
-      client.send(payload)
+      if (client.bufferedAmount > 262144) client.close(1013, 'Slow connection')
+      else client.send(payload)
     }
   }
 }
@@ -135,7 +178,8 @@ export function broadcastRealtimeToUser(userId: string, event: RealtimeEvent) {
 
   for (const client of sockets) {
     if (client.readyState === client.OPEN) {
-      client.send(payload)
+      if (client.bufferedAmount > 262144) client.close(1013, 'Slow connection')
+      else client.send(payload)
     }
   }
 }

@@ -27,6 +27,7 @@ export const appRoutes = [
   { path: '/security', label: 'Безопасность', icon: securityIcon, adminOnly: true },
   { path: '/integrations', label: 'Интеграции', icon: integrationsIcon },
   { path: '/devices', label: 'Устройства', icon: devicesIcon },
+  { path: '/mqtt-telemetry', label: 'Телеметрия MQTT', icon: monitoringIcon },
   { path: '/requests', label: 'Заявки', icon: loggingIcon },
   { path: '/maps', label: 'Карты', icon: mapsIcon },
   { path: '/schemes', label: 'Схемы', icon: configurationsIcon },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from '../../../entities/user/model/types'
-import { ApiError, apiFetch, connectRealtime } from '../../../shared/api/http'
+import { ApiError, apiFetch, connectRealtime, restartRealtime } from '../../../shared/api/http'
 import { AuthContext, type AuthContextValue } from './auth-store'
 
 type AuthResponse = {
@@ -39,10 +39,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setAuthLoading(false))
   }, [refreshAuth])
 
+  const userId = user?.id
+  useEffect(() => { restartRealtime() }, [userId])
+
   useEffect(() => connectRealtime((event) => {
     if (event.type === 'auth:changed') {
-      const hadUser = Boolean(user)
+      const hadUser = Boolean(userId)
       refreshAuth().then((isStillAuthenticated) => {
+        if (isStillAuthenticated) restartRealtime()
         if (hadUser && !isStillAuthenticated && event.reason === 'session_terminated_by_admin') {
           setSessionNotice('Вашу сессию завершил администратор')
         }
@@ -54,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
     }
-  }), [refreshAuth, user])
+  }), [refreshAuth, userId])
 
   useEffect(() => {
     if (!user) {

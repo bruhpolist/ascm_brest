@@ -1,3 +1,5 @@
+import { createRealtimeClient } from './realtime-client'
+
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
 const WS_URL = API_URL.replace(/^http/, 'ws').replace(/\/api$/, '/ws')
 
@@ -23,6 +25,9 @@ export type RealtimeEvent =
       reason?: 'account_blocked' | 'idle_timeout' | 'session_terminated_by_admin'
       userId?: string
     }
+  | { type: 'realtime:ready' }
+  | { type: 'mqtt:changed'; topics: string[] }
+  | { type: 'mqtt:status' }
   | { type: 'security:changed' }
   | { type: 'sessions:changed'; userId?: string }
   | { type: 'alarms:changed' }
@@ -50,37 +55,11 @@ export type RealtimeEvent =
       userId: string
     }
 
-export function connectRealtime(onMessage: (event: RealtimeEvent) => void) {
-  let socket: WebSocket | null = null
-  let reconnectTimer: number | undefined
-  let isClosed = false
-
-  function connect() {
-    socket = new WebSocket(WS_URL)
-
-    socket.addEventListener('message', (event) => {
-      try {
-        onMessage(JSON.parse(event.data) as RealtimeEvent)
-      } catch {
-        // Ignore malformed realtime messages.
-      }
-    })
-
-    socket.addEventListener('close', () => {
-      if (!isClosed) {
-        reconnectTimer = window.setTimeout(connect, 1500)
-      }
-    })
-  }
-
-  connect()
-
-  return () => {
-    isClosed = true
-    window.clearTimeout(reconnectTimer)
-    socket?.close()
-  }
-}
+const realtime = createRealtimeClient<RealtimeEvent>(WS_URL)
+export const connectRealtime = realtime.subscribe
+export const getRealtimeStatus = realtime.getStatus
+export const subscribeRealtimeStatus = realtime.subscribeStatus
+export const restartRealtime = realtime.restart
 
 export async function apiFetch<T>(path: string, { json, headers, ...options }: ApiFetchOptions = {}) {
   const response = await fetch(`${API_URL}${path}`, {
