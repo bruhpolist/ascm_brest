@@ -10,6 +10,6 @@
     "build": "npm --prefix client run build && npm --prefix server run build",
     "start": "npm --prefix server start",
     "deploy:railway": "node scripts/deploy-railway.mjs",
-    "test:deployment": "node --test test/deploy-railway.test.mjs && npm --prefix server run test:deployment"
+    "test:deployment": "node --test test/deploy-railway.test.mjs test/client-build.test.mjs && npm --prefix server run test:deployment"
   }
 }

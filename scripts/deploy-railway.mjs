@@ -15,6 +15,7 @@ function railway(args, { json = false, input, allowFailure = false } = {}) {
   if (result.error) throw result.error
   if (result.status !== 0) {
     if (allowFailure) return { error: result.stderr || result.stdout || 'Railway CLI failed' }
+    if (args[0] === 'up') throw new Error('Railway: сборка или запуск приложения завершились ошибкой. Причина — в Build/Deploy Logs выше; это сообщение само по себе не означает ошибку авторизации.')
     // Variable commands can contain credentials in a provider error: never echo them.
     throw new Error(`Railway: команда ${args[0]} завершилась ошибкой. Проверьте авторизацию и состояние проекта в Railway.`)
   }
