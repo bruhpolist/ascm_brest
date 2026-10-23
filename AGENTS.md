@@ -136,12 +136,15 @@ TS-массив в `server/src/migrations.ts`. Bootstrap проверяет БД
 
 - `Dockerfile` в корне: Node 22 multi-stage, client/dist и server/dist в одном
   runtime. `.dockerignore`/`.railwayignore` исключают env, локальные копии и ключи.
-- 23.10 failed Railway build (client exit=2) не содержал TS-диагностик даже
-  в прямом CLI JSON build log. Локально --force и clean npm ci/build прошли;
-  корневая причина не установлена, не объявлять исправленной без нового лога.
-  client/build.mjs теперь печатает версии, отдельные фазы и вывод компилятора;
-  Docker client/server сборки разделены. Тест test/client-build.test.mjs
-  проверяет сохранение stderr-диагностики и exit=2 без запуска Vite.
+- Причина failed Railway build 23.10 установлена новым логом: TS2307 для
+  client/src/pages/reserves/ui/reserves-page.tsx. Широкое **/reserves в обоих
+  ignore-файлах удаляло страницу из upload/Docker context. Исправлено на
+  /reserves/ и /server/reserves/; никогда не исключать каталоги бизнес-страниц
+  по одному имени. Регрессия в test/deploy-railway.test.mjs проверяет включение
+  страницы и исключение runtime-копий через реальный Git ignore matcher.
+  client/build.mjs печатает версии, отдельные фазы и вывод компилятора;
+  Docker client/server сборки разделены. test/client-build.test.mjs проверяет
+  сохранение stderr-диагностики и exit=2 без запуска Vite.
 - `railway.json`: /health/db, одна реплика, без сна, restart-on-failure.
   `npm run deploy:railway` вызывает scripts/deploy-railway.mjs с CLI 5.71.0:
   project/Postgres/web/volume /data/domain/variables/up. Это реальное облачное

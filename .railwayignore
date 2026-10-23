@@ -9,4 +9,5 @@
 **/node_modules
 **/dist
 **/*.log
-**/reserves
+/reserves/
+/server/reserves/

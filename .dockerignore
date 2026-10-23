@@ -9,7 +9,8 @@
 **/.env*
 **/*.local
 **/*.log
-**/reserves
+/reserves/
+/server/reserves/
 **/test
 scripts
 docs
