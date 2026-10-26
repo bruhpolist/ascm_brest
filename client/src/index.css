@@ -2405,9 +2405,11 @@ a {
   width: 100%;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   justify-content: space-between;
   min-height: 64px;
-  padding: 0 24px;
+  padding: 12px 24px;
   border-bottom: 1px solid #e5e7eb;
   background: #f4f4f5;
 }
@@ -2470,6 +2472,9 @@ a {
 .app-header__controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 7px;
 }
 
@@ -13902,12 +13907,16 @@ a {
   }
 
   .sidebar {
+    position: static;
     min-height: auto;
+    height: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid #e5e7eb;
   }
 
   .sidebar__nav {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .app-header {

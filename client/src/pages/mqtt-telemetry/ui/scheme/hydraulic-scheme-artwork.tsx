@@ -29,15 +29,16 @@ export const HydraulicSchemeArtwork = memo(function HydraulicSchemeArtwork({ flo
 <stop offset=".22" stopColor="#f9fbfc" />
 <stop offset=".67" stopColor="#f0f5f7" />
 <stop offset="1" stopColor="#cfdae3" /></linearGradient></defs>
-<g id="sheet"><rect width="1920" height="1200" fill="#ffffff" />
-<rect x="56" y="42" width="4" height="63" fill="#2e8ab5" />
-<text x="78" y="44" fill="#607c91" fontFamily="Segoe UI, Arial, sans-serif" fontSize="12" fontWeight="600" textAnchor="start" letterSpacing="2">ТЕХНОЛОГИЧЕСКАЯ СХЕМА</text>
-<text x="76" y="86" fill="#1f3448" fontFamily="Segoe UI, Arial, sans-serif" fontSize="36" fontWeight="600" textAnchor="start">Гидравлический стенд</text>
-<text x="78" y="115" fill="#6a7e8f" fontFamily="Segoe UI, Arial, sans-serif" fontSize="18" fontWeight="400" textAnchor="start">Мнемосхема установки</text>
-<text x="1864" y="67" fill="#365d79" fontFamily="Segoe UI, Arial, sans-serif" fontSize="13" fontWeight="600" textAnchor="end" letterSpacing="1.6">СХЕМА 01</text>
-<text x="1864" y="95" fill="#728492" fontFamily="Segoe UI, Arial, sans-serif" fontSize="16" fontWeight="400" textAnchor="end">Эскиз по фотографии</text>
-<line x1="56" y1="145" x2="1864" y2="145" stroke="#d5e0e8" strokeWidth="1" />
-<line x1="1440" y1="192" x2="1440" y2="1096" stroke="#d9e3ea" strokeWidth="1" /></g>
+<g id="sheet"><rect width="1920" height="1100" fill="#ffffff" />
+<rect x="56" y="18" width="4" height="64" fill="#2e8ab5" />
+<text x="78" y="22" fill="#607c91" fontFamily="Segoe UI, Arial, sans-serif" fontSize="11" fontWeight="600" textAnchor="start" letterSpacing="1.6">ТЕХНОЛОГИЧЕСКАЯ СХЕМА</text>
+<text x="76" y="62" fill="#1f3448" fontFamily="Segoe UI, Arial, sans-serif" fontSize="36" fontWeight="600" textAnchor="start">Гидравлический стенд</text>
+<text x="78" y="84" fill="#6a7e8f" fontFamily="Segoe UI, Arial, sans-serif" fontSize="14" fontWeight="400" textAnchor="start">Мнемосхема установки</text>
+<text x="1864" y="44" fill="#365d79" fontFamily="Segoe UI, Arial, sans-serif" fontSize="13" fontWeight="600" textAnchor="end" letterSpacing="1.6">СХЕМА 01</text>
+<text x="1864" y="68" fill="#728492" fontFamily="Segoe UI, Arial, sans-serif" fontSize="14" fontWeight="400" textAnchor="end">Эскиз по фотографии</text>
+<line x1="56" y1="104" x2="1864" y2="104" stroke="#d5e0e8" strokeWidth="1" />
+<line x1="1440" y1="152" x2="1440" y2="1056" stroke="#d9e3ea" strokeWidth="1" /></g>
+<g transform="translate(0 -40)">
 <g id="pipework"><path id="pipe-main-shell" d="M1074 430 H324 Q300 430 300 454 V946 Q300 970 324 970 H1276 Q1300 970 1300 946 V454 Q1300 430 1276 430 H1126" fill="none" stroke="#8196a8" strokeWidth="40" strokeLinejoin="round" strokeLinecap="butt" />
 <path id="pipe-tank-branch-shell" d="M1100 399 V522 Q1100 540 1118 540 H1300" fill="none" stroke="#8196a8" strokeWidth="32" strokeLinejoin="round" strokeLinecap="butt" />
 <path id="pipe-side-branch-shell" d="M1300 860 H1128" fill="none" stroke="#8196a8" strokeWidth="32" strokeLinejoin="round" strokeLinecap="butt" />
@@ -274,7 +275,7 @@ export const HydraulicSchemeArtwork = memo(function HydraulicSchemeArtwork({ flo
 <rect x="1672" y="992" width="18" height="23" rx="2" fill="#fafcfc" stroke="#a8b9c3" strokeWidth="1" />
 <text x="1680" y="1059" fill="#243344" fontFamily="Segoe UI, Arial, sans-serif" fontSize="20" fontWeight="400" textAnchor="middle">Ёмкость со шлангом</text>
 <text x="1680" y="1091" fill="#647681" fontFamily="Segoe UI, Arial, sans-serif" fontSize="18" fontWeight="400" textAnchor="middle">Подключение уточняется</text></g>
-<g id="notes"><line x1="56" y1="1142" x2="1864" y2="1142" stroke="#d5e0e8" strokeWidth="1" />
-<text x="56" y="1174" fill="#728694" fontFamily="Segoe UI, Arial, sans-serif" fontSize="16" fontWeight="400">* Тип бака уточняется по маркировке. Кабельные соединения показаны условно; анимация потока демонстрационная.</text></g>
+
+</g>
 </>
 })

@@ -13,8 +13,6 @@ function FieldTime({ field }: { field: DeviceField }) {
 }
 
 export function MqttDeviceCard({ device, compact, showDetailsLink = true }: { device: DeviceState; compact: boolean; showDetailsLink?: boolean }) {
-  const measurements = device.fields.filter((field) => field.chart)
-  const statuses = device.fields.filter((field) => !field.chart)
   const critical = device.fields.some((field) => field.isCritical)
   return <article className={`mqtt-panel mqtt-device-card ${compact ? 'mqtt-device-card--compact' : 'mqtt-device-card--detailed'} ${critical ? 'mqtt-device-card--critical' : ''}`}>
     <header className="mqtt-device-card__header">
@@ -26,18 +24,17 @@ export function MqttDeviceCard({ device, compact, showDetailsLink = true }: { de
       <p className="mqtt-device-card__received"><Clock3 size={13} aria-hidden="true" />Последнее сообщение: <time dateTime={device.lastReceivedAt}>{displayReceivedTime(device.lastReceivedAt)}</time></p>
       {device.senderTime && <p className="mqtt-device-card__received">Время отправителя: {device.senderTime.replace('T', ' ')} (как передано)</p>}
     </header>
-    <dl className={`mqtt-device-values ${measurements.length === 2 ? 'mqtt-device-values--pair' : ''}`}>
-      {measurements.map((field) => <div key={field.key} className={field.isCritical ? 'mqtt-field--critical' : ''}>
-        <dt>{field.label}</dt><dd>{formatValue(field.value)}{field.unit && <small>{field.unit}</small>}</dd>
-        <FieldTime field={field} />
-        {field.isCritical && <span className="mqtt-critical-label">Критический порог {field.limits?.criticalDirection === 'below' ? '≤' : '≥'} {field.limits?.critical}</span>}
-      </div>)}
+    <dl className="mqtt-device-values">
+      {device.fields.map((field) => {
+        const alert = field.isCritical || (field.key === 'alarm' && field.value === 'Активен')
+        return <div key={field.key} className={`${alert ? 'mqtt-field--critical' : ''} ${!field.chart ? 'mqtt-device-value--status' : ''}`}>
+          <dt>{field.label}</dt>
+          <dd>{formatValue(field.value)}{field.unit && <small>{field.unit}</small>}</dd>
+          <FieldTime field={field} />
+          {field.isCritical && <span className="mqtt-critical-label">Критический порог {field.limits?.criticalDirection === 'below' ? '≤' : '≥'} {formatValue(field.limits?.critical ?? '')}{field.unit && ` ${field.unit}`}</span>}
+        </div>
+      })}
     </dl>
-    {statuses.length > 0 && <dl className="mqtt-device-statuses">
-      {statuses.map((field) => <div key={field.key} className={field.isCritical || (field.key === 'alarm' && field.value === 'Активен') ? 'mqtt-field--critical mqtt-device-status--alert' : ''}>
-        <dt>{field.label}</dt><dd><span aria-hidden="true" />{formatValue(field.value)}</dd><FieldTime field={field} />
-      </div>)}
-    </dl>}
     {!device.fields.length && <p className="mqtt-device-card__empty">В сообщениях пока нет распознанных показателей.</p>}
     <footer><code title={device.topic}>{device.topic}</code>
       {device.retained && <span className="mqtt-badge mqtt-badge--retained">Сохранённое брокером</span>}

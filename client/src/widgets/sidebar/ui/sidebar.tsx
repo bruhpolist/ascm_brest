@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { ChevronDown, Layers3, ShieldCheck, Radio } from 'lucide-react'
+import { ChevronDown, Radio } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { useAuth } from '../../../features/auth/model/use-auth'
-import { appRoutes, mqttRoutes, type AppRoute } from '../../../shared/config/routes'
+import { mqttRoutes, type AppRoute } from '../../../shared/config/routes'
 
 function ScadaIcon() {
   return (
@@ -44,24 +43,9 @@ function RouteLink({ item, nested = false }: { item: AppRoute; nested?: boolean 
 }
 
 export function Sidebar() {
-  const { user } = useAuth()
   const location = useLocation()
-  const isAdmin = user?.position === 'Администратор'
-  const canViewAlarms = ['Администратор', 'Диспетчер', 'Инженер', 'Наблюдатель'].includes(user?.position ?? '')
-  const visibleRoutes = appRoutes.filter((route) => !('hideInSidebar' in route && route.hideInSidebar))
-  const regularRoutes = visibleRoutes
-    .filter((route) => !('adminOnly' in route && route.adminOnly))
-    .filter((route) => route.path !== '/alarms' || canViewAlarms)
-    .filter((route) => route.path !== '/constructor' && route.path !== '/alarms')
-  const additionalRoutes = visibleRoutes
-    .filter((route) => route.path === '/constructor' || route.path === '/alarms')
-    .filter((route) => route.path !== '/alarms' || canViewAlarms)
-  const adminRoutes = visibleRoutes.filter((route) => 'adminOnly' in route && route.adminOnly)
-  const hasActiveAdminRoute = adminRoutes.some((route) => location.pathname === route.path)
-  const hasActiveAdditionalRoute = additionalRoutes.some((route) => location.pathname === route.path)
-  const [mqttOpen, setMqttOpen] = useState(location.pathname.startsWith('/mqtt-telemetry'))
-  const [isAdditionalGroupOpen, setAdditionalGroupOpen] = useState(hasActiveAdditionalRoute)
-  const [isAdminGroupOpen, setAdminGroupOpen] = useState(hasActiveAdminRoute)
+  // This sidebar belongs to the MQTT stand branch; other routes remain accessible by URL.
+  const [mqttOpen, setMqttOpen] = useState(() => window.matchMedia('(min-width: 1121px)').matches)
 
   return (
     <aside className="sidebar">
@@ -76,10 +60,6 @@ export function Sidebar() {
       </div>
 
       <nav className="sidebar__nav" aria-label="Основная навигация">
-        {regularRoutes.map((item) => (
-          <RouteLink item={item} key={item.path} />
-        ))}
-
         <div className="sidebar__group">
           <button type="button" aria-expanded={mqttOpen} aria-controls="mqtt-sidebar-menu"
             className={`sidebar__group-trigger ${location.pathname.startsWith('/mqtt-telemetry') ? 'sidebar__group-trigger--active' : ''}`}
@@ -91,78 +71,6 @@ export function Sidebar() {
             <div className="sidebar__group-inner">{mqttRoutes.map((item) => <RouteLink key={item.path} item={item} nested />)}</div>
           </div>
         </div>
-
-        {additionalRoutes.length ? (
-          <div className="sidebar__group">
-            <button
-              aria-expanded={isAdditionalGroupOpen}
-              className={
-                hasActiveAdditionalRoute
-                  ? 'sidebar__group-trigger sidebar__group-trigger--active'
-                  : 'sidebar__group-trigger'
-              }
-              onClick={() => setAdditionalGroupOpen((current) => !current)}
-              type="button"
-            >
-              <Layers3 className="sidebar__icon" size={16} />
-              <span>Дополнительно</span>
-              <ChevronDown
-                className={`sidebar__group-arrow ${isAdditionalGroupOpen ? 'sidebar__group-arrow--open' : ''}`}
-                size={16}
-              />
-            </button>
-
-            <div
-              className={
-                isAdditionalGroupOpen
-                  ? 'sidebar__group-content sidebar__group-content--open'
-                  : 'sidebar__group-content'
-              }
-            >
-              <div className="sidebar__group-inner">
-                {additionalRoutes.map((item) => (
-                  <RouteLink item={item} key={item.path} nested />
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {isAdmin ? (
-          <div className="sidebar__group">
-            <button
-              aria-expanded={isAdminGroupOpen}
-              className={
-                hasActiveAdminRoute
-                  ? 'sidebar__group-trigger sidebar__group-trigger--active'
-                  : 'sidebar__group-trigger'
-              }
-              onClick={() => setAdminGroupOpen((current) => !current)}
-              type="button"
-            >
-              <ShieldCheck className="sidebar__icon" size={16} />
-              <span>Админ-панель</span>
-              <ChevronDown
-                className={`sidebar__group-arrow ${isAdminGroupOpen ? 'sidebar__group-arrow--open' : ''}`}
-                size={16}
-              />
-            </button>
-
-            <div
-              className={
-                isAdminGroupOpen
-                  ? 'sidebar__group-content sidebar__group-content--open'
-                  : 'sidebar__group-content'
-              }
-            >
-              <div className="sidebar__group-inner">
-                {adminRoutes.map((item) => (
-                  <RouteLink item={item} key={item.path} nested />
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : null}
       </nav>
     </aside>
   )

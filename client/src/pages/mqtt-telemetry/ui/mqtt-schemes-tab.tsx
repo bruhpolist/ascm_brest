@@ -1,7 +1,7 @@
 import { CustomSelect } from '../../../shared/ui/custom-select'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Maximize2, Pause, Play, RotateCw } from 'lucide-react'
+import { ArrowUpRight, Maximize2, Minimize2 } from 'lucide-react'
 import type { DeviceState } from '../api/mqtt'
 import { displayReceivedTime } from '../model/message-view'
 import { formatSchemeValue, readSchemeBindings, resolveSchemeSignal, schemeBindingsStorageKey, schemeSignals, type SchemeBindings, type SchemeSignal } from '../model/scheme-bindings'
@@ -11,9 +11,6 @@ import { WaterFlow } from './scheme/water-flow'
 export function MqttSchemesTab({ devices, loading }: { devices: DeviceState[]; loading: boolean }) {
   const [bindings, setBindings] = useState(readSchemeBindings)
   const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [direction, setDirection] = useState(1)
-  const [speed, setSpeed] = useState(1)
-  const [zoom, setZoom] = useState(1)
   const [fullscreen, setFullscreen] = useState(false)
   const [notice, setNotice] = useState('')
   const container = useRef<HTMLDivElement>(null)
@@ -25,8 +22,11 @@ export function MqttSchemesTab({ devices, loading }: { devices: DeviceState[]; l
 
   useEffect(() => {
     const onFullscreen = () => setFullscreen(document.fullscreenElement === container.current)
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onMotion = () => setRunning(!motion.matches)
+    motion.addEventListener('change', onMotion)
     document.addEventListener('fullscreenchange', onFullscreen)
-    return () => document.removeEventListener('fullscreenchange', onFullscreen)
+    return () => { document.removeEventListener('fullscreenchange', onFullscreen); motion.removeEventListener('change', onMotion) }
   }, [])
 
   function bind(key: SchemeSignal, topic: string) {
@@ -47,24 +47,15 @@ export function MqttSchemesTab({ devices, loading }: { devices: DeviceState[]; l
   return <div className="flex min-w-0 flex-col gap-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-lg font-semibold">Гидравлический стенд</h2><p className="mt-1 text-sm text-slate-500">Показания MQTT на схеме установки · обновления в реальном времени</p></div>
-      <span className="rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">Схема 01</span>
+      <button className="mqtt-button" type="button" onClick={toggleFullscreen}><Maximize2 size={16} aria-hidden="true" />На весь экран</button>
     </div>
-    <div ref={container} className="min-w-0 overflow-auto rounded-xl border border-slate-200 bg-white [&:fullscreen]:rounded-none">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 p-4" role="group" aria-label="Отображение и анимация схемы">
-        <button type="button" className="mqtt-button" aria-pressed={running} onClick={() => setRunning((value) => !value)}>{running ? <Pause size={16} /> : <Play size={16} />}{running ? 'Пауза' : 'Продолжить'}</button>
-        <button type="button" className="mqtt-button" onClick={() => setDirection((value) => -value)}><RotateCw size={16} />Сменить направление</button>
-        <span className="text-xs text-slate-500" aria-live="polite">{direction > 0 ? 'По часовой стрелке' : 'Против часовой стрелки'}</span>
-        <label className="flex items-center gap-2 text-xs text-slate-600">Скорость<input className="w-20 accent-blue-600" type="range" min="0.4" max="2" step="0.1" value={speed} onChange={(event) => setSpeed(Number(event.target.value))} /><output className="w-9 tabular-nums">{speed.toLocaleString('ru-RU')}×</output></label>
-        <CustomSelect label="Масштаб" value={String(zoom)} onChange={value => setZoom(Number(value))} options={[{ value: '1', label: 'По ширине' }, { value: '1.5', label: '150%' }, { value: '2', label: '200%' }]} />
-        <button className="mqtt-button ml-auto" type="button" onClick={toggleFullscreen}><Maximize2 size={16} />{fullscreen ? 'Выйти из полного экрана' : 'На весь экран'}</button>
-      </div>
-      <p className="border-b border-amber-100 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">Стрелки показывают демонстрационное движение воды. Направление и скорость не определяются показаниями MQTT. Питание насоса по розетке не подтверждает фактическую циркуляцию воды.</p>
-      {notice && <p role="status" className="px-4 pt-3 text-sm text-amber-800">{notice}</p>}
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Мнемосхема стенда, для увеличенной схемы доступна горизонтальная прокрутка">
-        <svg className="block h-auto max-w-none" style={{ width: `${zoom * 100}%`, minWidth: 860 }} viewBox="0 0 1920 1200" role="img" aria-label="Гидравлический стенд с показаниями MQTT. Источники и время обновления перечислены под схемой.">
+    {notice && <p role="status" className="text-sm text-amber-800">{notice}</p>}
+    <div ref={container} className="mqtt-scheme-frame">
+      {fullscreen && <button className="mqtt-button mqtt-scheme-exit" type="button" onClick={toggleFullscreen} aria-label="Выйти из полного экрана" title="Выйти из полного экрана (Esc)"><Minimize2 size={20} aria-hidden="true" /></button>}
+      <svg className="mqtt-scheme-artwork" viewBox="0 0 1920 1100" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Гидравлический стенд с показаниями MQTT. Источники и время обновления перечислены под схемой.">
           <HydraulicSchemeArtwork pressureCritical={pressure?.field.isCritical} waterCritical={water?.field.isCritical} pressure={formatSchemeValue(pressure)} pressureUnit={pressure ? pressure.field.unit || 'ед. не указана' : ''} water={formatSchemeValue(water)} waterUnit={water ? water.field.unit || 'ед. не указана' : ''}
-            flow={<WaterFlow id={maskId} running={running} direction={direction} speed={speed} />} />
-          <g fontFamily="Inter, sans-serif">
+            flow={<WaterFlow id={maskId} running={running} direction={1} speed={1} />} />
+          <g transform="translate(0 -40)" fontFamily="Inter, sans-serif">
             <text x="1502" y="220" fill="#527087" fontSize="14" fontWeight="600" letterSpacing="1.3">ПОКАЗАНИЯ MQTT</text>
             <text x="1502" y="247" fill="#718797" fontSize="13">Единицы измерений — по данным приборов</text>
             {signals.map(({ key, label, signal }, index) => <g key={key} data-signal={key}>
@@ -76,9 +67,9 @@ export function MqttSchemesTab({ devices, loading }: { devices: DeviceState[]; l
             </g>)}
             {unknownUnits.length > 0 && <text x="1502" y="632" fill="#718797" fontSize="13">* Единица измерения не указана источником</text>}
           </g>
-        </svg>
-      </div>
+      </svg>
     </div>
+    <p className="mqtt-footnote">Стрелки показывают условное движение воды. Питание насоса не подтверждает циркуляцию. Тип бака и подключение ёмкости уточняются; кабельные соединения показаны условно.</p>
     {loading && <p role="status" className="text-sm text-slate-500">Загружаем показания приборов…</p>}
     {!loading && devices.length === 0 && <p role="status" className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">Показания пока не получены. Схема доступна для просмотра, значения появятся после получения данных MQTT.</p>}
     <section aria-label="Источники показаний схемы" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

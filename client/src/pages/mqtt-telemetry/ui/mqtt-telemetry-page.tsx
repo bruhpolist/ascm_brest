@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Radio, RefreshCw } from 'lucide-react'
 import type { DevicesResponse } from '../api/mqtt'
 import { MqttConnectionStatus } from './mqtt-connection-status'
@@ -19,10 +20,14 @@ export function MqttTelemetryPage({ tab = 'devices' }: { tab?: 'devices' | 'sche
         <button className="mqtt-button" type="button" onClick={() => setRefreshVersion((value) => value + 1)}><RefreshCw size={16} aria-hidden="true" />Обновить</button>
       </header>
       <MqttConnectionStatus status={data?.status} error={error} updatedAt={updatedAt} />
-      {data?.devices.some((device) => device.fields.some((field) => field.isCritical)) && <div className="mqtt-alert" role="alert">
-        Достигнуты критические пороги: {data.devices.flatMap((device) => device.fields.filter((field) => field.isCritical).map((field) => `${device.deviceId}: ${field.label}`)).join('; ')}.
-        Показаны последние известные значения; время получения указано у каждого поля.
+      {data?.devices.some((device) => device.fields.some((field) => field.isCritical)) && <div className="mqtt-critical-summary" role="status">
+        <strong>Показания достигли критических порогов</strong>
+        <ul>{data.devices.filter(device => device.fields.some(field => field.isCritical)).map(device => <li key={device.topic}>
+          <Link to={`/mqtt-telemetry/devices/${encodeURIComponent(device.topic)}`}>{device.fields.filter(field => field.isCritical).map(field => field.label).join(', ')} · {device.deviceId}</Link>
+        </li>)}</ul>
+        <p>Показаны последние известные значения. Время получения указано у каждого показателя.</p>
       </div>}
+
       <div>
         {tab === 'devices' && <MqttDevicesTab devices={data?.devices ?? []} loading={!data && !error} refreshVersion={refreshVersion} />}
         {tab === 'schemes' && <MqttSchemesTab devices={data?.devices ?? []} loading={!data && !error} />}

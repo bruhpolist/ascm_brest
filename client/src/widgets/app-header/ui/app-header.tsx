@@ -283,6 +283,7 @@ export function AppHeader() {
       <div className="app-header__controls">
         <button
           className="app-header__action app-header__action--signal"
+          style={{ display: 'none' }}
           disabled={isSignalPending}
           onClick={handleMockSignal}
           type="button"
