@@ -533,17 +533,53 @@ export const openApiDocument = {
         responses: { 200: json(ref('AnalyticsAiAnalysisRecord')), 401: json(ref('ErrorResponse')) },
       },
     },
+    '/api/analytics/ai-analysis/status': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Фоновое задание и расписание ИИ-анализа',
+        security: [{ cookieAuth: [] }],
+        responses: {
+          200: json({
+            allOf: [ref('AnalyticsAiJobResponse'), {
+              type: 'object',
+              properties: {
+                configured: { type: 'boolean' },
+                schedule: {
+                  type: 'object',
+                  properties: {
+                    enabled: { type: 'boolean' },
+                    timezone: { type: 'string', example: 'Europe/Minsk' },
+                    hours: { type: 'array', items: { type: 'integer' } },
+                    nextRunAt: { type: 'string', format: 'date-time' },
+                  },
+                },
+              },
+            }],
+          }),
+          401: json(ref('ErrorResponse')),
+        },
+      },
+    },
+    '/api/statistics/ai-analysis/status': {
+      get: {
+        deprecated: true,
+        tags: ['Statistics'],
+        summary: 'Legacy alias: статус фонового анализа',
+        security: [{ cookieAuth: [] }],
+        responses: { 200: json(ref('AnalyticsAiJobResponse')), 401: json(ref('ErrorResponse')) },
+      },
+    },
     '/api/analytics/ai-analysis/run': {
       post: {
         tags: ['Analytics'],
         summary: 'Запустить ИИ-анализ вручную',
         description:
-          'Требуется роль Администратор. Анализирует daily reports, warnings, repairs и forecast baseline. При ошибке OpenRouter может вернуть fallback snapshot.',
+          'Требуется роль Администратор. Ставит новое задание в durable queue; активное задание переиспользуется. HTTP не ждёт ответа ИИ. Отчёт: /latest; прогресс: /status.',
         security: [{ cookieAuth: [] }],
         responses: {
-          200: json(ref('AnalyticsAiAnalysisRecord')),
+          202: json(ref('AnalyticsAiJobResponse')),
           401: json(ref('ErrorResponse')),
-          502: json(ref('AnalyticsAiAnalysisErrorResponse')),
+          503: json(ref('ErrorResponse')),
         },
       },
     },
@@ -565,9 +601,9 @@ export const openApiDocument = {
         description: 'Используйте `POST /api/analytics/ai-analysis/run`.',
         security: [{ cookieAuth: [] }],
         responses: {
-          200: json(ref('AnalyticsAiAnalysisRecord')),
+          202: json(ref('AnalyticsAiJobResponse')),
           401: json(ref('ErrorResponse')),
-          502: json(ref('AnalyticsAiAnalysisErrorResponse')),
+          503: json(ref('ErrorResponse')),
         },
       },
     },
@@ -978,12 +1014,27 @@ export const openApiDocument = {
         type: 'object',
         properties: {
           enabled: { type: 'boolean' },
+          layoutMode: { type: 'string', enum: ['classic', 'custom'], description: 'classic: исходные страницы до конструктора; custom: сохранённая композиция' },
           industry: ref('AnalyticsIndustry'),
           visibleTabs: { type: 'array', items: ref('AnalyticsTabId') },
           pages: { type: 'array', items: ref('AnalyticsPageConfig') },
           updatedAt: { type: 'string', format: 'date-time' },
         },
         required: ['enabled', 'industry', 'visibleTabs', 'pages'],
+      },
+      AnalyticsAiJobResponse: {
+        type: 'object',
+        properties: {
+          job: {
+            type: 'object', nullable: true,
+            properties: {
+              id: { type: 'string' },
+              status: { type: 'string', enum: ['queued', 'running', 'completed', 'failed'] },
+              analysisId: { type: 'string', nullable: true },
+              errorMessage: { type: 'string', nullable: true },
+            },
+          },
+        },
       },
       AnalyticsAiAnalysisRecord: {
         type: 'object',

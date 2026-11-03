@@ -780,6 +780,7 @@ function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, tiny = fa
 
   return {
     generatedAt: input.generatedAt,
+    latestDevices: input.reports[0]?.rows ?? [],
     periodEnd: input.periodEnd,
     periodStart: input.periodStart,
     repairs: input.repairs.slice(0, tiny ? 8 : 20),
@@ -790,111 +791,6 @@ function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, tiny = fa
   }
 }
 
-function getLocalAnalysisFallback(input: AnalysisInput, reason: string): AnalysisResult {
-  const compactInput = compactAnalysisInput(input, 12)
-  const latestReport = compactInput.reports[0]
-  const latestRows = latestReport?.topRows ?? []
-  const maxTemperatureRow = [...latestRows].sort((left, right) => (right.temperature ?? 0) - (left.temperature ?? 0))[0]
-  const maxPowerRow = [...latestRows].sort((left, right) => (right.power ?? 0) - (left.power ?? 0))[0]
-  const maxTemperature = latestReport?.metrics.maxTemperature ?? maxTemperatureRow?.temperature ?? 0
-  const averagePower = latestReport?.metrics.averagePower ?? 0
-  const riskIndex = Math.min(100, Math.round((maxTemperature ?? 0) * 0.7 + (averagePower ?? 0) * 8))
-  const riskLevel = riskIndex >= 85 ? 'critical' : riskIndex >= 70 ? 'high' : riskIndex >= 45 ? 'medium' : 'low'
-  const warningEquipment = maxTemperatureRow?.equipment ?? maxPowerRow?.equipment ?? 'Оборудование не определено'
-  const warningLocation = maxTemperatureRow?.location ?? maxPowerRow?.location ?? 'Локация не определена'
-
-  return {
-    dataQuality: [
-      {
-        level: 'warning',
-        message: `OpenRouter не вернул пригодный ответ, применен локальный fallback-анализ. Причина: ${reason}`,
-      },
-    ],
-    loadForecast: {
-      insight: {
-        description: 'Прогноз рассчитан по агрегированным ежедневным отчетам и текущим максимальным отклонениям.',
-        title: 'Fallback-анализ: требуется повторить ИИ-анализ позже',
-      },
-      substations: latestRows.slice(0, 5).map((row, index) => ({
-        factors: [
-          row.temperature != null ? `Температура ${row.temperature}°C` : 'Температура не указана',
-          row.power != null ? `Мощность ${row.power} МВт` : 'Мощность не указана',
-        ],
-        forecastDay: row.power != null ? `${Number((row.power * 1.08).toFixed(2))}` : '0',
-        forecastHour: row.power != null ? `${Number((row.power * 1.03).toFixed(2))}` : '0',
-        current: row.power ?? 0,
-        id: `fallback-substation-${index}`,
-        name: row.location,
-        risk: riskLevel === 'critical' ? 'Критический' : riskLevel === 'high' ? 'Высокий' : riskLevel === 'medium' ? 'Средний' : 'Низкий',
-      })),
-    },
-    repairs: {
-      proposedRepairs: [],
-      recommendations: [
-        {
-          date: formatMinskDate().split('-').reverse().join('.'),
-          effect: 'Ожидаемое снижение риска после проверки: 30-45%',
-          equipment: warningEquipment,
-          id: `fallback-repair-${input.periodEnd}`,
-          priority: riskLevel === 'critical' ? 'Срочно' : riskLevel === 'high' ? 'Высокий' : 'Средний',
-          reason: 'Проверка по максимальным отклонениям ежедневного отчета',
-          time: '02:00-06:00',
-        },
-      ],
-    },
-    risks: {
-      equipment: latestRows.slice(0, 5).map((row, index) => ({
-        factors: [
-          row.temperature != null ? `Температура ${row.temperature}°C` : 'Нет температуры',
-          row.current != null ? `Ток ${row.current} А` : 'Нет тока',
-          row.power != null ? `Мощность ${row.power} МВт` : 'Нет мощности',
-        ],
-        failureProbability: `${Math.min(35, Math.max(5, Math.round(riskIndex / 4)))}%`,
-        id: row.deviceId ?? `fallback-risk-${index}`,
-        level: riskLevel === 'critical' ? 'critical' : riskLevel === 'high' ? 'high' : riskLevel === 'medium' ? 'medium' : 'low',
-        location: row.location,
-        name: row.equipment,
-        plannedRepair: 'По решению диспетчера',
-        riskIndex,
-        type: 'Оборудование',
-      })),
-      metrics: [
-        { hint: `Индекс: ${riskIndex}/100`, id: 'overall-risk', tone: riskLevel === 'critical' || riskLevel === 'high' ? 'red' : 'orange', value: riskLevel === 'critical' ? 'Критический' : riskLevel === 'high' ? 'Высокий' : riskLevel === 'medium' ? 'Средний' : 'Низкий' },
-        { hint: 'По fallback-расчету', id: 'critical-equipment', value: String(riskLevel === 'critical' ? 1 : 0) },
-      ],
-      recommendations: [
-        `${warningEquipment} (${warningLocation}): проверить параметры с максимальным отклонением и повторить ИИ-анализ после стабилизации ответа OpenRouter.`,
-      ],
-    },
-    schemaVersion: 'ai-statistics-analysis.v1',
-    status: 'fallback',
-    summary: {
-      activeFeeders: 47,
-      currentLoadMw: Math.round((averagePower ?? 0) * 100),
-      headline: `Fallback-анализ: риск ${riskLevel}, OpenRouter не вернул ответ`,
-      loadTrendPercent: 0,
-      overallRisk: riskLevel,
-      riskIndex,
-      totalFeeders: 50,
-    },
-    warnings: {
-      resolve: [],
-      upsert: [
-        {
-          actions: ['Повторить ИИ-анализ', 'Проверить ежедневные отчеты', 'Проверить оборудование с максимальным отклонением'],
-          active: true,
-          description: `OpenRouter не вернул пригодный ответ. Система применила fallback-анализ по ежедневным отчетам. Причина: ${reason}`,
-          equipment: warningEquipment,
-          externalKey: `ai-fallback-${input.periodEnd}`,
-          location: warningLocation,
-          severity: riskLevel === 'critical' || riskLevel === 'high' ? 'warning' : 'info',
-          time: formatMinskTime(),
-          title: 'ИИ-анализ выполнен в fallback-режиме',
-        },
-      ],
-    },
-  }
-}
 
 async function getAnalysisInput(referenceDate?: string | Date) {
   const referenceDateValue = referenceDate ? formatMinskDate(new Date(referenceDate)) : undefined
@@ -1020,12 +916,12 @@ function normalizeReportMetrics(metrics: unknown): Record<string, number | strin
   )
 }
 
-async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRouterAttempt) {
-  const payload = attempt.compact ? compactAnalysisInput(input, attempt.tiny ? 8 : 20, attempt.tiny) : input
+async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRouterAttempt, timeoutMs: number) {
+  const payload = attempt.compact ? compactAnalysisInput(input, 32, false) : input
 
   const body: Record<string, unknown> = {
     include_reasoning: false,
-    max_tokens: attempt.tiny ? 1400 : 3200,
+    max_tokens: 16000,
     messages: [
       {
         content: [
@@ -1039,10 +935,12 @@ async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRoute
           'Не используй НС, РЧВ, КНС, насосы, расход воды, давление на выходе, датчики давления или другие водоканальные объекты.',
           'Если видишь устаревшие предупреждения по НС/РЧВ/КНС/насосам, добавь их externalKey в warnings.resolve и не добавляй в warnings.upsert.',
           'Не выдумывай фактические измерения: используй только переданные значения.',
+          'latestDevices содержит все приборы последнего отчёта, включая произвольные metrics. Проверь каждый прибор и его состояние, а не только topRows.',
+          'Если последний отчёт устарел или незавершён, явно укажи дату и ограничения. Не называй отчётные данные текущими физическими измерениями.',
           'Фактические currentLoadMw, activeFeeders, totalFeeders, currentTemperatureC бери из последнего отчёта; не подменяй их прогнозом.',
           'Для warnings.upsert указывай externalKey, severity critical|warning|info, title, time, description, equipment, location, actions, active.',
           'Для repairs.proposedRepairs используй substation, equipment, repairType, date DD.MM.YYYY, time HH:mm-HH:mm, priority Критический|Высокий|Средний|Низкий, reason, impact, status planned.',
-          'Верни loadForecast.periodSeries.day. Если хватает места, добавь hour. week/month можно не возвращать: система достроит baseline.',
+          'Верни loadForecast.periodSeries для всех доступных периодов. Учитывай все переданные устройства, отклонения и качество исходных данных.',
           'Для каждой точки: {time,actual,forecast}; actual копируй из requiredForecastBaseline.periodSeriesShape, forecast рассчитай по тренду отчётов и факторам риска.',
           'Не меняй число точек и time из requiredForecastBaseline.periodSeriesShape для возвращаемых периодов. Все actual/forecast — number или null, никогда не строка.',
           'Для loadForecast.substations верни все ТП из baseline: id,name,current,forecastHour,forecastDay,risk Низкий|Средний|Высокий|Критический,factors.',
@@ -1059,11 +957,9 @@ async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRoute
     ],
     model: attempt.model,
     reasoning: {
-      enabled: true,
-      effort: 'minimal',
+      enabled: false,
       exclude: true,
     },
-    reasoning_effort: 'minimal',
     stream: false,
     temperature: 0.1,
   }
@@ -1085,7 +981,7 @@ async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRoute
       'X-Title': config.openRouterAppName,
     },
     method: 'POST',
-    signal: AbortSignal.timeout(config.openRouterTimeoutMs),
+    signal: AbortSignal.timeout(timeoutMs),
   })
 
   const data = (await response.json().catch(() => null)) as {
@@ -1104,6 +1000,8 @@ async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRoute
   }
 
   const choice = data?.choices?.[0]
+  if (choice?.finish_reason === 'length') throw new Error('ИИ-сервис обрезал ответ по лимиту токенов')
+  if (choice?.message?.refusal) throw new Error('ИИ-сервис отказался формировать анализ')
   const content = getMessageContent(choice?.message?.content).trim()
   if (!content) {
     const finishReason = choice?.finish_reason ? ` finish_reason=${choice.finish_reason}.` : ''
@@ -1112,7 +1010,13 @@ async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRoute
   }
 
   try {
-    const analysis = normalizeAnalysis(extractJson(content), input)
+    const raw = extractJson(content) as AnalysisResult
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !raw.summary
+      || typeof raw.summary.headline !== 'string' || !raw.summary.headline.trim()
+      || !raw.warnings || !raw.risks || !raw.loadForecast) {
+      throw new Error('В ответе отсутствуют обязательные части диагностики')
+    }
+    const analysis = normalizeAnalysis(raw, input)
     analysis.dataQuality = [
       ...(analysis.dataQuality ?? []),
       {
@@ -1122,9 +1026,8 @@ async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRoute
     ]
     return analysis
   } catch (error) {
-    const snippet = content.slice(0, 600).replace(/\s+/g, ' ').trim()
     const message = error instanceof Error ? error.message : 'Некорректный JSON'
-    throw new Error(`${message}. Фрагмент ответа OpenRouter: ${snippet}`)
+    throw new Error(`Некорректный ответ OpenRouter: ${message}`)
   }
 }
 
@@ -1133,23 +1036,28 @@ async function requestOpenRouterAnalysis(input: AnalysisInput) {
     throw new Error('OPENROUTER_API_KEY не задан в env сервера')
   }
 
-  const models = Array.from(new Set([config.openRouterModel, ...config.openRouterFallbackModels]))
+  const automaticFallback = !config.openRouterFallbackModels.length && config.openRouterModel.endsWith(':free')
+    && new URL(config.openRouterBaseUrl).hostname === 'openrouter.ai' ? ['openrouter/free'] : []
+  const models = Array.from(new Set([config.openRouterModel, ...config.openRouterFallbackModels, ...automaticFallback])).slice(0, 3)
   const attempts: OpenRouterAttempt[] = models.flatMap((model) => [
     { compact: true, model, name: `${model}:compact-json-mode`, responseFormat: true },
     { compact: true, model, name: `${model}:compact-plain`, responseFormat: false },
-    { compact: true, model, name: `${model}:tiny`, responseFormat: true, tiny: true },
   ])
   const errors: string[] = []
+  const deadline = Date.now() + config.openRouterTimeoutMs
 
   for (const attempt of attempts) {
     try {
-      return await requestOpenRouterAttempt(input, attempt)
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) break
+      // Reserve time for fallback providers within a single overall deadline.
+      return await requestOpenRouterAttempt(input, attempt, Math.min(90_000, remaining))
     } catch (error) {
       errors.push(`${attempt.name}: ${error instanceof Error ? error.message : 'неизвестная ошибка'}`)
     }
   }
 
-  return normalizeAnalysis(getLocalAnalysisFallback(input, errors.join(' | ')), input)
+  throw new Error(`ИИ-сервис не вернул пригодный анализ: ${errors.join(' | ')}`)
 }
 
 async function applyAnalysis(analysis: AnalysisResult) {
@@ -1274,6 +1182,7 @@ async function saveStatisticsAiSnapshot(analysisId: string, input: AnalysisInput
 
 export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, userId: string | null = null) {
   const input = await getAnalysisInput()
+  if (!input.reports.length) throw new Error('Нет строк ежедневных отчётов за последние 30 дней. Заполните отчёт для анализа.')
 
   const analysisRow = await db.query<{ id: string }>(
     `
@@ -1362,7 +1271,7 @@ export async function getLatestStatisticsAiAnalysis() {
       repairs: row.repairs,
       risks: row.risks,
       schemaVersion: 'ai-statistics-analysis.v1',
-      status: 'ok',
+      status: row.responsePayload?.status ?? 'ok',
       summary: row.summary,
       telemetry: row.telemetry,
       warnings: row.warnings,

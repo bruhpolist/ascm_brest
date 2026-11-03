@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express'
 import { requireAdmin, requireAuth } from '../../auth.js'
-import { getLatestStatisticsAiAnalysis, runStatisticsAiAnalysis } from './ai-statistics.js'
+import { getLatestStatisticsAiAnalysis } from './ai-statistics.js'
+import { enqueueStatisticsAi, getStatisticsAiStatus } from './ai-jobs.js'
 import { db } from '../../db.js'
 import { broadcastRealtime } from '../../realtime.js'
 import { defaultAnalyticsSettings, normalizeAnalyticsSettings, type AnalyticsModuleSettings } from './config.js'
@@ -74,22 +75,29 @@ const handleGetLatestAiAnalysis: RequestHandler = async (_req, res, next) => {
 
 const handleRunAiAnalysis: RequestHandler = async (req, res) => {
   try {
-    const analysis = await runStatisticsAiAnalysis('manual', req.authUser!.id)
-    broadcastRealtime({ type: 'warnings:changed' })
-    broadcastRealtime({ type: 'statistics-ai-analysis:changed' })
-    res.json(analysis)
+    res.status(202).json(await enqueueStatisticsAi('manual', req.authUser!.id))
   } catch (error) {
     const analysis = error instanceof Error && 'analysis' in error ? (error as Error & { analysis?: unknown }).analysis : null
     broadcastRealtime({ type: 'statistics-ai-analysis:changed' })
-    res.status(502).json({
+    res.status(503).json({
       analysis,
       message: error instanceof Error ? error.message : 'Не удалось выполнить ИИ-анализ',
     })
   }
 }
 
+const handleAiStatus: RequestHandler = async (_req, res, next) => {
+  try {
+    res.json(await getStatisticsAiStatus())
+  } catch (error) {
+    next(error)
+  }
+}
+
 analyticsRouter.get('/ai-analysis/latest', handleGetLatestAiAnalysis)
+analyticsRouter.get('/ai-analysis/status', handleAiStatus)
 analyticsRouter.post('/ai-analysis/run', requireAdmin, handleRunAiAnalysis)
 
 analyticsLegacyRouter.get('/ai-analysis/latest', handleGetLatestAiAnalysis)
+analyticsLegacyRouter.get('/ai-analysis/status', handleAiStatus)
 analyticsLegacyRouter.post('/ai-analysis/run', requireAdmin, handleRunAiAnalysis)

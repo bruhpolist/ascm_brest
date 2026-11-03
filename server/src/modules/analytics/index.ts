@@ -18,6 +18,7 @@ export const analyticsServiceManifest = {
     'daily_report_rows',
     'statistics_ai_analyses',
     'statistics_ai_snapshots',
+    'statistics_ai_jobs',
   ],
 } as const
 
