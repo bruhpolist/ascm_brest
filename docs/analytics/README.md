@@ -1,5 +1,9 @@
 # ExtBel Analytics
 
+Актуальные подробности: [конструктор](../analytics-builder-review-2026-11-03.md),
+[исходное отображение и фоновый ИИ](../analytics-background-ai-2026-11-03.md),
+[памятка разработчику](AI_AGENT.md). Пути к коду ниже указаны от корня репозитория.
+
 ExtBel Analytics - модуль аналитики внутри ExtBel IoT Platform. В текущем проекте он интегрирован с ExtBel Scada, но устроен как отдельный подключаемый модуль: клиентская часть живет в `client/src/modules/analytics`, серверная часть - в `server/src/modules/analytics`.
 
 ## Назначение
@@ -34,6 +38,7 @@ Legacy-страница `/statistics` оставлена как совмести
 type AnalyticsModuleSettings = {
   enabled: boolean
   industry: 'energy' | 'water'
+  layoutMode?: 'classic' | 'custom'
   visibleTabs: StatisticsTabId[]
   pages: Array<{
     id: string
@@ -51,6 +56,12 @@ type AnalyticsModuleSettings = {
 ```
 
 Дашборд получает `visibleTabs` и `pages`, затем `analytics-configured-page.tsx` рендерит блоки по `widgetIds`. `widgetLayouts` хранит ширину и высоту блока в 12-колоночной auto-layout сетке. Новые блоки добавляются через `analyticsWidgets`, выводятся в конструктор через `analytics-constants.ts` и маппятся в `AnalyticsConfiguredPage`.
+
+### Исходное отображение
+
+«Вернуть исходный вид» включает `layoutMode=classic` с оригинальными разделами
+StatisticsDashboard. Пользовательские страницы сохраняются; изменение сборки
+возвращает `custom`. Сброс требуется сохранить, его можно отменить до сохранения.
 
 ### Редактор страниц
 

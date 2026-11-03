@@ -19,6 +19,7 @@ ExtBel IoT Platform is treated as a host platform with separately integrated mod
 - `server/src/modules/analytics/router.ts` owns the `/api/analytics/*` namespace.
 - AI analysis services and the scheduler live inside `server/src/modules/analytics`.
 - `server/src/modules/index.ts` is the single server integration point for registering module routers and starting module workers.
+- AI uses durable PostgreSQL jobs and a three-hour Europe/Minsk schedule; run returns 202 and status is available at `/api/analytics/ai-analysis/status`.
 - AI analysis endpoints are exposed through `/api/analytics/ai-analysis/latest` and `/api/analytics/ai-analysis/run`.
 - The old `/api/statistics/ai-analysis/*` endpoints remain available while clients migrate.
 - `analytics_module_settings` stores module configuration as JSONB. This allows project-specific page and widget layouts without schema churn.
@@ -33,12 +34,12 @@ ExtBel IoT Platform is treated as a host platform with separately integrated mod
 
 ## Developer docs
 
-- `client/src/modules/analytics/readme.md` describes frontend/backend ownership, API, data sources and integration rules.
-- `client/src/modules/analytics/AI_AGENT.md` is a handoff guide for the next AI agent: file map, data models, AI pipeline and safe-change rules.
+- `docs/analytics/README.md` describes frontend/backend ownership, API, data sources and integration rules.
+- `docs/analytics/AI_AGENT.md` is a handoff guide for the next AI agent: file map, data models, AI pipeline and safe-change rules.
 
 ## Next extraction steps
 
 1. Split the legacy `/api/statistics/ai-analysis/*` aliases after clients migrate to `/api/analytics/*`.
-2. Add granular KPI-card widgets so a user can place a single metric instead of the whole summary grid.
+2. Extend the existing atomic KPI/widget registry when a new standalone metric is needed.
 3. Add integration adapters for customer data sources: DB/API, OPC/SCADA gateway, MQTT and batch imports.
-4. Add module-level tests for Analytics settings normalization, widget registry composition and AI-analysis endpoints.
+4. Extend the existing builder and durable AI job tests when contracts change.

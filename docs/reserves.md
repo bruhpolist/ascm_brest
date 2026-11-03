@@ -1,5 +1,10 @@
 # Резервирование
 
+Актуализировано 03.11.2026 для `main`. **Копии нельзя считать полными или
+проверенными для восстановления:** лимит 1000 строк на таблицу, нет общего
+снимка чтения, restore использует pool вместо закреплённого клиента.
+[Полный аудит и подтверждённые ограничения](reserves-audit-2026-11-03.md).
+
 Документ описывает текущую функцию резервного копирования ExtBel Scada / ExtBel Analytics: где находится UI, какие данные попадают в копию, куда сервер сохраняет файлы и как работает применение последнего резерва.
 
 ## Назначение
@@ -59,7 +64,7 @@ server/reserves/
 
 ## Пресеты и категории
 
-Пресеты задаются в `server/src/routes.ts` рядом с `reservePresets`.
+Пресеты задаются в `server/src/routes/legacy-router.ts` рядом с `reservePresets`.
 
 Текущие пресеты:
 
@@ -67,14 +72,14 @@ server/reserves/
 - `operations` - аварии, ремонты, заявки, журналы и уведомления;
 - `analytics` - настройки ExtBel Analytics, ежедневные отчеты, AI-анализ и схемы;
 - `security` - роли, пользователи, политики безопасности, сессии и аудит;
-- `full` - полный набор критичных областей;
+- `full` - предустановленный набор категорий, не полная копия всей БД;
 - `custom` - ручной выбор категорий.
 
 Категории задаются в `reserveCategories`:
 
 - `configuration` - `configuration_data_sections`, `analytics_module_settings`;
 - `assets` - `substations`, `devices`, `geo_data`;
-- `operations` - `alarms`, `alarm_timeline`, `warnings`, `repairs`, `repair_comments`, `service_requests`;
+- `operations` - `alarms`, `alarm_case_state`, `alarm_timeline`, `warnings`, `repairs`, `repair_comments`, `service_requests`;
 - `analytics` - `daily_reports`, `daily_report_rows`, `statistics_ai_analyses`, `statistics_ai_snapshots`;
 - `security` - `roles`, `users`, `user_sessions`, `security_settings`, `auth_ip_blocks`, `auth_failed_attempts`;
 - `audit` - `logs`, `notifications`, `user_notification_settings`, `user_workspace_settings`;
@@ -130,7 +135,7 @@ Swagger находится в `server/src/openapi.ts`.
 - `GET /api/reserves/options` - категории и пресеты;
 - `GET /api/reserves/latest` - статус резервирования и последняя копия;
 - `POST /api/reserves` - создать копию выбранного пресета/категорий;
-- `POST /api/reserves/verify-restore` - проверить, что последняя копия читается и ее манифест соответствует данным;
+- `POST /api/reserves/verify-restore` - проверить читаемость JSON и наличие таблиц из манифеста;
 - `POST /api/reserves/apply-latest` - применить последнюю копию к базе данных.
 
 ## Как работает создание
@@ -138,7 +143,7 @@ Swagger находится в `server/src/openapi.ts`.
 1. Клиент отправляет `presetId`, `categoryIds` и `clientPayload`.
 2. Сервер нормализует выбор. Если выбранные категории совпадают с пресетом, используется папка пресета. Если набор ручной, используется папка `custom-...`.
 3. Сервер читает список таблиц из `information_schema`.
-4. Для каждой выбранной таблицы выполняет `select to_jsonb(t)`.
+4. Для каждой выбранной таблицы выполняет выборку `to_jsonb(t)` с лимитом 1000 строк.
 5. Формирует `database`, `manifest`, metadata и `restoreChecks`.
 6. Создает поддиректорию внутри `reserves`.
 7. Записывает JSON-файл.
@@ -171,7 +176,9 @@ Swagger находится в `server/src/openapi.ts`.
 9. Пишет событие в audit-журнал.
 10. Рассылает realtime-события для обновления UI.
 
-Если восстановление падает, транзакция откатывается.
+Код вызывает rollback при ошибке, но pool-запросы не гарантируют одну транзакцию.
+Восстанавливаемость должна проверяться на отдельной БД; рабочую БД для такой
+проверки не использовать.
 
 ## Ограничения
 
@@ -191,7 +198,7 @@ Swagger находится в `server/src/openapi.ts`.
 4. Проверить, что файл появился в `server/reserves/basic/`.
 5. Проверить, что UI показывает `relativePath`.
 6. Нажать `Проверить восстановление`.
-7. При необходимости нажать `Применить последний резерв` и подтвердить действие.
+7. Применение проверять только на отдельной тестовой БД с последующей сверкой записей и связей.
 
 Технические проверки:
 

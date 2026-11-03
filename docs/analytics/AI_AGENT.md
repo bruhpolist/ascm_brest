@@ -24,7 +24,7 @@ Backend:
 
 Docs/API:
 
-- `client/src/modules/analytics/readme.md` - human-readable module docs.
+- `docs/analytics/README.md` - human-readable module docs.
 - `docs/analytics-module-architecture.md` - общая архитектурная заметка.
 - `server/src/openapi.ts` - Swagger/OpenAPI.
 
@@ -84,6 +84,7 @@ type AnalyticsPageConfig = {
 type AnalyticsModuleSettings = {
   enabled: boolean
   industry: AnalyticsIndustry
+  layoutMode?: 'classic' | 'custom'
   visibleTabs: StatisticsTabId[]
   pages: AnalyticsPageConfig[]
   updatedAt?: string
@@ -188,6 +189,7 @@ POST возвращает 202 сразу; `/ai-analysis/status` и realtime об
 ```text
 GET  /api/analytics/settings
 PUT  /api/analytics/settings
+GET  /api/analytics/ai-analysis/status
 GET  /api/analytics/ai-analysis/latest
 POST /api/analytics/ai-analysis/run
 ```
@@ -211,7 +213,7 @@ POST /api/statistics/ai-analysis/run
 
 Важно: конструктор должен работать с атомарными блоками, а не только с крупными секциями. Если внутри большого блока есть самостоятельная KPI-карточка, график, таблица или список, добавляй отдельный `AnalyticsWidgetId` для этой части, чтобы пользователь мог разместить ее независимо от родительского раздела.
 
-Размеры блоков хранятся в `widgetLayouts`: `width` - span в 12-колоночной сетке, `height` - количество строк auto-layout. Не зашивай размеры только в CSS, иначе сохраненная конфигурация и реальный дашборд начнут расходиться.
+Размеры блоков хранятся в `widgetLayouts`: `width` — span в 12-колоночной сетке, прежний `height` — пресет высоты, `heightPx` — точная высота контента. Не зашивай размеры только в CSS, иначе сохраненная конфигурация и реальный дашборд начнут расходиться.
 
 С 03.11.2026 `height` поддерживает также `'auto'`. Правила размеров вынесены в
 `model/builder-layout.ts`. Общие `AnalyticsWidgetGrid` / `AnalyticsWidgetSurface`
