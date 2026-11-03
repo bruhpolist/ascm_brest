@@ -6,6 +6,7 @@ import type { RepairComment, RepairTask } from '../../model/statistics-data'
 
 type RepairDetailsModalProps = {
   commentTemplate?: string
+  allowAssignedStart?: boolean
   isOpen: boolean
   onClose: () => void
   onCommentAdded: (repairId: string) => void
@@ -44,6 +45,7 @@ function RepairCommentItem({ comment }: { comment: RepairComment }) {
 
 export function RepairDetailsModal({
   commentTemplate = '',
+  allowAssignedStart = false,
   isOpen,
   onClose,
   onCommentAdded,
@@ -154,7 +156,7 @@ export function RepairDetailsModal({
 
         {showStatusActions ? (
           <div className="repair-details-modal__actions">
-            {showTakeToWork && !repair.executorName && repair.status === 'planned' ? (
+            {showTakeToWork && (!repair.executorName || allowAssignedStart) && repair.status === 'planned' ? (
               <button className="repair-details-modal__action-button repair-details-modal__action-button--primary" disabled={isTakingToWork} onClick={handleTakeToWork} type="button">
                 {isTakingToWork ? 'Берём в работу...' : 'В работу'}
               </button>

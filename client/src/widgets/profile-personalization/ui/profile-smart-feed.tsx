@@ -1,200 +1,248 @@
-import { Bell, CircleCheck, MessageSquare, Siren, Wrench, Zap } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bell, MessageSquare, Siren, Wrench } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiFetch, connectRealtime } from '../../../shared/api/http'
+import { CustomSelect } from '../../../shared/ui/custom-select'
 
-type FeedNotification = {
-  alarmId: string | null
-  createdAt: string
+type Notification = {
   id: string
-  message: string
-  notificationType: string
-  priority: string
+  alarmId: string | null
   repairId: string | null
-  status: string
   title: string
+  message: string
+  createdAt: string
+  status: string
+  priority: string
+  notificationType: string
 }
-
-type NotificationsResponse = {
-  items: FeedNotification[]
-  unreadCount: number
-}
-
-const typeLabels: Record<string, string> = {
-  alarm_created: 'Новая авария',
-  alarm_priority_changed: 'Приоритет аварии',
-  alarm_updated: 'История аварии',
-  audit_device_action: 'Устройство',
-  repair_assigned: 'Ремонт назначен',
-  repair_comment: 'Комментарий',
-  repair_status_changed: 'Статус ремонта',
-  system: 'Система',
-}
-
-function getFeedIcon(type: string) {
-  if (type.startsWith('alarm')) return Siren
-  if (type.startsWith('repair')) return Wrench
-  if (type === 'repair_comment') return MessageSquare
-  if (type === 'audit_device_action') return Zap
-  return Bell
-}
-
-function getPriorityTone(priority: string) {
-  if (priority === 'Критичная') return 'border-[#fecaca] bg-[#fef2f2] text-[#991b1b]'
-  if (priority === 'Высокая') return 'border-[#fde68a] bg-[#fffbeb] text-[#92400e]'
-  if (priority === 'Средняя') return 'border-[#bfdbfe] bg-[#eff6ff] text-[#1d4ed8]'
-  return 'border-[#e5e7eb] bg-[#f9fafb] text-[#374151]'
-}
-
-function formatFeedTime(value: string) {
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    month: '2-digit',
-  }).format(new Date(value))
-}
-
+type Response = { items: Notification[]; unreadCount: number }
 export function ProfileSmartFeed() {
-  const [items, setItems] = useState<FeedNotification[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [activeFilter, setActiveFilter] = useState<'all' | 'alarms' | 'repairs'>('all')
-  const [isLoading, setLoading] = useState(true)
-  const [readingIds, setReadingIds] = useState<Set<string>>(() => new Set())
-
-  const loadFeed = useCallback(() => {
+  const [data, setData] = useState<Response>({ items: [], unreadCount: 0 })
+  const [type, setType] = useState('all')
+  const [unread, setUnread] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const latestRequest = useRef(0)
+  const load = useCallback(async () => {
     setLoading(true)
-    return apiFetch<NotificationsResponse>('/profile/notifications?limit=30')
-      .then((response) => {
-        setItems(response.items)
-        setUnreadCount(response.unreadCount)
-      })
-      .catch(() => undefined)
-      .finally(() => setLoading(false))
-  }, [])
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void loadFeed()
-    }, 0)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [loadFeed])
-
-  useEffect(() => connectRealtime((event) => {
-    if (event.type === 'notifications:new') {
-      setItems((current) => [event.notification, ...current.filter((item) => item.id !== event.notification.id)].slice(0, 30))
-      setUnreadCount(event.unreadCount)
+    const request = ++latestRequest.current
+    try {
+      const response = await apiFetch<Response>(
+        `/profile/notifications?limit=50&type=${type}&status=${unread ? 'unread' : 'all'}`,
+      )
+      if (request === latestRequest.current) {
+        setData(response)
+        setError('')
+      }
+    } catch (e) {
+      if (request === latestRequest.current)
+        setError(
+          e instanceof Error ? e.message : 'Не удалось загрузить события',
+        )
+    } finally {
+      if (request === latestRequest.current) setLoading(false)
     }
-  }), [])
-
-  const markNotificationRead = useCallback((notification: FeedNotification) => {
-    if (notification.status !== 'unread' || readingIds.has(notification.id)) return
-
-    setReadingIds((currentIds) => new Set(currentIds).add(notification.id))
-    setItems((currentItems) => (
-      currentItems.map((item) => (
-        item.id === notification.id ? { ...item, status: 'read' } : item
-      ))
-    ))
-    setUnreadCount((currentCount) => Math.max(0, currentCount - 1))
-
-    void apiFetch<{ unreadCount: number }>(`/profile/notifications/${notification.id}/read`, { method: 'POST' })
-      .then((response) => setUnreadCount(response.unreadCount))
-      .catch(() => {
-        setItems((currentItems) => (
-          currentItems.map((item) => (
-            item.id === notification.id ? { ...item, status: 'unread' } : item
-          ))
-        ))
-        setUnreadCount((currentCount) => currentCount + 1)
-      })
-      .finally(() => {
-        setReadingIds((currentIds) => {
-          const nextIds = new Set(currentIds)
-          nextIds.delete(notification.id)
-          return nextIds
-        })
-      })
-  }, [readingIds])
-
-  const filteredItems = useMemo(() => items.filter((item) => {
-    if (activeFilter === 'alarms') return item.notificationType.startsWith('alarm')
-    if (activeFilter === 'repairs') return item.notificationType.startsWith('repair')
-    return true
-  }), [activeFilter, items])
-
-  const filterTabs = [
-    { id: 'all', label: 'Все события' },
-    { id: 'alarms', label: 'Аварии' },
-    { id: 'repairs', label: 'Ремонты' },
-  ] as const
-
+  }, [type, unread])
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
+  useEffect(
+    () =>
+      connectRealtime((e) => {
+        if (e.type === 'notifications:new') void load()
+      }),
+    [load],
+  )
+  useEffect(() => {
+    const onFocus = () => {
+      void load()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [load])
+  async function read(id?: string) {
+    if (busy) return
+    setBusy(id ?? 'all')
+    setError('')
+    try {
+      await apiFetch(
+        id
+          ? `/profile/notifications/${encodeURIComponent(id)}/read`
+          : '/profile/notifications/read',
+        { method: 'POST' },
+      )
+      await load()
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : 'Не удалось отметить событие прочитанным',
+      )
+    } finally {
+      setBusy(null)
+    }
+  }
   return (
-    <section className="grid gap-5">
-      <div className="rounded-lg border border-[#e5e7eb] bg-white p-5">
-        <div className="flex items-start justify-between gap-4 max-[720px]:flex-col">
-          <div>
-            <h2 className="m-0 text-[22px] font-semibold text-[#111827]">Умная лента</h2>
-            <p className="m-0 pt-1 text-[14px] leading-5 text-[#6b7280]">Персональная хронология событий, которые относятся к пользователю</p>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-md bg-[#f9fafb] px-3 py-2 text-[13px] text-[#374151]">
-            <CircleCheck size={15} />
-            Непрочитанные: {unreadCount}
-          </div>
+    <section className="pc-section">
+      <header className="pc-list-toolbar">
+        <div>
+          <h2>Лента событий</h2>
+          <p>
+            Непрочитанных во всём аккаунте: {data.unreadCount}. Показаны
+            последние 50 событий выбранного типа.
+          </p>
         </div>
-
-        <div className="mt-5 flex flex-wrap gap-2 border-b border-[#e5e7eb] pb-3">
-          {filterTabs.map((tab) => (
+        <button
+          type="button"
+          className="pc-button"
+          disabled={Boolean(busy) || !data.unreadCount || loading}
+          onClick={() => {
+            void read()
+          }}
+        >
+          {busy === 'all' ? 'Сохраняем…' : 'Прочитать все уведомления'}
+        </button>
+      </header>
+      <div className="pc-section-body">
+        <div className="pc-list-toolbar">
+          <CustomSelect
+            label="Тип событий"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: 'all', label: 'Все события' },
+              { value: 'alarms', label: 'Аварии' },
+              { value: 'repairs', label: 'Ремонты' },
+              { value: 'devices', label: 'Устройства' },
+              { value: 'system', label: 'Системные' },
+            ]}
+          />
+          <label className="pc-inline-check">
+            <input
+              type="checkbox"
+              checked={unread}
+              onChange={(e) => setUnread(e.target.checked)}
+            />
+            Только непрочитанные
+          </label>
+        </div>
+        {error ? (
+          <div className="pc-error" role="alert">
+            {error}
             <button
-              className={`inline-flex h-9 items-center rounded-md border px-3 text-[13px] font-medium ${
-                activeFilter === tab.id ? 'border-[#111827] bg-[#111827] text-white' : 'border-[#d1d5db] bg-white text-[#374151]'
-              }`}
-              key={tab.id}
-              onClick={() => setActiveFilter(tab.id)}
+              className="pc-button"
               type="button"
+              onClick={() => {
+                void load()
+              }}
             >
-              {tab.label}
+              Повторить загрузку
             </button>
-          ))}
-        </div>
-
-        <div className="mt-5 grid gap-3">
-          {isLoading ? <p className="m-0 text-[14px] text-[#6b7280]">Загружаем ленту...</p> : null}
-          {!isLoading && filteredItems.length === 0 ? (
-            <p className="m-0 rounded-md border border-dashed border-[#d1d5db] px-4 py-8 text-center text-[14px] text-[#6b7280]">Событий по выбранному фильтру пока нет</p>
-          ) : null}
-          {filteredItems.map((item) => {
-            const Icon = getFeedIcon(item.notificationType)
-            const isUnread = item.status === 'unread'
-            return (
-              <article
-                className={`relative grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-lg border p-4 transition ${getPriorityTone(item.priority)} ${isUnread ? 'ring-2 ring-[#2563eb]/20 shadow-[0_10px_30px_rgba(37,99,235,0.10)]' : 'opacity-85'}`}
-                key={item.id}
-                onFocus={() => markNotificationRead(item)}
-                onMouseEnter={() => markNotificationRead(item)}
-                tabIndex={0}
-              >
-                {isUnread ? <span className="absolute left-0 top-4 h-8 w-1 rounded-r bg-[#2563eb]" /> : null}
-                <span className="grid h-10 w-10 place-items-center rounded-md bg-white/80">
-                  <Icon size={17} />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-[14px] text-[#111827]">{item.title}</strong>
-                    <span className="rounded-md bg-white/70 px-2 py-0.5 text-[11px] font-semibold">{typeLabels[item.notificationType] ?? 'Событие'}</span>
-                    {isUnread ? <span className="rounded-md bg-[#2563eb] px-2 py-0.5 text-[11px] font-semibold text-white">Новое</span> : null}
-                    <time className="text-[12px] text-[#6b7280]">{formatFeedTime(item.createdAt)}</time>
-                  </div>
-                  <p className="m-0 pt-1 text-[13px] leading-5 text-[#374151]">{item.message}</p>
-                  <div className="mt-2 flex flex-wrap gap-2 text-[12px] text-[#6b7280]">
-                    <span>Приоритет: {item.priority}</span>
-                    {item.alarmId ? <span>Авария: {item.alarmId.slice(0, 8)}</span> : null}
-                    {item.repairId ? <span>Ремонт: {item.repairId.slice(0, 8)}</span> : null}
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+          </div>
+        ) : null}
+        {loading ? (
+          <p className="pc-notice" role="status">
+            Обновляем события…
+          </p>
+        ) : null}
+        {!loading && !error && !data.items.length ? (
+          <div className="pc-empty">
+            <Bell size={24} />
+            <h3>Событий пока нет</h3>
+            <p>
+              {unread
+                ? 'В выбранной категории нет непрочитанных уведомлений.'
+                : 'Новые события появятся здесь автоматически.'}
+            </p>
+          </div>
+        ) : null}
+        <div className="pc-feed">
+          {!loading && !error
+            ? data.items.map((item) => {
+                const Icon =
+                  item.notificationType === 'repair_comment'
+                    ? MessageSquare
+                    : item.notificationType.startsWith('repair')
+                      ? Wrench
+                      : item.notificationType.startsWith('alarm')
+                        ? Siren
+                        : Bell
+                const target = item.alarmId
+                  ? `/alarms?alarmId=${encodeURIComponent(item.alarmId)}`
+                  : item.repairId
+                    ? `/statistics?tab=repairs&repairId=${encodeURIComponent(item.repairId)}`
+                    : null
+                return (
+                  <article
+                    key={item.id}
+                    className={
+                      item.status === 'unread'
+                        ? 'pc-event pc-event-unread'
+                        : 'pc-event'
+                    }
+                  >
+                    <span className="pc-event-icon">
+                      <Icon size={18} />
+                    </span>
+                    <div>
+                      <div className="pc-event-heading">
+                        <h3>{item.title}</h3>
+                        {item.status === 'unread' ? (
+                          <span className="pc-badge pc-badge-blue">
+                            Не прочитано
+                          </span>
+                        ) : null}
+                      </div>
+                      <p>{item.message}</p>
+                      <div className="pc-event-meta">
+                        <time dateTime={item.createdAt}>
+                          {new Intl.DateTimeFormat('ru-RU', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }).format(new Date(item.createdAt))}
+                        </time>
+                        <span
+                          className={
+                            item.priority === 'Критичная'
+                              ? 'pc-badge pc-badge-danger'
+                              : 'pc-badge'
+                          }
+                        >
+                          {item.priority}
+                        </span>
+                      </div>
+                      <div className="pc-actions">
+                        {target ? (
+                          <Link className="pc-text-button" to={target}>
+                            Открыть {item.alarmId ? 'аварию' : 'ремонт'}
+                          </Link>
+                        ) : null}
+                        {item.status === 'unread' ? (
+                          <button
+                            type="button"
+                            className="pc-text-button"
+                            disabled={Boolean(busy)}
+                            onClick={() => {
+                              void read(item.id)
+                            }}
+                          >
+                            {busy === item.id
+                              ? 'Сохраняем…'
+                              : 'Отметить прочитанным'}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </article>
+                )
+              })
+            : null}
         </div>
       </div>
     </section>
