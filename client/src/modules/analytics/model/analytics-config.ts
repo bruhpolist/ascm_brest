@@ -68,6 +68,7 @@ export type AnalyticsPageConfig = {
 }
 
 export type AnalyticsModuleSettings = {
+  layoutMode?: 'classic' | 'custom'
   enabled: boolean
   industry: AnalyticsIndustry
   visibleTabs: StatisticsTabId[]
@@ -79,7 +80,8 @@ export const analyticsWidgets: AnalyticsWidget[] = [
   {
     id: 'summary',
     title: 'Сводные показатели',
-    description: 'Текущая нагрузка, активные фидеры, риск аварии и температура.',
+    description:
+      'Текущая нагрузка, активные фидеры, риск аварии и температура.',
     defaultTab: 'overview',
     availableInConstructor: false,
     defaultLayout: { height: 3, width: 12 },
@@ -129,7 +131,8 @@ export const analyticsWidgets: AnalyticsWidget[] = [
   {
     id: 'feeder-status',
     title: 'Статус оборудования',
-    description: 'Оборудование в норме, предупреждении и критическом состоянии.',
+    description:
+      'Оборудование в норме, предупреждении и критическом состоянии.',
     defaultTab: 'overview',
     defaultLayout: { height: 4, width: 6 },
   },
@@ -347,29 +350,67 @@ export const analyticsIndustryLabels: Record<AnalyticsIndustry, string> = {
   water: 'Водоканал',
 }
 
-export const analyticsPresetSettings: Record<AnalyticsIndustry, AnalyticsModuleSettings> = {
+export const analyticsPresetSettings: Record<
+  AnalyticsIndustry,
+  AnalyticsModuleSettings
+> = {
   energy: {
     enabled: true,
     industry: 'energy',
-    visibleTabs: ['overview', 'load-forecast', 'risks', 'telemetry', 'repairs', 'weather', 'warnings'],
+    visibleTabs: [
+      'overview',
+      'load-forecast',
+      'risks',
+      'telemetry',
+      'repairs',
+      'weather',
+      'warnings',
+    ],
     pages: [
       {
         id: 'energy-dispatch',
         title: 'Диспетчерский обзор',
         tabId: 'overview',
-        widgetIds: ['summary-current-load', 'summary-risk', 'summary-feeders', 'summary-temperature', 'load-forecast', 'substation-load', 'feeder-status', 'warnings'],
+        widgetIds: [
+          'summary-current-load',
+          'summary-risk',
+          'summary-feeders',
+          'summary-temperature',
+          'load-forecast',
+          'substation-load',
+          'feeder-status',
+          'warnings',
+        ],
       },
       {
         id: 'energy-reliability',
         title: 'Надежность и риски',
         tabId: 'risks',
-        widgetIds: ['risk-overall', 'risk-critical-equipment', 'risk-max-failure', 'risk-incidents', 'risk-distribution', 'risk-factors', 'risk-equipment', 'risk-recommendations', 'incident-history'],
+        widgetIds: [
+          'risk-overall',
+          'risk-critical-equipment',
+          'risk-max-failure',
+          'risk-incidents',
+          'risk-distribution',
+          'risk-factors',
+          'risk-equipment',
+          'risk-recommendations',
+          'incident-history',
+        ],
       },
       {
         id: 'energy-telemetry',
         title: 'Телеметрия и метео',
         tabId: 'telemetry',
-        widgetIds: ['telemetry-total-power', 'telemetry-average-current', 'telemetry-feeders', 'telemetry-transformers', 'telemetry-rectifiers', 'telemetry-history', 'weather'],
+        widgetIds: [
+          'telemetry-total-power',
+          'telemetry-average-current',
+          'telemetry-feeders',
+          'telemetry-transformers',
+          'telemetry-rectifiers',
+          'telemetry-history',
+          'weather',
+        ],
       },
     ],
   },
@@ -382,19 +423,43 @@ export const analyticsPresetSettings: Record<AnalyticsIndustry, AnalyticsModuleS
         id: 'water-control',
         title: 'Контроль водоканала',
         tabId: 'overview',
-        widgetIds: ['summary-current-load', 'summary-risk', 'telemetry-total-power', 'telemetry-feeders', 'warnings'],
+        widgetIds: [
+          'summary-current-load',
+          'summary-risk',
+          'telemetry-total-power',
+          'telemetry-feeders',
+          'warnings',
+        ],
       },
       {
         id: 'water-maintenance',
         title: 'Риски и обслуживание',
         tabId: 'risks',
-        widgetIds: ['risk-overall', 'risk-distribution', 'risk-factors', 'repairs-planned', 'repairs-recommendations', 'repairs-list'],
+        widgetIds: [
+          'risk-overall',
+          'risk-distribution',
+          'risk-factors',
+          'repairs-planned',
+          'repairs-recommendations',
+          'repairs-list',
+        ],
       },
     ],
   },
 }
 
 export const defaultAnalyticsSettings = analyticsPresetSettings.energy
+
+// Original StatisticsDashboard sections from a7e6d82^, before page composition.
+export function restoreOriginalAnalyticsLayout(
+  settings: AnalyticsModuleSettings,
+): AnalyticsModuleSettings {
+  return {
+    ...settings,
+    layoutMode: 'classic',
+    visibleTabs: [...analyticsPresetSettings.energy.visibleTabs],
+  }
+}
 
 export function getAnalyticsWidget(id: AnalyticsWidgetId) {
   return analyticsWidgets.find((widget) => widget.id === id)

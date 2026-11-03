@@ -67,6 +67,7 @@ export type AnalyticsPageConfig = {
 }
 
 export type AnalyticsModuleSettings = {
+  layoutMode?: 'classic' | 'custom'
   enabled: boolean
   industry: AnalyticsIndustry
   visibleTabs: StatisticsTabId[]
@@ -233,6 +234,7 @@ export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSetti
 
   return {
     enabled: source.enabled !== false,
+    layoutMode: source.layoutMode === 'classic' ? 'classic' : 'custom',
     industry,
     pages: pages.length ? pages : defaultAnalyticsSettings.pages,
     visibleTabs: Array.from(new Set(visibleTabs.length ? visibleTabs : defaultAnalyticsSettings.visibleTabs)),

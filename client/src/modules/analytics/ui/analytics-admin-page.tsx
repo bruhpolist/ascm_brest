@@ -34,6 +34,7 @@ import {
   analyticsPresetSettings,
   defaultAnalyticsSettings,
   getAnalyticsWidget,
+  restoreOriginalAnalyticsLayout,
   type AnalyticsIndustry,
   type AnalyticsModuleSettings,
   type AnalyticsPageConfig,
@@ -54,6 +55,7 @@ import {
   type StatisticsTabId,
 } from '../widgets/statistics-dashboard/model/statistics-data'
 import { renderAnalyticsConfiguredWidget } from '../widgets/statistics-dashboard/ui/analytics-configured-page'
+import { StatisticsDashboard } from '../widgets/statistics-dashboard/ui/statistics-dashboard'
 import {
   AnalyticsWidgetGrid,
   AnalyticsWidgetSurface,
@@ -225,6 +227,7 @@ export function AnalyticsAdminPage() {
   ) {
     change((current) => ({
       ...current,
+      layoutMode: 'custom',
       pages: current.pages.map((entry) =>
         entry.id === page.id ? update(entry) : entry,
       ),
@@ -566,6 +569,23 @@ export function AnalyticsAdminPage() {
             <p>Страницы и показатели ExtBel Analytics</p>
           </div>
           <div className="ab-save">
+            <button
+              type="button"
+              className="ab-button"
+              disabled={loading || saving || Boolean(loadError)}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Вернуть исходный вид аналитики до конструктора? Данные и сохранённые страницы останутся. Нажмите «Сохранить», чтобы применить.',
+                  )
+                ) {
+                  change(restoreOriginalAnalyticsLayout)
+                  setMode('preview')
+                }
+              }}
+            >
+              Вернуть исходный вид
+            </button>
             <span aria-live="polite">
               {status ||
                 (dirty
@@ -652,20 +672,26 @@ export function AnalyticsAdminPage() {
           ) : mode === 'preview' ? (
             <section className="ab-preview">
               <header className="ab-preview-header">
-                <label>
-                  Страница
-                  <select
-                    value={page.id}
-                    onChange={(event) => selectPage(event.target.value)}
-                  >
-                    {settings.pages.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p>Предпросмотр текущих изменений до сохранения</p>
+                {settings.layoutMode !== 'classic' ? (
+                  <label>
+                    Страница
+                    <select
+                      value={page.id}
+                      onChange={(event) => selectPage(event.target.value)}
+                    >
+                      {settings.pages.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {entry.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <p>
+                  {settings.layoutMode === 'classic'
+                    ? 'Исходные страницы аналитики до конструктора. Примените кнопкой «Сохранить».'
+                    : 'Предпросмотр текущих изменений до сохранения'}
+                </p>
                 <button
                   className="ab-button"
                   type="button"
@@ -674,30 +700,36 @@ export function AnalyticsAdminPage() {
                   Вернуться в конструктор
                 </button>
               </header>
-              <h2>{page.title}</h2>
-              <AnalyticsWidgetGrid>
-                {page.widgetIds.map((id) => (
-                  <div
-                    className="analytics-widget-cell"
-                    key={id}
-                    style={
-                      {
-                        '--widget-width': widgetLayout(
-                          id,
-                          page.widgetLayouts?.[id],
-                        ).width,
-                      } as CSSProperties
-                    }
-                  >
-                    <AnalyticsWidgetSurface
-                      id={id}
-                      layout={page.widgetLayouts?.[id]}
-                    >
-                      {renderAnalyticsConfiguredWidget(id)}
-                    </AnalyticsWidgetSurface>
-                  </div>
-                ))}
-              </AnalyticsWidgetGrid>
+              {settings.layoutMode === 'classic' ? (
+                <StatisticsDashboard visibleTabs={settings.visibleTabs} />
+              ) : (
+                <>
+                  <h2>{page.title}</h2>
+                  <AnalyticsWidgetGrid>
+                    {page.widgetIds.map((id) => (
+                      <div
+                        className="analytics-widget-cell"
+                        key={id}
+                        style={
+                          {
+                            '--widget-width': widgetLayout(
+                              id,
+                              page.widgetLayouts?.[id],
+                            ).width,
+                          } as CSSProperties
+                        }
+                      >
+                        <AnalyticsWidgetSurface
+                          id={id}
+                          layout={page.widgetLayouts?.[id]}
+                        >
+                          {renderAnalyticsConfiguredWidget(id)}
+                        </AnalyticsWidgetSurface>
+                      </div>
+                    ))}
+                  </AnalyticsWidgetGrid>
+                </>
+              )}
             </section>
           ) : (
             <div className="ab-workspace" ref={workspaceRef}>

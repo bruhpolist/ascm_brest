@@ -2,12 +2,43 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalizeAnalyticsSettings } from '../src/modules/analytics/config.ts'
 import {
+  restoreOriginalAnalyticsLayout,
+  defaultAnalyticsSettings,
+} from '../../client/src/modules/analytics/model/analytics-config.ts'
+import {
   moveWidget,
   exactWidgetHeight,
   nearestWidgetWidth,
   widgetHeightPixels,
   widgetLayout,
 } from '../../client/src/modules/analytics/model/builder-layout.ts'
+
+test('reset restores original dashboard branches and retains user pages through API roundtrip', () => {
+  const initial = {
+    ...defaultAnalyticsSettings,
+    industry: 'water',
+    visibleTabs: ['weather'],
+  }
+  const restored = restoreOriginalAnalyticsLayout(initial)
+  assert.equal(restored.layoutMode, 'classic')
+  assert.equal(restored.pages, initial.pages)
+  assert.deepEqual(restored.visibleTabs, [
+    'overview',
+    'load-forecast',
+    'risks',
+    'telemetry',
+    'repairs',
+    'weather',
+    'warnings',
+  ])
+  assert.equal(normalizeAnalyticsSettings(restored).layoutMode, 'classic')
+  assert.equal(
+    normalizeAnalyticsSettings({ ...restored, layoutMode: 'unexpected' })
+      .layoutMode,
+    'custom',
+  )
+  assert.equal(initial.layoutMode, undefined)
+})
 
 test('saved automatic height survives the API normalizer alongside existing numeric layouts', () => {
   const result = normalizeAnalyticsSettings({

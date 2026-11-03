@@ -82,6 +82,10 @@
   font-size: 0.8125rem;
   color: var(--ab-muted);
 }
+.ab-header,
+.ab-save {
+  flex-wrap: wrap;
+}
 .ab-button,
 .ab-icon {
   border: 1px solid var(--ab-control);
