@@ -432,6 +432,21 @@ export const openApiDocument = {
         responses: { 201: json(ref('IdResponse')), 400: json(ref('ErrorResponse')) },
       },
     },
+    '/api/alarms/{id}/case': {
+      get: {
+        tags:['Alarms'],summary:'Состояние, работы и история обработки аварийного сообщения',
+        security:[{cookieAuth:[]}],parameters:[ref('IdPathParameter')],
+        responses:{200:json(ref('AlarmCaseResponse')),400:json(ref('ErrorResponse')),401:json(ref('ErrorResponse')),403:json(ref('ErrorResponse')),404:json(ref('ErrorResponse'))},
+      },
+    },
+    '/api/alarms/{id}/response': {
+      post: {
+        tags:['Alarms'],summary:'Выполнить действие в контексте аварии',
+        description:'Одна транзакция с блокировкой аварии. Требуется approve или close; завершение требует close. Осмотр и ремонт выбирает пользователь. Оценка состояния ручная. Работы не закрывают аварию автоматически.',
+        security:[{cookieAuth:[]}],parameters:[ref('IdPathParameter')],requestBody:json(ref('AlarmResponseAction')),
+        responses:{200:json(ref('AlarmCaseResponse')),400:json(ref('ErrorResponse')),401:json(ref('ErrorResponse')),403:json(ref('ErrorResponse')),404:json(ref('ErrorResponse')),409:json(ref('ErrorResponse'))},
+      },
+    },
     '/api/alarms/{id}/confirm': {
       post: {
         tags: ['Alarms'],
@@ -457,7 +472,9 @@ export const openApiDocument = {
         summary: 'Закрыть аварию',
         security: [{ cookieAuth: [] }],
         parameters: [ref('IdPathParameter')],
-        responses: { 200: json(ref('IdResponse')), 404: json(ref('ErrorResponse')) },
+        description:'Совместимый маршрут завершения с обязательным результатом, основанием и предварительной оценкой состояния; пустой POST больше не закрывает аварию.',
+        requestBody:json(ref('AlarmCloseRequest')),
+        responses: { 200: json(ref('AlarmCaseResponse')),400:json(ref('ErrorResponse')),403:json(ref('ErrorResponse')),404: json(ref('ErrorResponse')),409:json(ref('ErrorResponse')) },
       },
     },
     '/api/system-events': {
@@ -1021,6 +1038,33 @@ export const openApiDocument = {
           updatedAt: { type: 'string', format: 'date-time' },
         },
         required: ['enabled', 'industry', 'visibleTabs', 'pages'],
+      },
+      AlarmCloseRequest: {
+        type:'object',required:['resolution','note'],properties:{
+          resolution:{type:'string',enum:['auto_restored','without_repair','inspection_ok','repaired','expected','invalid_signal']},
+          note:{type:'string',minLength:10,maxLength:4000},openWorkAcknowledged:{type:'boolean',description:'Обязателен true, если связанные работы остаются открытыми'},
+        },
+      },
+      AlarmResponseAction: {
+        type:'object',required:['action'],properties:{
+          action:{type:'string',enum:['accept','assess','observe','inspect','inspection_result','repair','repair_start','repair_complete','comment','close']},
+          note:{type:'string',maxLength:4000,description:'Обязателен, кроме accept; минимум 10 символов (comment: 3)'},
+          conditionStatus:{type:'string',enum:['unknown','active','restored','expected','invalid']},
+          until:{type:'string',format:'date-time'},dueAt:{type:'string',format:'date-time'},executorId:{type:'string',format:'uuid'},
+          outcome:{type:'string',enum:['no_fault','fault_found','uncertain']},inspectionConfirmed:{type:'boolean'},
+          equipment:{type:'string',maxLength:220},substation:{type:'string',maxLength:220},date:{type:'string',format:'date'},
+          startTime:{type:'string',example:'10:00'},endTime:{type:'string',example:'12:00'},impact:{type:'string',maxLength:1000},
+          resolution:{type:'string',enum:['auto_restored','without_repair','inspection_ok','repaired','expected','invalid_signal']},openWorkAcknowledged:{type:'boolean'},
+        },description:'assess: conditionStatus+note; observe: until+note; inspect: executorId+dueAt+note; inspection_result: outcome+inspectionConfirmed=true+note; repair: executorId+equipment+substation+date+startTime+endTime+impact+note; close: resolution+note. Все изменения проверяются сервером.',
+      },
+      AlarmCaseResponse: {
+        type:'object',required:['alarm','history','inspection','repair','assignees','permissions'],properties:{
+          alarm:{type:'object',properties:{id:{type:'string',format:'uuid'},title:{type:'string'},status:{type:'string'},conditionStatus:{type:'string',enum:['unknown','active','restored','expected','invalid']},assessmentNote:{type:'string',nullable:true},assessedAt:{type:'string',format:'date-time',nullable:true},resolution:{type:'string',nullable:true},resolutionNote:{type:'string',nullable:true},ownerName:{type:'string',nullable:true},observationUntil:{type:'string',format:'date-time',nullable:true}},additionalProperties:true},
+          history:{type:'array',items:{type:'object',properties:{id:{type:'string'},action:{type:'string'},title:{type:'string'},description:{type:'string'},actorName:{type:'string'},occurredAt:{type:'string',format:'date-time'},details:{type:'object'}}}},
+          inspection:{type:'object',nullable:true,additionalProperties:true},repair:{type:'object',nullable:true,additionalProperties:true},
+          assignees:{type:'array',items:{type:'object',properties:{id:{type:'string',format:'uuid'},fullName:{type:'string'}}}},
+          permissions:{type:'object',properties:{respond:{type:'boolean'},close:{type:'boolean'}}},
+        },
       },
       AnalyticsAiJobResponse: {
         type: 'object',

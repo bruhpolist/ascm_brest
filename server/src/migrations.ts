@@ -1,6 +1,7 @@
 import { db } from './db.js'
 import { schemaSql, seedSql } from './schema.js'
 import { statisticsAiJobsSql } from './modules/analytics/ai-jobs.js'
+import { alarmCaseSql } from './modules/alarms/case-schema.js'
 
 type Migration = {
   id: string
@@ -23,6 +24,11 @@ const migrations: Migration[] = [
     id: '0011_statistics_ai_jobs',
     description: 'Durable background statistics AI jobs',
     sql: statisticsAiJobsSql,
+  },
+  {
+    id: '0012_alarm_case_workflow',
+    description: 'Alarm response, manual assessment and resolution evidence',
+    sql: alarmCaseSql,
   },
 ]
 

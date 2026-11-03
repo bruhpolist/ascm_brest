@@ -18,6 +18,7 @@ import {
 } from '../auth.js'
 import { db } from '../db.js'
 import { broadcastRealtime, broadcastRealtimeToUser } from '../realtime.js'
+import { AlarmCaseError, getAlarmCase, respondToAlarm } from '../modules/alarms/case-service.js'
 
 export const legacyApiRouter = Router()
 
@@ -41,7 +42,7 @@ const reserveCategories = [
     description: 'Аварии, предупреждения, ремонты, заявки и история обработки.',
     id: 'operations',
     label: 'Эксплуатационные события',
-    tables: ['alarms', 'alarm_timeline', 'warnings', 'repairs', 'repair_comments', 'service_requests'],
+    tables: ['alarms', 'alarm_case_state', 'alarm_timeline', 'warnings', 'repairs', 'repair_comments', 'service_requests'],
   },
   {
     description: 'Ежедневные отчеты, строки отчетности, ИИ-анализ и аналитические снимки.',
@@ -116,6 +117,7 @@ const reservePresets: Array<{
 ]
 
 const reserveDeleteOrder = [
+  'alarm_case_state',
   'notifications',
   'user_sessions',
   'auth_ip_blocks',
@@ -159,6 +161,7 @@ const reserveInsertOrder = [
   'warnings',
   'alarms',
   'service_requests',
+  'alarm_case_state',
   'repairs',
   'alarm_timeline',
   'repair_comments',
@@ -4805,6 +4808,16 @@ legacyApiRouter.post('/alarms/mock-signal', requirePermission('Аварии', 'a
   }
 })
 
+legacyApiRouter.get('/alarms/:id/case', requirePermission('Аварии','view'), async(req,res,next)=>{
+  try {res.json(await getAlarmCase(String(req.params.id),req.authUser!))}
+  catch(error){if(error instanceof AlarmCaseError){res.status(error.status).json({message:error.message});return}next(error)}
+})
+
+legacyApiRouter.post('/alarms/:id/response', requirePermission('Аварии','view'), async(req,res,next)=>{
+  try {res.json(await respondToAlarm(String(req.params.id),req.body??{},req.authUser!))}
+  catch(error){if(error instanceof AlarmCaseError){res.status(error.status).json({message:error.message});return}next(error)}
+})
+
 legacyApiRouter.post('/alarms/:id/confirm', requirePermission('Аварии', 'approve'), async (req, res, next) => {
   try {
     const alarm = await db.query<{ id: string; priority: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая'; status: string }>(
@@ -4973,73 +4986,10 @@ legacyApiRouter.patch('/alarms/:id/priority', requirePermission('Аварии', 
 
 legacyApiRouter.post('/alarms/:id/close', requirePermission('Аварии', 'close'), async (req, res, next) => {
   try {
-    const alarm = await db.query<{ id: string; priority: 'Критичная' | 'Высокая' | 'Средняя' | 'Низкая' }>(
-      `
-        update alarms
-        set title = 'АВАРИЯ ЗАКРЫТА',
-            accent = 'green',
-            status = 'Закрыта',
-            acknowledgement = null,
-            closed_at = coalesce(closed_at, now()),
-            updated_at = now()
-        where id = $1
-        returning id, priority
-      `,
-      [req.params.id],
-    )
-
-    if (!alarm.rows[0]) {
-      res.status(404).json({ message: 'Авария не найдена' })
-      return
-    }
-
-    await db.query(
-      `
-        insert into alarm_timeline (
-          alarm_id,
-          external_key,
-          action,
-          title,
-          description,
-          actor_user_id,
-          actor_name,
-          actor_role,
-          occurred_at
-        )
-        values (
-          $1::uuid,
-          ($1::uuid)::text || '-closed',
-          'closed',
-          'Закрыта пользователем',
-          'Пользователь закрыл аварию после обработки.',
-          $2,
-          $3,
-          $4,
-          now()
-        )
-        on conflict (external_key) do nothing
-      `,
-      [req.params.id, req.authUser!.id, formatShortName(req.authUser!.fullName), req.authUser!.position],
-    )
-
-    await db.query(
-      `
-        insert into logs (user_id, actor_login, entity_type, entity_id, action, message, object_name, ip_address, status, severity, scope, created_at)
-        values ($1, $2, 'alarm', $3::uuid, 'Закрытие аварии', 'Авария закрыта', 'Авария', $4, 'success', 'info', 'audit', now())
-      `,
-      [req.authUser!.id, req.authUser!.email, req.params.id, getClientIp(req)],
-    )
-    await createConfiguredNotifications({
-      alarmId: String(req.params.id),
-      message: 'Авария закрыта после обработки.',
-      priority: alarm.rows[0].priority,
-      title: 'Авария закрыта',
-      type: 'alarm_updated',
-    })
-
-    broadcastAlarmDataChanged()
-    res.json({ id: alarm.rows[0].id })
-  } catch (error) {
+    const result=await respondToAlarm(String(req.params.id), {...req.body,action:'close'},req.authUser!)
+    res.json(result)
+  } catch(error) {
+    if(error instanceof AlarmCaseError){res.status(error.status).json({message:error.message});return}
     next(error)
   }
 })
