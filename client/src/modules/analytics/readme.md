@@ -42,7 +42,8 @@ type AnalyticsModuleSettings = {
     widgetIds: AnalyticsWidgetId[]
     widgetLayouts?: Partial<Record<AnalyticsWidgetId, {
       width?: 3 | 4 | 6 | 8 | 12
-      height?: 2 | 3 | 4 | 5 | 6 | 8
+      height?: 2 | 3 | 4 | 5 | 6 | 8 | 'auto'
+      heightPx?: number
     }>>
   }>
   updatedAt?: string
@@ -50,6 +51,45 @@ type AnalyticsModuleSettings = {
 ```
 
 Дашборд получает `visibleTabs` и `pages`, затем `analytics-configured-page.tsx` рендерит блоки по `widgetIds`. `widgetLayouts` хранит ширину и высоту блока в 12-колоночной auto-layout сетке. Новые блоки добавляются через `analyticsWidgets`, выводятся в конструктор через `analytics-constants.ts` и маппятся в `AnalyticsConfiguredPage`.
+
+### Редактор страниц
+
+Настройки разделены на три режима: «Настройки», «Конструктор» и «Предпросмотр».
+В конструкторе одна выбранная страница, ограниченная высотой окна панель
+«Страницы / Каталог / Блок» и независимо прокручиваемый холст. Каталог имеет
+поиск и категории; добавленные блоки помечены. Поддержаны копирование страниц,
+перестановка блоков перетаскиванием или кнопками, отмена/повтор последних 40
+изменений и явное сохранение. Загрузка с ошибкой не разрешает редактировать
+пресет поверх неизвестной серверной конфигурации.
+
+`ui/analytics-widget-grid.tsx` используется редактором, предпросмотром и
+опубликованной страницей. Обычные строки CSS Grid следуют порядку блоков;
+новая строка начинается слева, без обратного заполнения свободных мест.
+У составных секций нет `height: 100%` на каждом потомке.
+Графики получают оставшуюся высоту через flex; большие списки при заданной
+высоте прокручиваются. Режим `height: 'auto'` раскрывает всё содержимое.
+Числовые размеры остаются совместимыми с прежними настройками: высота контента
+равна `height * 88 + (height - 1) * 16` px. Новые растягивания сохраняют точный
+`heightPx` (80–5000 px), имеющий приоритет над прежним `height`, без округления
+к набору пресетов. Размеры меняются за край либо через подписанные поля;
+Escape отменяет текущее растягивание. Новые форматы `auto` и `heightPx`
+сохраняется в прежнем JSONB, миграция БД не требуется.
+
+Основные файлы: `model/builder-layout.ts`, `ui/analytics-admin-page.tsx`,
+`ui/analytics-widget-grid.tsx`, `ui/analytics-builder.css`. Проверка контракта
+и операций: `cd server && node --import tsx --test test/analytics-builder.test.mjs`.
+
+Браузерный регрессионный сценарий — `client/test/analytics-builder.browser.mjs`.
+При запущенном `vite preview --host 127.0.0.1 --port 4178` и доступном Playwright:
+
+```sh
+node --import ./server/node_modules/tsx/dist/loader.mjs client/test/analytics-builder.browser.mjs
+```
+
+`PLAYWRIGHT_MODULE` позволяет указать путь к установленному `playwright-core`,
+`BROWSER_EXECUTABLE` — путь к Chromium, `TEST_ORIGIN` — адрес preview,
+`REVIEW_OUTPUT` — папку снимков. Сценарий перехватывает API и WebSocket,
+работает на тестовых данных и не записывает настройки в рабочую БД.
 
 ## Backend
 
