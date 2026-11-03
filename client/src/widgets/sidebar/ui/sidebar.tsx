@@ -61,9 +61,12 @@ export function Sidebar() {
   const hasActiveAdditionalRoute = additionalRoutes.some((route) => location.pathname === route.path)
   const [isAdditionalGroupOpen, setAdditionalGroupOpen] = useState(hasActiveAdditionalRoute)
   const [isAdminGroupOpen, setAdminGroupOpen] = useState(hasActiveAdminRoute)
+  const [isMobileOpen, setMobileOpen] = useState(false)
 
   return (
-    <aside className="sidebar">
+    <aside className={isMobileOpen ? 'sidebar sidebar--mobile-open' : 'sidebar'} onClick={(event) => {
+      if ((event.target as HTMLElement).closest('a')) setMobileOpen(false)
+    }}>
       <div className="sidebar__brand">
         <div className="sidebar__brand-mark">
           <ScadaIcon />
@@ -72,9 +75,12 @@ export function Sidebar() {
           <strong>SCADA</strong>
           <span>Мониторинг</span>
         </div>
+        <button className="sidebar__mobile-toggle" type="button" aria-controls="app-navigation" aria-expanded={isMobileOpen} onClick={() => setMobileOpen(current => !current)}>
+          Меню <ChevronDown size={16} aria-hidden="true" />
+        </button>
       </div>
 
-      <nav className="sidebar__nav" aria-label="Основная навигация">
+      <nav id="app-navigation" className="sidebar__nav" aria-label="Основная навигация">
         {regularRoutes.map((item) => (
           <RouteLink item={item} key={item.path} />
         ))}

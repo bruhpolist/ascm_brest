@@ -717,6 +717,10 @@ a {
   background: var(--sidebar);
 }
 
+.sidebar__mobile-toggle {
+  display: none;
+}
+
 .sidebar__brand {
   display: flex;
   align-items: center;
@@ -12723,6 +12727,25 @@ a {
 
   .sidebar {
     min-height: auto;
+    height: auto;
+    position: static;
+  }
+
+  .sidebar__mobile-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 12px;
+    margin-inline-start: auto;
+    border: 1px solid #cdd6e2;
+    border-radius: 6px;
+    background: white;
+    color: #374151;
+  }
+
+  .sidebar:not(.sidebar--mobile-open) .sidebar__nav {
+    display: none;
   }
 
   .sidebar__nav {
