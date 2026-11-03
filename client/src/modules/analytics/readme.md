@@ -98,8 +98,9 @@ node --import ./server/node_modules/tsx/dist/loader.mjs client/test/analytics-bu
 - `index.ts` - главный backend entrypoint модуля: manifest, регистрация роутов и запуск воркеров.
 - `router.ts` - HTTP API `/api/analytics/*` и legacy alias `/api/statistics/*`.
 - `config.ts` - серверные типы настроек и нормализация входной конфигурации.
-- `ai-statistics.ts` - сбор данных, вызов OpenRouter, fallback-анализ, сохранение snapshot.
-- `ai-scheduler.ts` - ежедневный запуск ИИ-анализа в 20:00 Europe/Minsk.
+- `ai-statistics.ts` - сбор отчётных данных, вызов OpenRouter, проверка ответа и сохранение snapshot. Ошибка провайдера больше не подменяется локальным ИИ-отчётом.
+- `ai-jobs.ts` - очередь PostgreSQL, блокировка между воркерами, восстановление прерванных заданий.
+- `ai-scheduler.ts` - фоновый запуск каждые 3 часа: 00/03/06/09/12/15/18/21 Europe/Minsk.
 
 Хост подключает модуль через `server/src/modules/index.ts`:
 
@@ -117,7 +118,8 @@ startAnalyticsServiceWorkers()
 - `GET /api/analytics/settings` - получить сохраненную конфигурацию модуля.
 - `PUT /api/analytics/settings` - сохранить конфигурацию, требуется администратор.
 - `GET /api/analytics/ai-analysis/latest` - получить последний AI snapshot.
-- `POST /api/analytics/ai-analysis/run` - запустить AI-анализ вручную, требуется администратор.
+- `POST /api/analytics/ai-analysis/run` - поставить ручное задание, ответ 202 `{job}`, требуется администратор. Пока задание активно, возвращает его; после завершения создаёт новое.
+- `GET /api/analytics/ai-analysis/status` - последнее задание, доступность настройки провайдера и расписание.
 
 Legacy endpoints:
 

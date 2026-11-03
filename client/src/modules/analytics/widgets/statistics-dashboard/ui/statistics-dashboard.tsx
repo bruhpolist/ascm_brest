@@ -3,9 +3,18 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../../../features/auth/model/use-auth'
 import { connectRealtime } from '../../../../../shared/api/http'
-import { getLatestAiAnalysis, runAiAnalysis } from '../api/ai-analysis'
+import {
+  getAiStatus,
+  getLatestAiAnalysis,
+  runAiAnalysis,
+  type AiStatus,
+} from '../api/ai-analysis'
 import type { AnalyticsPageConfig } from '../../../model/analytics-config'
-import type { AiAnalysisRecord, AiStatisticsAnalysis, StatisticsTabId } from '../model/statistics-data'
+import type {
+  AiAnalysisRecord,
+  AiStatisticsAnalysis,
+  StatisticsTabId,
+} from '../model/statistics-data'
 import { statisticsTabs } from '../model/statistics-data'
 import { exportStatisticsOverview } from '../lib/statistics-export'
 import { AnalyticsConfiguredPage } from './analytics-configured-page'
@@ -23,39 +32,82 @@ type StatisticsDashboardProps = {
   visibleTabs?: StatisticsTabId[]
 }
 
-export function StatisticsDashboard({ pages, visibleTabs }: StatisticsDashboardProps) {
+export function StatisticsDashboard({
+  pages,
+  visibleTabs,
+}: StatisticsDashboardProps) {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const availableTabs = visibleTabs?.length
     ? statisticsTabs.filter((tab) => visibleTabs.includes(tab.id))
     : statisticsTabs
   const fallbackTab = availableTabs[0]?.id ?? 'overview'
-  const activeTab = availableTabs.some((tab) => tab.id === searchParams.get('tab'))
-    ? searchParams.get('tab') as StatisticsTabId
+  const activeTab = availableTabs.some(
+    (tab) => tab.id === searchParams.get('tab'),
+  )
+    ? (searchParams.get('tab') as StatisticsTabId)
     : fallbackTab
-  const [analysisRecord, setAnalysisRecord] = useState<AiAnalysisRecord | null>(null)
+  const [analysisRecord, setAnalysisRecord] = useState<AiAnalysisRecord | null>(
+    null,
+  )
   const [analysisError, setAnalysisError] = useState('')
-  const [isAnalyzing, setAnalyzing] = useState(false)
-  const currentTab = availableTabs.find((tab) => tab.id === activeTab) ?? availableTabs[0] ?? statisticsTabs[0]
+  const [isSubmitting, setSubmitting] = useState(false)
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null)
+  const isAnalyzing =
+    isSubmitting ||
+    aiStatus?.job?.status === 'queued' ||
+    aiStatus?.job?.status === 'running'
+  const currentTab =
+    availableTabs.find((tab) => tab.id === activeTab) ??
+    availableTabs[0] ??
+    statisticsTabs[0]
   const configuredPage = pages?.find((page) => page.tabId === activeTab)
-  const analysis = analysisRecord?.status === 'completed' ? analysisRecord.responsePayload : null
+  const analysis =
+    analysisRecord?.status === 'completed'
+      ? analysisRecord.responsePayload
+      : null
   const isAdmin = user?.position === 'Администратор'
 
   const loadLatestAnalysis = useCallback(() => {
-    return getLatestAiAnalysis()
-      .then(setAnalysisRecord)
-      .catch(() => undefined)
-  }, [])
+    return Promise.allSettled([
+      getLatestAiAnalysis().then((record) => setAnalysisRecord(record)),
+      getAiStatus().then((status) => setAiStatus(status)),
+    ])
+  }, [setAnalysisRecord, setAiStatus])
 
   useEffect(() => {
     void loadLatestAnalysis()
   }, [loadLatestAnalysis])
 
-  useEffect(() => connectRealtime((event) => {
-    if (event.type === 'statistics-ai-analysis:changed') {
-      void loadLatestAnalysis()
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => {
+        void getAiStatus()
+          .then((status) => setAiStatus(status))
+          .catch(() => undefined)
+      },
+      isAnalyzing ? 5_000 : 30_000,
+    )
+    return () => window.clearInterval(timer)
+  }, [isAnalyzing])
+
+  useEffect(() => {
+    if (aiStatus?.job?.status === 'completed') {
+      void getLatestAiAnalysis()
+        .then((record) => setAnalysisRecord(record))
+        .catch(() => undefined)
     }
-  }), [loadLatestAnalysis])
+  }, [aiStatus?.job?.id, aiStatus?.job?.status])
+
+  useEffect(
+    () =>
+      connectRealtime((event) => {
+        if (event.type === 'statistics-ai-analysis:changed') {
+          void loadLatestAnalysis()
+        }
+      }),
+    [loadLatestAnalysis],
+  )
 
   function handleTabChange(tabId: StatisticsTabId) {
     setSearchParams((currentParams) => {
@@ -68,16 +120,33 @@ export function StatisticsDashboard({ pages, visibleTabs }: StatisticsDashboardP
 
   async function handleRunAnalysis() {
     setAnalysisError('')
-    setAnalyzing(true)
+    setSubmitting(true)
 
     try {
-      const nextAnalysis = await runAiAnalysis()
-      setAnalysisRecord(nextAnalysis)
+      const { job } = await runAiAnalysis()
+      setAiStatus((current) =>
+        current
+          ? { ...current, job }
+          : {
+              job,
+              configured: true,
+              schedule: {
+                enabled: false,
+                nextRunAt: '',
+                timezone: 'Europe/Minsk',
+                hours: [],
+              },
+            },
+      )
     } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : 'Не удалось выполнить ИИ-анализ')
+      setAnalysisError(
+        error instanceof Error
+          ? error.message
+          : 'Не удалось выполнить ИИ-анализ',
+      )
       void loadLatestAnalysis()
     } finally {
-      setAnalyzing(false)
+      setSubmitting(false)
     }
   }
 
@@ -87,13 +156,31 @@ export function StatisticsDashboard({ pages, visibleTabs }: StatisticsDashboardP
 
   const overviewActions = (
     <>
-      <button className="statistics-button statistics-button--secondary" onClick={handleExport} type="button">
+      <button
+        className="statistics-button statistics-button--secondary"
+        onClick={handleExport}
+        type="button"
+      >
         <Download aria-hidden="true" size={16} strokeWidth={2} />
         <span>Экспорт CSV</span>
       </button>
       {isAdmin ? (
-        <button className="statistics-button statistics-button--primary" disabled={isAnalyzing} onClick={handleRunAnalysis} type="button">
-          {isAnalyzing ? <RotateCw aria-hidden="true" className="statistics-ai-spin" size={16} strokeWidth={2} /> : <Brain aria-hidden="true" size={16} strokeWidth={2} />}
+        <button
+          className="statistics-button statistics-button--primary"
+          disabled={isAnalyzing}
+          onClick={handleRunAnalysis}
+          type="button"
+        >
+          {isAnalyzing ? (
+            <RotateCw
+              aria-hidden="true"
+              className="statistics-ai-spin"
+              size={16}
+              strokeWidth={2}
+            />
+          ) : (
+            <Brain aria-hidden="true" size={16} strokeWidth={2} />
+          )}
           <span>{isAnalyzing ? 'Анализ...' : 'Анализировать'}</span>
         </button>
       ) : null}
@@ -103,17 +190,51 @@ export function StatisticsDashboard({ pages, visibleTabs }: StatisticsDashboardP
   return (
     <div className="statistics-dashboard">
       {isAnalyzing ? (
-        <div className="statistics-ai-overlay" role="status">
-          <div className="statistics-ai-overlay__panel">
-            <RotateCw aria-hidden="true" className="statistics-ai-spin" size={28} strokeWidth={2} />
-            <strong>Выполняем ИИ-анализ статистики</strong>
-            <span>Загружаем ежедневные отчеты за последние 30 дней и ждем ответ OpenRouter.</span>
-          </div>
+        <div className="statistics-ai-background-status" role="status">
+          <RotateCw
+            aria-hidden="true"
+            className="statistics-ai-spin"
+            size={18}
+            strokeWidth={2}
+          />
+          <strong>Выполняем ИИ-анализ статистики</strong>
+          <span>
+            Можно продолжать работу. Готовый отчёт появится автоматически.
+          </span>
         </div>
       ) : null}
 
-      <StatisticsTabs activeTab={activeTab} onTabChange={handleTabChange} tabs={availableTabs} />
-      {analysisError ? <p className="statistics-ai-error">{analysisError}</p> : null}
+      <StatisticsTabs
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        tabs={availableTabs}
+      />
+      {aiStatus?.configured && aiStatus.schedule.enabled ? (
+        <p className="statistics-description">
+          Анализ по расписанию: 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00,
+          21:00 · Минск.
+        </p>
+      ) : null}
+      {aiStatus && !aiStatus.configured ? (
+        <p className="statistics-ai-error">
+          ИИ-анализ не настроен: задайте OPENROUTER_API_KEY на сервере.
+        </p>
+      ) : null}
+      {aiStatus?.job?.status === 'failed' ? (
+        <p className="statistics-ai-error" role="alert">
+          Последний анализ не выполнен: {aiStatus.job.errorMessage}. Можно
+          запустить повторно.
+        </p>
+      ) : null}
+      {analysisError ? (
+        <p className="statistics-ai-error">{analysisError}</p>
+      ) : null}
+      {analysis?.status === 'fallback' ? (
+        <p className="statistics-ai-error">
+          Сохранённый отчёт рассчитан локальными правилами и не является ответом
+          ИИ. Запустите новый анализ.
+        </p>
+      ) : null}
 
       {configuredPage ? (
         <AnalyticsConfiguredPage
@@ -151,9 +272,15 @@ export function StatisticsDashboard({ pages, visibleTabs }: StatisticsDashboardP
       ) : activeTab === 'warnings' ? (
         <WarningsTab key={activeTab} />
       ) : (
-        <section className="statistics-tab-placeholder motion-section" key={activeTab}>
+        <section
+          className="statistics-tab-placeholder motion-section"
+          key={activeTab}
+        >
           <h1>{currentTab.label}</h1>
-          <p>Раздел будет отображаться здесь после подключения соответствующей аналитики.</p>
+          <p>
+            Раздел будет отображаться здесь после подключения соответствующей
+            аналитики.
+          </p>
         </section>
       )}
     </div>

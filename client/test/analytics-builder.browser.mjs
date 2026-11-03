@@ -17,6 +17,8 @@ page.on('pageerror', (error) => {
   console.log('PAGE ERROR', error.message)
 })
 let saved
+let aiJob = null
+let aiRuns = 0
 await page.route('**/api/**', async (route) => {
   const url = route.request().url()
   if (!new URL(url).pathname.startsWith('/api/')) return route.continue()
@@ -31,7 +33,22 @@ await page.route('**/api/**', async (route) => {
         position: 'Администратор',
       },
     }
-  else if (url.includes('analytics/settings')) {
+  else if (url.includes('/ai-analysis/latest')) body = null
+  else if (url.includes('/ai-analysis/status'))
+    body = {
+      configured: true,
+      job: aiJob,
+      schedule: {
+        enabled: true,
+        timezone: 'Europe/Minsk',
+        hours: [0, 3, 6, 9, 12, 15, 18, 21],
+        nextRunAt: '2026-11-04T00:00:00Z',
+      },
+    }
+  else if (url.includes('/ai-analysis/run')) {
+    aiJob = { id: String(++aiRuns), status: 'queued' }
+    body = { job: aiJob }
+  } else if (url.includes('analytics/settings')) {
     if (route.request().method() === 'PUT')
       saved = route.request().postDataJSON()
     body = saved ?? {
@@ -383,6 +400,43 @@ console.log({
   appendedAtLeadingEdge: true,
 })
 await page.screenshot({ path: `${out}/exact-height-alignment.png` })
+const customPages = JSON.stringify(saved.pages)
+await page
+  .getByRole('button', { name: 'Вернуть исходный вид', exact: true })
+  .click()
+await page
+  .getByText('Исходные страницы аналитики до конструктора.', { exact: false })
+  .waitFor()
+await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+await page.getByText('Изменения сохранены', { exact: true }).waitFor()
+assert.equal(saved.layoutMode, 'classic')
+assert.equal(JSON.stringify(saved.pages), customPages)
+await page.goto(`${origin}/#/analytics`)
+await page.getByRole('button', { name: 'Анализировать', exact: true }).click()
+await page.getByText('Можно продолжать работу.', { exact: false }).waitFor()
+assert.equal(await page.locator('.statistics-ai-overlay').count(), 0)
+await page.getByRole('button', { name: 'Риски и аварии', exact: true }).click()
+assert.equal(
+  await page.getByText('Можно продолжать работу.', { exact: false }).count(),
+  1,
+)
+aiJob = { ...aiJob, status: 'completed' }
+await page.reload()
+await page.getByRole('button', { name: 'Обзор', exact: true }).click()
+await page.getByRole('button', { name: 'Анализировать', exact: true }).click()
+await page.getByText('Можно продолжать работу.', { exact: false }).waitFor()
+assert.equal(
+  aiRuns,
+  2,
+  'Manual analysis must submit a fresh job after completion',
+)
+assert.deepEqual(errors, [])
+console.log({
+  restoreOriginalLayout: 'passed',
+  preservedCustomPages: true,
+  nonblockingAi: 'passed',
+  aiRuns,
+})
 writeFileSync(
   `${out}/result.json`,
   JSON.stringify(

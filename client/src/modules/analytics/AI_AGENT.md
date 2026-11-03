@@ -166,12 +166,22 @@ statistics_ai_snapshots(
 1. Собирает контекст из daily reports, active warnings, repairs, thresholds and forecast baseline.
 2. Компактно упаковывает input для OpenRouter.
 3. Требует JSON-ответ по схеме `ai-statistics-analysis.v1`.
-4. Если модель вернула reasoning/plain text/битый JSON, запускает fallback-анализ.
+4. При некорректном или обрезанном ответе пробует следующий формат/провайдера в общем лимите времени. После исчерпания попыток фиксирует ошибку, а не выдумывает ИИ-отчёт.
 5. Нормализует результат: фильтрует водоканал/посторонние сущности, оставляет тяговые подстанции `ТП №1..ТП №8`.
 6. Upsert/resolve предупреждений в `warnings`.
 7. Сохраняет запуск в `statistics_ai_analyses` и snapshot в `statistics_ai_snapshots`.
 
-Важно: OpenRouter может вернуть reasoning вместо JSON. В `ai-statistics.ts` уже есть защита `extractJson`, compact/tiny attempts и fallback-модели.
+Важно: reasoning отключён, бюджет ответа 16000 токенов. В контексте все приборы последнего отчёта (`latestDevices`), дневные агрегаты и отклонения истории за 30 дней. JSON требует основных частей диагностики. Основная модель совпадает со stand; для бесплатной модели без явно заданных fallback добавляется `openrouter/free`.
+
+С 03.11.2026 запуск идёт через `statistics_ai_jobs`, миграция `0011_statistics_ai_jobs`.
+POST возвращает 202 сразу; `/ai-analysis/status` и realtime обновляют UI без overlay.
+Одна активная задача, session advisory lock на всё выполнение, до трёх попыток восстановления после рестарта.
+Расписание 00/03/06/09/12/15/18/21 Europe/Minsk, пропущенный текущий слот догоняется при запуске сервера, старые слоты не накапливаются.
+`ANALYTICS_AI_SCHEDULE_ENABLED=false` отключает расписание, ручной запуск остаётся.
+Сохраняемые состояния задания: queued/running/completed/failed. Не сортировать id::text по текстовому alias: order by statistics_ai_jobs.id.
+Детали и ограничения: `docs/analytics-background-ai-2026-11-03.md`.
+
+Сброс интерфейса: `layoutMode=classic` включает реальные исходные ветки StatisticsDashboard из `a7e6d82^` без передачи pages. Пользовательские pages сохраняются, изменение страницы в конструкторе снова выбирает custom. Не заменять classic отраслевым пресетом конструктора.
 
 ## API contracts
 
