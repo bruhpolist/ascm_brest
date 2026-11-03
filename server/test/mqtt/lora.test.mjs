@@ -31,7 +31,7 @@ test('real EM300-TH frame exposes measurements without modifying the original en
 
 test('lora pressure and cumulative water volume use confirmed units without changing values', () => {
   const state = buildDeviceState({ topic: 'lora/abc', payload: { devEUI: 'abc', pressure: 208, water: 5.4, position: 1 }, fieldTimes: {}, receivedAt: '2026-10-16T10:00:00Z', retained: false })
-  assert.equal(state.fields.find(field => field.key === 'pressure').unit, 'Па')
+  assert.equal(state.fields.find(field => field.key === 'pressure').unit, 'кПа')
   assert.equal(state.fields.find(field => field.key === 'pressure').value, 208)
   assert.equal(state.fields.find(field => field.key === 'water').unit, 'м³')
   assert.equal(state.fields.find(field => field.key === 'water').value, 5.4)

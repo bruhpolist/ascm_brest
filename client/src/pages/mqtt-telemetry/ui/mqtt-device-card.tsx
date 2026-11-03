@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, Clock3, Cpu } from 'lucide-react'
 import type { DeviceField, DeviceState } from '../api/mqtt'
 import { displayReceivedTime } from '../model/message-view'
+import { displayMetricNumber, displayMetricUnit } from '../model/metric-display'
 
-const formatValue = (value: number | string) => typeof value === 'number'
-  ? value.toLocaleString('ru-RU', { maximumFractionDigits: 3 }) : value
+const formatValue = (value: number | string, key?: string) => typeof value === 'number'
+  ? displayMetricNumber(key ?? '', value).toLocaleString('ru-RU', { maximumFractionDigits: 3 }) : value
 
 function FieldTime({ field }: { field: DeviceField }) {
   return <time dateTime={field.updatedAt} title={`Обновлено: ${displayReceivedTime(field.updatedAt)}`}>
@@ -29,9 +30,9 @@ export function MqttDeviceCard({ device, compact, showDetailsLink = true }: { de
         const alert = field.isCritical || (field.key === 'alarm' && field.value === 'Активен')
         return <div key={field.key} className={`${alert ? 'mqtt-field--critical' : ''} ${!field.chart ? 'mqtt-device-value--status' : ''}`}>
           <dt>{field.label}</dt>
-          <dd>{formatValue(field.value)}{field.unit && <small>{field.unit}</small>}</dd>
+          <dd>{formatValue(field.value, field.key)}{field.unit && <small>{displayMetricUnit(field.key, field.unit)}</small>}</dd>
           <FieldTime field={field} />
-          {field.isCritical && <span className="mqtt-critical-label">Критический порог {field.limits?.criticalDirection === 'below' ? '≤' : '≥'} {formatValue(field.limits?.critical ?? '')}{field.unit && ` ${field.unit}`}</span>}
+          {field.isCritical && <span className="mqtt-critical-label">Критический порог {field.limits?.criticalDirection === 'below' ? '≤' : '≥'} {typeof field.limits?.critical === 'number' ? formatValue(field.limits.critical, field.key) : ''}{field.unit && ` ${displayMetricUnit(field.key, field.unit)}`}</span>}
         </div>
       })}
     </dl>

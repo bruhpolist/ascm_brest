@@ -51,6 +51,6 @@ test('known EM411-RDL distance uses mm without assigning units to other LoRa sou
   assert.equal(metric.key, 'distance')
   assert.equal(describeMetric('distance', 'lora/distance/24e124626f457204').unit, 'мм')
   assert.equal(describeMetric('distance', 'lora/another-device').unit, '')
-  assert.equal(describeMetric('pressure', 'lora/24e124126f474304').unit, 'Па')
+  assert.equal(describeMetric('pressure', 'lora/24e124126f474304').unit, 'кПа')
   assert.equal(describeMetric('water', 'lora/24e124136056531c').unit, 'м³')
 })

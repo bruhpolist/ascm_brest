@@ -1,4 +1,5 @@
 import type { DeviceField, DeviceState } from '../api/mqtt'
+import { displayMetricNumber } from './metric-display'
 
 // Units come from API metric definitions and confirmed device profiles.
 export const schemeSignals = [
@@ -52,6 +53,11 @@ export function formatSchemeValue(signal?: BoundSignal): string {
     if (signal.field.value === 'Выключена') return 'Выключено'
   }
   return typeof signal.field.value === 'number'
-    ? signal.field.value.toLocaleString('ru-RU', { maximumFractionDigits: 3 })
+    ? displayMetricNumber(signal.field.key, signal.field.value).toLocaleString('ru-RU', { maximumFractionDigits: 3 })
     : signal.field.value
+}
+
+export function formatSchemeUnit(signal?: BoundSignal): string {
+  if (!signal) return ''
+  return signal.field.key === 'pressure' ? 'бар' : signal.field.unit
 }

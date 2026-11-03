@@ -31,7 +31,7 @@ export function displayReceivedTime(value: string | null) {
 }
 
 const fieldLabels: Record<string, string> = {
-  temperature: 'Температура, °C', humidity: 'Влажность, %', pressure: 'Давление, Па',
+  temperature: 'Температура, °C', humidity: 'Влажность, %', pressure: 'Давление, кПа',
   water: 'Объём воды, м³', distance: 'Расстояние (единица источника)', voltage: 'Напряжение (единица источника)',
   active_power: 'Активная мощность', power_consumption: 'Потребление энергии', power_factor: 'Коэффициент мощности',
   pulse_conv: 'Преобразованные импульсы', position: 'Положение датчика', radar_signal_rssi: 'Сигнал радара', socket_status: 'Состояние розетки',

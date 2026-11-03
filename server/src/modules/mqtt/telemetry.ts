@@ -47,8 +47,9 @@ export function describeMetric(rawKey: string, topic: string) {
   if (isLoraTopic(topic) && rawKey === 'distance' && topic.split('/').at(-1)?.toLowerCase() === '24e124626f457204') {
     return { key: 'distance', label: 'Расстояние до воды', unit: 'мм', chart: true }
   }
-  // Единицы скалярных показаний стенда подтверждены заказчиком; значения уже в Па и м³.
-  if (isLoraTopic(topic) && rawKey === 'pressure') return { key: 'pressure', label: 'Давление', unit: 'Па', chart: true }
+  // Скалярное показание стенда приходит в кПа. Клиент показывает его в барах,
+  // но в БД и порогах сохраняется исходное значение без пересчёта.
+  if (isLoraTopic(topic) && rawKey === 'pressure') return { key: 'pressure', label: 'Давление', unit: 'кПа', chart: true }
   if (rawKey === 'tvoc') {
     // У AM319 возможны разные режимы TVOC; их нельзя объединять с концентрацией GS601.
     return /(^|\/)gs601(\/|$)/i.test(topic)
