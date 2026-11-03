@@ -1,13 +1,34 @@
-import { ArrowDown, ArrowUp, Eye, GripVertical, ListChecks, Maximize2, Rows3, Plus, Save, SlidersHorizontal, Trash2, X } from 'lucide-react'
-import { Fragment, type DragEvent, type PointerEvent, useEffect, useMemo, useState } from 'react'
-import { PageContainer } from '../../../shared/ui/page-container'
-import { statisticsTabs, type StatisticsTabId } from '../widgets/statistics-dashboard/model/statistics-data'
 import {
-  getAnalyticsConfiguredWidgetClassName,
-  renderAnalyticsConfiguredWidget,
-} from '../widgets/statistics-dashboard/ui/analytics-configured-page'
-import { getAnalyticsSettings, updateAnalyticsSettings } from '../api/analytics-settings'
-import { analyticsConstructorWidgetGroups, analyticsConstructorWidgets } from '../model/analytics-constants'
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Copy,
+  Eye,
+  GripVertical,
+  LayoutTemplate,
+  Plus,
+  Redo2,
+  Save,
+  Search,
+  Settings2,
+  Trash2,
+  Undo2,
+} from 'lucide-react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
+import { PageContainer } from '../../../shared/ui/page-container'
+import {
+  getAnalyticsSettings,
+  updateAnalyticsSettings,
+} from '../api/analytics-settings'
+import { analyticsConstructorWidgetGroups } from '../model/analytics-constants'
 import {
   analyticsIndustryLabels,
   analyticsPresetSettings,
@@ -18,954 +39,1186 @@ import {
   type AnalyticsPageConfig,
   type AnalyticsWidgetId,
   type AnalyticsWidgetLayout,
-  type AnalyticsWidgetWidth,
-  type AnalyticsWidgetHeight,
 } from '../model/analytics-config'
+import {
+  moveWidget,
+  exactWidgetHeight,
+  nearestWidgetWidth,
+  widgetHeightPixels,
+  widgetHeights,
+  widgetLayout,
+  widgetWidths,
+} from '../model/builder-layout'
+import {
+  statisticsTabs,
+  type StatisticsTabId,
+} from '../widgets/statistics-dashboard/model/statistics-data'
+import { renderAnalyticsConfiguredWidget } from '../widgets/statistics-dashboard/ui/analytics-configured-page'
+import {
+  AnalyticsWidgetGrid,
+  AnalyticsWidgetSurface,
+} from './analytics-widget-grid'
+import './analytics-builder.css'
 
-const industries = Object.keys(analyticsPresetSettings) as AnalyticsIndustry[]
-
-type WidgetDropTarget = {
-  pageId: string
-  position: 'after' | 'before'
-  widgetId: AnalyticsWidgetId
+type Mode = 'settings' | 'editor' | 'preview'
+type Pane = 'pages' | 'catalog' | 'block'
+type History = {
+  current: AnalyticsModuleSettings
+  past: AnalyticsModuleSettings[]
+  future: AnalyticsModuleSettings[]
 }
-
-type DraggedWidget = {
-  pageId: string
-  source: 'page' | 'palette'
-  widgetId: AnalyticsWidgetId
+type Drop = { id: AnalyticsWidgetId; after: boolean }
+const tabs = statisticsTabs.filter((tab) => tab.id !== 'transport')
+const widthLabels = {
+  3: 'Четверть',
+  4: 'Треть',
+  6: 'Половина',
+  8: 'Две трети',
+  12: 'Вся ширина',
 }
+const blockCount = (count: number) =>
+  new Intl.NumberFormat('ru-RU').format(count) +
+  ' ' +
+  (count % 10 === 1 && count % 100 !== 11
+    ? 'блок'
+    : count % 10 >= 2 &&
+        count % 10 <= 4 &&
+        (count % 100 < 12 || count % 100 > 14)
+      ? 'блока'
+      : 'блоков')
 
-type AdminMode = 'structure' | 'preview'
-type ResizeAxis = 'width' | 'height' | 'both'
-
-function updatePageWidget(page: AnalyticsPageConfig, widgetId: AnalyticsWidgetId, checked: boolean): AnalyticsPageConfig {
-  const widgetIds = checked
-    ? Array.from(new Set([...page.widgetIds, widgetId]))
-    : page.widgetIds.filter((id) => id !== widgetId)
-  const { [widgetId]: _removedLayout, ...remainingLayouts } = page.widgetLayouts ?? {}
-
-  return {
-    ...page,
-    widgetIds,
-    widgetLayouts: checked ? page.widgetLayouts : remainingLayouts,
-  }
-}
-
-const widgetWidthOptions: AnalyticsWidgetWidth[] = [3, 4, 6, 8, 12]
-const widgetHeightOptions: AnalyticsWidgetHeight[] = [2, 3, 4, 5, 6, 8]
-
-function getWidgetLayout(widgetId: AnalyticsWidgetId, layout?: AnalyticsWidgetLayout): Required<AnalyticsWidgetLayout> {
-  const defaultLayout = getAnalyticsWidget(widgetId)?.defaultLayout
-
-  return {
-    height: layout?.height ?? defaultLayout?.height ?? 3,
-    width: layout?.width ?? defaultLayout?.width ?? 6,
-  }
-}
-
-function getNextOption<T>(options: T[], current: T) {
-  const currentIndex = options.indexOf(current)
-  return options[(currentIndex + 1) % options.length] ?? options[0]
-}
-
-function getNearestOption<T extends number>(options: T[], value: number) {
-  return options.reduce((closest, option) => (
-    Math.abs(option - value) < Math.abs(closest - value) ? option : closest
-  ), options[0])
-}
-
-function getLayoutLabel(layout: Required<AnalyticsWidgetLayout>) {
-  return `${Math.round((layout.width / 12) * 100)}% · ${layout.height}р`
-}
-
-const widgetResizeEdgeSize = 10
-
-function isNoDragTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement
-    && Boolean(target.closest('button, input, select, textarea, a, [data-no-widget-drag="true"]'))
+function IconButton({
+  label,
+  children,
+  ...props
+}: { label: string; children: ReactNode } & Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'children'
+>) {
+  return (
+    <button
+      type="button"
+      className="ab-icon"
+      title={label}
+      aria-label={label}
+      {...props}
+    >
+      {children}
+    </button>
+  )
 }
 
 export function AnalyticsAdminPage() {
-  const [settings, setSettings] = useState<AnalyticsModuleSettings>(defaultAnalyticsSettings)
-  const [industryConfigs, setIndustryConfigs] = useState<Record<AnalyticsIndustry, AnalyticsModuleSettings>>(analyticsPresetSettings)
-  const [adminMode, setAdminMode] = useState<AdminMode>('structure')
-  const [previewPageId, setPreviewPageId] = useState(defaultAnalyticsSettings.pages[0]?.id ?? '')
-  const [activePaletteGroupId, setActivePaletteGroupId] = useState(
-    defaultAnalyticsSettings.pages[0]?.tabId ?? analyticsConstructorWidgetGroups[0]?.id ?? '',
+  const [history, setHistory] = useState<History>({
+    current: defaultAnalyticsSettings,
+    past: [],
+    future: [],
+  })
+  const settings = history.current
+  const [mode, setMode] = useState<Mode>('settings')
+  const [pane, setPane] = useState<Pane>('pages')
+  const [pageId, setPageId] = useState(
+    defaultAnalyticsSettings.pages[0]?.id ?? '',
   )
-  const [draggedWidget, setDraggedWidget] = useState<DraggedWidget | null>(null)
-  const [dropTarget, setDropTarget] = useState<WidgetDropTarget | null>(null)
-  const [saveStatus, setSaveStatus] = useState('')
-  const [isSaving, setSaving] = useState(false)
+  const [selected, setSelected] = useState<AnalyticsWidgetId | null>(null)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('all')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [status, setStatus] = useState('')
+  const [baseline, setBaseline] = useState('')
+  const [drag, setDrag] = useState<AnalyticsWidgetId | null>(null)
+  const [drop, setDrop] = useState<Drop | null>(null)
+  const [resizing, setResizing] = useState<{
+    id: AnalyticsWidgetId
+    height: number
+    width: number
+  } | null>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
+  const gestureCleanup = useRef<(() => void) | null>(null)
+  const industryConfigs = useRef({ ...analyticsPresetSettings })
+  const page =
+    settings.pages.find((entry) => entry.id === pageId) ?? settings.pages[0]
+  const selectedId =
+    selected && page?.widgetIds.includes(selected) ? selected : null
+  const selectedLayout = selectedId
+    ? widgetLayout(selectedId, page.widgetLayouts?.[selectedId])
+    : null
+  const dirty = Boolean(baseline) && JSON.stringify(settings) !== baseline
 
   useEffect(() => {
+    let active = true
     getAnalyticsSettings()
-      .then((savedSettings) => {
-        setSettings(savedSettings)
-        setPreviewPageId(savedSettings.pages[0]?.id ?? '')
-        setIndustryConfigs((current) => ({
-          ...current,
-          [savedSettings.industry]: savedSettings,
-        }))
+      .then((saved) => {
+        if (!active) return
+        setHistory({ current: saved, past: [], future: [] })
+        setBaseline(JSON.stringify(saved))
+        setPageId(saved.pages[0]?.id ?? '')
+        industryConfigs.current[saved.industry] = saved
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (active)
+          setLoadError(
+            'Не удалось загрузить настройки. Обновите страницу перед редактированием.',
+          )
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+      gestureCleanup.current?.()
+    }
   }, [])
 
   useEffect(() => {
-    if (!settings.pages.some((page) => page.id === previewPageId)) {
-      setPreviewPageId(settings.pages[0]?.id ?? '')
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
     }
-  }, [previewPageId, settings.pages])
-
-  const enabledTabs = useMemo(() => new Set(settings.visibleTabs), [settings.visibleTabs])
-  const previewPage = settings.pages.find((page) => page.id === previewPageId) ?? settings.pages[0]
-  const activePaletteGroup =
-    analyticsConstructorWidgetGroups.find((group) => group.id === activePaletteGroupId)
-    ?? analyticsConstructorWidgetGroups.find((group) => group.id === previewPage?.tabId)
-    ?? analyticsConstructorWidgetGroups[0]
-  const activePaletteWidgets = activePaletteGroup?.widgets.filter((widget) => (
-    previewPage ? !previewPage.widgetIds.includes(widget.id) : false
-  )) ?? []
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   useEffect(() => {
-    if (!activePaletteGroupId || !analyticsConstructorWidgetGroups.some((group) => group.id === activePaletteGroupId)) {
-      setActivePaletteGroupId(previewPage?.tabId ?? analyticsConstructorWidgetGroups[0]?.id ?? '')
+    if (mode !== 'editor' || !workspaceRef.current) return
+    const workspace = workspaceRef.current
+    const resize = () => {
+      const top = workspace.getBoundingClientRect().top
+      workspace.style.setProperty(
+        '--workspace-height',
+        `${Math.max(180, window.innerHeight - Math.max(72, top) - 24)}px`,
+      )
     }
-  }, [activePaletteGroupId, previewPage?.tabId])
-
-  function applyIndustry(industry: AnalyticsIndustry) {
-    const nextIndustryConfigs = {
-      ...industryConfigs,
-      [settings.industry]: settings,
+    resize()
+    const observer = new ResizeObserver(resize)
+    const root = workspace.closest('.ab')
+    for (const element of root?.querySelectorAll('.ab-header, .ab-topbar') ??
+      [])
+      observer.observe(element)
+    window.addEventListener('resize', resize)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', resize)
     }
+  }, [mode])
 
-    setIndustryConfigs(nextIndustryConfigs)
-    const nextSettings = {
-      ...(nextIndustryConfigs[industry] ?? analyticsPresetSettings[industry]),
-      industry,
-      updatedAt: settings.updatedAt,
-    }
-
-    setSettings(nextSettings)
-    setPreviewPageId(nextSettings.pages[0]?.id ?? '')
-    setSaveStatus('')
-  }
-
-  function toggleTab(tabId: StatisticsTabId, checked: boolean) {
-    setSettings((current) => ({
-      ...current,
-      visibleTabs: checked
-        ? Array.from(new Set([...current.visibleTabs, tabId]))
-        : current.visibleTabs.filter((id) => id !== tabId),
-    }))
-    setSaveStatus('')
-  }
-
-  function addPage() {
-    const tabId = settings.visibleTabs[0] ?? 'overview'
-    const pageNumber = settings.pages.length + 1
-    const pageId = `analytics-page-${Date.now()}`
-
-    setSettings((current) => ({
-      ...current,
-      pages: [
-        ...current.pages,
-        {
-          id: pageId,
-          tabId,
-          title: `Страница ${pageNumber}`,
-          widgetIds: ['summary-current-load'],
-        },
-      ],
-      visibleTabs: Array.from(new Set([...current.visibleTabs, tabId])),
-    }))
-    setPreviewPageId(pageId)
-    setSaveStatus('')
-  }
-
-  function removePage(pageId: string) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.length > 1 ? current.pages.filter((page) => page.id !== pageId) : current.pages,
-    }))
-    setPreviewPageId((currentPageId) => {
-      if (currentPageId !== pageId) return currentPageId
-      return settings.pages.find((page) => page.id !== pageId)?.id ?? settings.pages[0]?.id ?? ''
+  function change(
+    update: (value: AnalyticsModuleSettings) => AnalyticsModuleSettings,
+  ) {
+    setHistory((current) => {
+      const next = update(current.current)
+      if (JSON.stringify(next) === JSON.stringify(current.current))
+        return current
+      return {
+        current: next,
+        past: [...current.past.slice(-39), current.current],
+        future: [],
+      }
     })
-    setSaveStatus('')
+    setStatus('')
   }
-
-  function updatePage(pageId: string, patch: Partial<Pick<AnalyticsPageConfig, 'tabId' | 'title'>>) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => (page.id === pageId ? { ...page, ...patch } : page)),
-      visibleTabs: patch.tabId ? Array.from(new Set([...current.visibleTabs, patch.tabId])) : current.visibleTabs,
-    }))
-    setSaveStatus('')
-  }
-
-  function togglePageWidget(pageId: string, widgetId: AnalyticsWidgetId, checked: boolean) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => (
-        page.id === pageId ? updatePageWidget(page, widgetId, checked) : page
-      )),
-    }))
-    setSaveStatus('')
-  }
-
-  function updatePageWidgetLayout(pageId: string, widgetId: AnalyticsWidgetId, patch: AnalyticsWidgetLayout) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => {
-        if (page.id !== pageId) return page
-        const currentLayout = getWidgetLayout(widgetId, page.widgetLayouts?.[widgetId])
-
-        return {
-          ...page,
-          widgetLayouts: {
-            ...page.widgetLayouts,
-            [widgetId]: {
-              ...currentLayout,
-              ...patch,
-            },
-          },
-        }
-      }),
-    }))
-    setSaveStatus('')
-  }
-
-  function cycleWidgetWidth(pageId: string, widgetId: AnalyticsWidgetId) {
-    const page = settings.pages.find((item) => item.id === pageId)
-    const layout = getWidgetLayout(widgetId, page?.widgetLayouts?.[widgetId])
-    updatePageWidgetLayout(pageId, widgetId, { width: getNextOption(widgetWidthOptions, layout.width) })
-  }
-
-  function cycleWidgetHeight(pageId: string, widgetId: AnalyticsWidgetId) {
-    const page = settings.pages.find((item) => item.id === pageId)
-    const layout = getWidgetLayout(widgetId, page?.widgetLayouts?.[widgetId])
-    updatePageWidgetLayout(pageId, widgetId, { height: getNextOption(widgetHeightOptions, layout.height) })
-  }
-
-  function resizePageWidget(pageId: string, widgetId: AnalyticsWidgetId, layout: AnalyticsWidgetLayout) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => {
-        if (page.id !== pageId) return page
-        const currentLayout = getWidgetLayout(widgetId, page.widgetLayouts?.[widgetId])
-
-        return {
-          ...page,
-          widgetLayouts: {
-            ...page.widgetLayouts,
-            [widgetId]: {
-              ...currentLayout,
-              ...layout,
-            },
-          },
-        }
-      }),
-    }))
-    setSaveStatus('')
-  }
-
-  function startWidgetResize(
-    event: PointerEvent<HTMLElement>,
-    pageId: string,
-    widgetId: AnalyticsWidgetId,
-    axis: ResizeAxis,
-    layout: Required<AnalyticsWidgetLayout>,
+  function editPage(
+    update: (value: AnalyticsPageConfig) => AnalyticsPageConfig,
   ) {
-    event.preventDefault()
-    event.stopPropagation()
-
-    const grid = event.currentTarget.closest('.analytics-admin__preview-grid')
-    if (!(grid instanceof HTMLElement)) return
-
-    const gridStyles = window.getComputedStyle(grid)
-    const columnGap = Number.parseFloat(gridStyles.columnGap || '16') || 16
-    const rowGap = Number.parseFloat(gridStyles.rowGap || '16') || 16
-    const columnStep = (grid.clientWidth - columnGap * 11) / 12
-    const rowStep = 88 + rowGap
-    const startX = event.clientX
-    const startY = event.clientY
-    const startWidth = layout.width
-    const startHeight = layout.height
-
-    function handlePointerMove(moveEvent: globalThis.PointerEvent) {
-      const nextLayout: AnalyticsWidgetLayout = {}
-
-      if (axis === 'width' || axis === 'both') {
-        const rawWidth = startWidth + Math.round((moveEvent.clientX - startX) / Math.max(columnStep, 1))
-        nextLayout.width = getNearestOption(widgetWidthOptions, Math.min(12, Math.max(3, rawWidth)))
-      }
-
-      if (axis === 'height' || axis === 'both') {
-        const rawHeight = startHeight + Math.round((moveEvent.clientY - startY) / Math.max(rowStep, 1))
-        nextLayout.height = getNearestOption(widgetHeightOptions, Math.min(8, Math.max(2, rawHeight)))
-      }
-
-      resizePageWidget(pageId, widgetId, nextLayout)
-    }
-
-    function handlePointerUp() {
-      window.removeEventListener('pointermove', handlePointerMove)
-      window.removeEventListener('pointerup', handlePointerUp)
-    }
-
-    window.addEventListener('pointermove', handlePointerMove)
-    window.addEventListener('pointerup', handlePointerUp, { once: true })
+    change((current) => ({
+      ...current,
+      pages: current.pages.map((entry) =>
+        entry.id === page.id ? update(entry) : entry,
+      ),
+    }))
   }
-
-  function handlePreviewWidgetPointerDown(
-    event: PointerEvent<HTMLDivElement>,
-    pageId: string,
-    widgetId: AnalyticsWidgetId,
-    layout: Required<AnalyticsWidgetLayout>,
-  ) {
-    if (isNoDragTarget(event.target)) return
-
-    const rect = event.currentTarget.getBoundingClientRect()
-    const isRightEdge = event.clientX >= rect.right - widgetResizeEdgeSize
-    const isBottomEdge = event.clientY >= rect.bottom - widgetResizeEdgeSize
-
-    if (isRightEdge || isBottomEdge) {
-      const axis: ResizeAxis = isRightEdge && isBottomEdge ? 'both' : isRightEdge ? 'width' : 'height'
-      startWidgetResize(event, pageId, widgetId, axis, layout)
+  function updateLayout(id: AnalyticsWidgetId, patch: AnalyticsWidgetLayout) {
+    editPage((current) => ({
+      ...current,
+      widgetLayouts: {
+        ...current.widgetLayouts,
+        [id]: { ...widgetLayout(id, current.widgetLayouts?.[id]), ...patch },
+      },
+    }))
+  }
+  function selectPage(id: string) {
+    gestureCleanup.current?.()
+    setPageId(id)
+    setSelected(null)
+    setDrag(null)
+    setDrop(null)
+    setResizing(null)
+  }
+  function addPage(copy = false) {
+    if (settings.pages.length >= 12) return
+    const id = `analytics-page-${crypto.randomUUID()}`
+    const next: AnalyticsPageConfig = copy
+      ? {
+          ...structuredClone(page),
+          id,
+          title: `${page.title} — копия`.slice(0, 120),
+        }
+      : {
+          id,
+          title: 'Новая страница',
+          tabId: settings.visibleTabs[0] ?? 'overview',
+          widgetIds: ['summary-current-load'],
+        }
+    change((current) => ({ ...current, pages: [...current.pages, next] }))
+    selectPage(id)
+    setPane('pages')
+  }
+  function removePage() {
+    if (
+      settings.pages.length <= 1 ||
+      !window.confirm(
+        `Удалить страницу «${page.title}»? Изменение можно отменить до сохранения.`,
+      )
+    )
       return
-    }
-
-    startWidgetMove(event, pageId, widgetId)
+    change((current) => ({
+      ...current,
+      pages: current.pages.filter((entry) => entry.id !== page.id),
+    }))
+    selectPage(settings.pages.find((entry) => entry.id !== page.id)!.id)
   }
-
-  function startWidgetMove(event: PointerEvent<HTMLElement>, pageId: string, widgetId: AnalyticsWidgetId) {
-    if (isNoDragTarget(event.target)) return
-
-    event.preventDefault()
-    event.stopPropagation()
-
-    const movingWidget: DraggedWidget = { pageId, source: 'page', widgetId }
-    let currentDropTarget: WidgetDropTarget | null = null
-    setDraggedWidget(movingWidget)
-    setDropTarget(null)
-
-    function handlePointerMove(moveEvent: globalThis.PointerEvent) {
-      const targetElement = document
-        .elementFromPoint(moveEvent.clientX, moveEvent.clientY)
-        ?.closest('[data-preview-widget-id]')
-
-      if (!(targetElement instanceof HTMLElement)) return
-      const targetWidgetId = targetElement.dataset.previewWidgetId as AnalyticsWidgetId | undefined
-      if (!targetWidgetId || targetWidgetId === widgetId) return
-
-      const rect = targetElement.getBoundingClientRect()
-      const position = moveEvent.clientX > rect.left + rect.width / 2 ? 'after' : 'before'
-      currentDropTarget = { pageId, position, widgetId: targetWidgetId }
-      setDropTarget(currentDropTarget)
-    }
-
-    function handlePointerUp() {
-      setSettings((current) => ({
+  function addBlock(id: AnalyticsWidgetId) {
+    editPage((current) => ({
+      ...current,
+      widgetIds: Array.from(new Set([...current.widgetIds, id])),
+    }))
+    setSelected(id)
+    requestAnimationFrame(() => {
+      const card = workspaceRef.current?.querySelector<HTMLElement>(
+        `[data-widget-id="${id}"]`,
+      )
+      const scroll = card?.closest('.ab-canvas-scroll')
+      if (card && scroll)
+        scroll.scrollTop +=
+          card.getBoundingClientRect().top -
+          scroll.getBoundingClientRect().top -
+          16
+    })
+  }
+  function removeBlock(id: AnalyticsWidgetId) {
+    if (page.widgetIds.length <= 1) return
+    editPage((current) => {
+      const layouts = { ...current.widgetLayouts }
+      delete layouts[id]
+      return {
         ...current,
-        pages: current.pages.map((page) => {
-          if (page.id !== pageId) return page
-          const nextWidgetIds = page.widgetIds.filter((id) => id !== widgetId)
-          const targetWidgetId = currentDropTarget?.pageId === pageId ? currentDropTarget.widgetId : null
-          const targetIndex = targetWidgetId ? nextWidgetIds.indexOf(targetWidgetId) : -1
-
-          if (targetIndex === -1) {
-            return { ...page, widgetIds: [...nextWidgetIds, widgetId] }
-          }
-
-          const insertIndex = targetIndex + (currentDropTarget?.position === 'after' ? 1 : 0)
-          nextWidgetIds.splice(insertIndex, 0, widgetId)
-          return { ...page, widgetIds: nextWidgetIds }
-        }),
+        widgetIds: current.widgetIds.filter((entry) => entry !== id),
+        widgetLayouts: layouts,
+      }
+    })
+    setSelected(null)
+  }
+  function moveBlock(id: AnalyticsWidgetId, direction: -1 | 1) {
+    const target = page.widgetIds[page.widgetIds.indexOf(id) + direction]
+    if (target)
+      editPage((current) => ({
+        ...current,
+        widgetIds: moveWidget(current.widgetIds, id, target, direction === 1),
       }))
-      setDraggedWidget(null)
-      setDropTarget(null)
-      setSaveStatus('')
-      window.removeEventListener('pointermove', handlePointerMove)
-      window.removeEventListener('pointerup', handlePointerUp)
-    }
-
-    window.addEventListener('pointermove', handlePointerMove)
-    window.addEventListener('pointerup', handlePointerUp, { once: true })
   }
-
-  function movePageWidget(pageId: string, widgetId: AnalyticsWidgetId, direction: -1 | 1) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => {
-        if (page.id !== pageId) return page
-        const currentIndex = page.widgetIds.indexOf(widgetId)
-        const nextIndex = currentIndex + direction
-        if (currentIndex === -1 || nextIndex < 0 || nextIndex >= page.widgetIds.length) return page
-
-        const nextWidgetIds = [...page.widgetIds]
-        const [movedWidget] = nextWidgetIds.splice(currentIndex, 1)
-        nextWidgetIds.splice(nextIndex, 0, movedWidget)
-
-        return { ...page, widgetIds: nextWidgetIds }
-      }),
-    }))
-    setSaveStatus('')
+  function undo(redo = false) {
+    setHistory((current) => {
+      const source = redo ? current.future : current.past
+      const next = source.at(-1)
+      if (!next) return current
+      return redo
+        ? {
+            current: next,
+            past: [...current.past, current.current],
+            future: source.slice(0, -1),
+          }
+        : {
+            current: next,
+            past: source.slice(0, -1),
+            future: [...current.future, current.current],
+          }
+    })
+    setStatus('')
   }
-
-  function dropPageWidget(pageId: string, targetWidgetId: AnalyticsWidgetId, position: WidgetDropTarget['position']) {
-    if (!draggedWidget || draggedWidget.pageId !== pageId) {
-      setDraggedWidget(null)
-      setDropTarget(null)
-      return
-    }
-
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => {
-        if (page.id !== pageId) return page
-        if (draggedWidget.source === 'page' && draggedWidget.widgetId === targetWidgetId) return page
-        if (draggedWidget.source === 'palette' && page.widgetIds.includes(draggedWidget.widgetId)) return page
-
-        const nextWidgetIds = draggedWidget.source === 'page'
-          ? page.widgetIds.filter((widgetId) => widgetId !== draggedWidget.widgetId)
-          : [...page.widgetIds]
-        const targetIndex = nextWidgetIds.indexOf(targetWidgetId)
-        const insertIndex = targetIndex === -1
-          ? nextWidgetIds.length
-          : targetIndex + (position === 'after' ? 1 : 0)
-        nextWidgetIds.splice(insertIndex, 0, draggedWidget.widgetId)
-
-        return { ...page, widgetIds: nextWidgetIds }
-      }),
-    }))
-    setDraggedWidget(null)
-    setDropTarget(null)
-    setSaveStatus('')
-  }
-
-  function updateDropTarget(event: DragEvent<HTMLDivElement>, pageId: string, widgetId: AnalyticsWidgetId) {
-    if (!draggedWidget || draggedWidget.pageId !== pageId) return
-    event.preventDefault()
-
-    const rect = event.currentTarget.getBoundingClientRect()
-    const position = event.clientX > rect.left + rect.width / 2 ? 'after' : 'before'
-    setDropTarget({ pageId, position, widgetId })
-  }
-
-  function dropWidgetAtEnd(pageId: string) {
-    if (!draggedWidget || draggedWidget.pageId !== pageId) {
-      setDraggedWidget(null)
-      setDropTarget(null)
-      return
-    }
-
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => {
-        if (page.id !== pageId) return page
-        if (draggedWidget.source === 'palette' && page.widgetIds.includes(draggedWidget.widgetId)) return page
-
-        const nextWidgetIds = draggedWidget.source === 'page'
-          ? page.widgetIds.filter((widgetId) => widgetId !== draggedWidget.widgetId)
-          : [...page.widgetIds]
-
-        return { ...page, widgetIds: [...nextWidgetIds, draggedWidget.widgetId] }
-      }),
-    }))
-    setDraggedWidget(null)
-    setDropTarget(null)
-    setSaveStatus('')
-  }
-
-  function removePageWidget(pageId: string, widgetId: AnalyticsWidgetId) {
-    setSettings((current) => ({
-      ...current,
-      pages: current.pages.map((page) => {
-        if (page.id !== pageId || page.widgetIds.length <= 1) return page
-        const { [widgetId]: _removedLayout, ...remainingLayouts } = page.widgetLayouts ?? {}
-
-        return { ...page, widgetIds: page.widgetIds.filter((id) => id !== widgetId), widgetLayouts: remainingLayouts }
-      }),
-    }))
-    setSaveStatus('')
-  }
-
-  async function handleSave() {
+  async function save() {
     setSaving(true)
-    setSaveStatus('')
-
+    setStatus('')
     try {
       const saved = await updateAnalyticsSettings(settings)
-      setSettings(saved)
-      setPreviewPageId((currentPageId) => (
-        saved.pages.some((page) => page.id === currentPageId) ? currentPageId : saved.pages[0]?.id ?? ''
-      ))
-      setIndustryConfigs((current) => ({
-        ...current,
-        [saved.industry]: saved,
-      }))
-      setSaveStatus('Конфигурация сохранена')
+      setHistory({ current: saved, past: [], future: [] })
+      setBaseline(JSON.stringify(saved))
+      setStatus('Изменения сохранены')
     } catch (error) {
-      setSaveStatus(error instanceof Error ? error.message : 'Не удалось сохранить конфигурацию')
+      setStatus(
+        error instanceof Error
+          ? error.message
+          : 'Не удалось сохранить. Повторите попытку.',
+      )
     } finally {
       setSaving(false)
     }
   }
-
-  function renderDropPreview(pageId: string, targetWidgetId: AnalyticsWidgetId, position: WidgetDropTarget['position']) {
-    if (!draggedWidget || draggedWidget.pageId !== pageId) return null
-    if (
-      dropTarget?.pageId !== pageId
-      || dropTarget.widgetId !== targetWidgetId
-      || dropTarget.position !== position
-    ) {
-      return null
+  function startResize(
+    event: PointerEvent<HTMLButtonElement>,
+    id: AnalyticsWidgetId,
+    axis: 'width' | 'height' | 'both',
+  ) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    gestureCleanup.current?.()
+    const card = event.currentTarget.closest('.ab-card')!
+    const surface = card.querySelector('.analytics-widget-surface')!
+    const grid = card.closest('.analytics-widget-grid')!
+    const layout = widgetLayout(id, page.widgetLayouts?.[id])
+    const startHeight = surface.getBoundingClientRect().height
+    const startX = event.clientX,
+      startY = event.clientY
+    const columnPitch = (grid.getBoundingClientRect().width + 16) / 12
+    let nextHeight = startHeight,
+      nextWidth = layout.width
+    setSelected(id)
+    const move = (point: globalThis.PointerEvent) => {
+      nextHeight =
+        axis === 'width'
+          ? startHeight
+          : exactWidgetHeight(startHeight + point.clientY - startY)
+      nextWidth =
+        axis === 'height'
+          ? layout.width
+          : nearestWidgetWidth(
+              layout.width + (point.clientX - startX) / columnPitch,
+            )
+      setResizing({ id, height: nextHeight, width: nextWidth })
     }
-    if (draggedWidget.source === 'page' && draggedWidget.widgetId === targetWidgetId) return null
-
-    const widget = getAnalyticsWidget(draggedWidget.widgetId)
-    const layout = getWidgetLayout(draggedWidget.widgetId, previewPage?.widgetLayouts?.[draggedWidget.widgetId])
-
-    return (
-      <div
-        className={[
-          getAnalyticsConfiguredWidgetClassName(draggedWidget.widgetId, layout),
-          'analytics-admin__preview-placeholder',
-        ].join(' ')}
-        onDragOver={(event) => {
-          event.preventDefault()
-          setDropTarget({ pageId, position, widgetId: targetWidgetId })
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          dropPageWidget(pageId, targetWidgetId, position)
-        }}
-      >
-        <GripVertical aria-hidden="true" size={15} strokeWidth={2} />
-        <span>{widget?.title ?? draggedWidget.widgetId}</span>
-        <small>{getLayoutLabel(layout)}</small>
-      </div>
-    )
+    const cleanup = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', escape)
+      document.body.classList.remove('ab-is-resizing')
+      gestureCleanup.current = null
+    }
+    const cancel = () => {
+      cleanup()
+      setResizing(null)
+    }
+    const escape = (key: KeyboardEvent) => {
+      if (key.key === 'Escape') cancel()
+    }
+    const end = () => {
+      cleanup()
+      setResizing(null)
+      updateLayout(id, {
+        ...(axis !== 'height' ? { width: nextWidth } : {}),
+        ...(axis !== 'width' ? { heightPx: nextHeight } : {}),
+      })
+    }
+    gestureCleanup.current = cancel
+    document.body.classList.add('ab-is-resizing')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end, { once: true })
+    window.addEventListener('pointercancel', cancel, { once: true })
+    window.addEventListener('keydown', escape)
+  }
+  function acceptDrop(event: DragEvent, target: AnalyticsWidgetId) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (drag && drag !== target)
+      editPage((current) => ({
+        ...current,
+        widgetIds: moveWidget(
+          [
+            ...current.widgetIds,
+            ...(!current.widgetIds.includes(drag) ? [drag] : []),
+          ],
+          drag,
+          target,
+          drop?.after,
+        ),
+      }))
+    setDrag(null)
+    setDrop(null)
   }
 
+  const visibleGroups = analyticsConstructorWidgetGroups
+    .filter((group) => category === 'all' || category === group.id)
+    .map((group) => ({
+      ...group,
+      widgets: group.widgets.filter((widget) =>
+        `${widget.title} ${widget.description}`
+          .toLowerCase()
+          .includes(query.toLowerCase().trim()),
+      ),
+    }))
+    .filter((group) => group.widgets.length)
+
+  const settingsContent = (
+    <div className="ab-settings">
+      <section className="ab-setting-section">
+        <div>
+          <h2>Отраслевая сборка</h2>
+          <p>Определяет начальный набор страниц и показателей.</p>
+        </div>
+        <div className="ab-industry-options">
+          {(Object.keys(analyticsPresetSettings) as AnalyticsIndustry[]).map(
+            (industry) => (
+              <button
+                type="button"
+                key={industry}
+                aria-pressed={settings.industry === industry}
+                onClick={() => {
+                  industryConfigs.current[settings.industry] = settings
+                  change(() => ({
+                    ...industryConfigs.current[industry],
+                    updatedAt: settings.updatedAt,
+                  }))
+                  selectPage(
+                    industryConfigs.current[industry].pages[0]?.id ?? '',
+                  )
+                }}
+              >
+                <span>
+                  <strong>{analyticsIndustryLabels[industry]}</strong>
+                  <small>
+                    {industry === 'energy'
+                      ? 'Нагрузка, оборудование и риски'
+                      : 'Показатели водоснабжения и оборудования'}
+                  </small>
+                </span>
+                {settings.industry === industry && <Check size={18} />}
+              </button>
+            ),
+          )}
+        </div>
+      </section>
+      <section className="ab-setting-section">
+        <div>
+          <h2>Разделы аналитики</h2>
+          <p>Выберите разделы, доступные в аналитическом дашборде.</p>
+        </div>
+        <div className="ab-section-options">
+          {tabs.map((tab) => (
+            <label key={tab.id}>
+              <input
+                type="checkbox"
+                checked={settings.visibleTabs.includes(tab.id)}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked
+                  change((current) => ({
+                    ...current,
+                    visibleTabs: checked
+                      ? [...current.visibleTabs, tab.id]
+                      : current.visibleTabs.length > 1
+                        ? current.visibleTabs.filter((id) => id !== tab.id)
+                        : current.visibleTabs,
+                  }))
+                }}
+              />
+              <span>{tab.label}</span>
+            </label>
+          ))}
+        </div>
+      </section>
+      <section className="ab-setting-section">
+        <div>
+          <h2>Страницы дашборда</h2>
+          <p>Каждая страница имеет свой набор блоков и раскладку.</p>
+          <button
+            type="button"
+            className="ab-button"
+            disabled={settings.pages.length >= 12}
+            onClick={() => addPage()}
+          >
+            <Plus size={16} />
+            Добавить страницу
+          </button>
+        </div>
+        <div className="ab-page-list">
+          {settings.pages.map((entry) => (
+            <button
+              type="button"
+              key={entry.id}
+              onClick={() => {
+                selectPage(entry.id)
+                setMode('editor')
+              }}
+            >
+              <span>
+                <strong>{entry.title}</strong>
+                <small>
+                  {tabs.find((tab) => tab.id === entry.tabId)?.label} ·{' '}
+                  {blockCount(entry.widgetIds.length)}
+                </small>
+              </span>
+              <span>Редактировать</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+
   return (
-    <PageContainer>
-      <section className="analytics-admin">
-        <header className="analytics-admin__header">
+    <PageContainer className="analytics-builder-container">
+      <section className="ab" aria-label="Настройки аналитики">
+        <header className="ab-header">
           <div>
-            <span>ExtBel IoT Platform</span>
-            <h1>ExtBel Analytics</h1>
+            <h1>Настройки аналитики</h1>
+            <p>Страницы и показатели ExtBel Analytics</p>
           </div>
-          <button className="statistics-button statistics-button--primary" disabled={isSaving} onClick={handleSave} type="button">
-            <Save aria-hidden="true" size={16} strokeWidth={2} />
-            <span>{isSaving ? 'Сохранение...' : 'Сохранить'}</span>
-          </button>
+          <div className="ab-save">
+            <span aria-live="polite">
+              {status ||
+                (dirty
+                  ? 'Есть несохранённые изменения'
+                  : loading
+                    ? 'Загрузка…'
+                    : 'Изменений нет')}
+            </span>
+            <button
+              type="button"
+              className="ab-button ab-button--primary"
+              disabled={
+                loading ||
+                Boolean(loadError) ||
+                saving ||
+                !dirty ||
+                Boolean(resizing)
+              }
+              onClick={save}
+            >
+              <Save size={16} />
+              {saving ? 'Сохранение…' : 'Сохранить'}
+            </button>
+          </div>
         </header>
-
-        <div className="analytics-admin__mode-tabs" role="tablist" aria-label="Режим настройки аналитики">
-          <button
-            className={adminMode === 'structure' ? 'is-active' : ''}
-            onClick={() => setAdminMode('structure')}
-            type="button"
-          >
-            <ListChecks aria-hidden="true" size={16} strokeWidth={2} />
-            <span>Структура</span>
-          </button>
-          <button
-            className={adminMode === 'preview' ? 'is-active' : ''}
-            onClick={() => setAdminMode('preview')}
-            type="button"
-          >
-            <Eye aria-hidden="true" size={16} strokeWidth={2} />
-            <span>Превью-конструктор</span>
-          </button>
+        <div className="ab-topbar">
+          <nav aria-label="Режим настройки">
+            {(
+              [
+                ['settings', 'Настройки', Settings2],
+                ['editor', 'Конструктор', LayoutTemplate],
+                ['preview', 'Предпросмотр', Eye],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                type="button"
+                key={id}
+                aria-current={mode === id ? 'page' : undefined}
+                onClick={() => {
+                  gestureCleanup.current?.()
+                  setMode(id)
+                }}
+              >
+                <Icon size={16} />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="ab-history">
+            <IconButton
+              label="Отменить изменение"
+              disabled={!history.past.length || saving || Boolean(resizing)}
+              onClick={() => undo()}
+            >
+              <Undo2 size={17} />
+            </IconButton>
+            <IconButton
+              label="Повторить изменение"
+              disabled={!history.future.length || saving || Boolean(resizing)}
+              onClick={() => undo(true)}
+            >
+              <Redo2 size={17} />
+            </IconButton>
+          </div>
         </div>
-
-        <div className="analytics-admin__grid">
-          <section className="analytics-admin__panel">
-            <div className="analytics-admin__panel-title">
-              <div className="analytics-admin__panel-title-main">
-                <SlidersHorizontal aria-hidden="true" size={18} strokeWidth={2} />
-                <h2>Отраслевая сборка</h2>
-              </div>
-            </div>
-            <div className="analytics-admin__segments">
-              {industries.map((industry) => (
-                <button
-                  className={settings.industry === industry ? 'analytics-admin__segment is-active' : 'analytics-admin__segment'}
-                  key={industry}
-                  onClick={() => applyIndustry(industry)}
-                  type="button"
-                >
-                  {analyticsIndustryLabels[industry]}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="analytics-admin__panel">
-            <div className="analytics-admin__panel-title">
-              <div className="analytics-admin__panel-title-main">
-                <h2>Разделы</h2>
-              </div>
-            </div>
-            <div className="analytics-admin__checks">
-              {statisticsTabs
-                .filter((tab) => tab.id !== 'transport')
-                .map((tab) => (
-                  <label className="analytics-admin__check" key={tab.id}>
-                    <input
-                      checked={enabledTabs.has(tab.id)}
-                      onChange={(event) => toggleTab(tab.id, event.currentTarget.checked)}
-                      type="checkbox"
-                    />
-                    <span>{tab.label}</span>
-                  </label>
-                ))}
-            </div>
-          </section>
-        </div>
-
-        {adminMode === 'structure' ? (
-          <section className="analytics-admin__panel">
-            <div className="analytics-admin__panel-title">
-              <div className="analytics-admin__panel-title-main">
-                <h2>Страницы и блоки</h2>
-              </div>
-              <button className="analytics-admin__icon-button" onClick={addPage} title="Добавить страницу" type="button">
-                <Plus aria-hidden="true" size={16} strokeWidth={2} />
+        <div className="ab-content" inert={saving} aria-busy={saving}>
+          {loading ? (
+            <p className="ab-message" role="status">
+              Загрузка настроек аналитики…
+            </p>
+          ) : loadError ? (
+            <div className="ab-message ab-message--error" role="alert">
+              {loadError}
+              <button
+                className="ab-button"
+                type="button"
+                onClick={() => window.location.reload()}
+              >
+                Повторить загрузку
               </button>
             </div>
-            <div className="analytics-admin__pages">
-              {settings.pages.map((page) => (
-                <article className="analytics-admin__page" key={page.id}>
-                  <header className="analytics-admin__page-header">
-                    <div className="analytics-admin__page-fields">
-                      <label className="analytics-admin__field analytics-admin__field--title">
-                        <span>Название</span>
+          ) : mode === 'settings' ? (
+            settingsContent
+          ) : mode === 'preview' ? (
+            <section className="ab-preview">
+              <header className="ab-preview-header">
+                <label>
+                  Страница
+                  <select
+                    value={page.id}
+                    onChange={(event) => selectPage(event.target.value)}
+                  >
+                    {settings.pages.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p>Предпросмотр текущих изменений до сохранения</p>
+                <button
+                  className="ab-button"
+                  type="button"
+                  onClick={() => setMode('editor')}
+                >
+                  Вернуться в конструктор
+                </button>
+              </header>
+              <h2>{page.title}</h2>
+              <AnalyticsWidgetGrid>
+                {page.widgetIds.map((id) => (
+                  <div
+                    className="analytics-widget-cell"
+                    key={id}
+                    style={
+                      {
+                        '--widget-width': widgetLayout(
+                          id,
+                          page.widgetLayouts?.[id],
+                        ).width,
+                      } as CSSProperties
+                    }
+                  >
+                    <AnalyticsWidgetSurface
+                      id={id}
+                      layout={page.widgetLayouts?.[id]}
+                    >
+                      {renderAnalyticsConfiguredWidget(id)}
+                    </AnalyticsWidgetSurface>
+                  </div>
+                ))}
+              </AnalyticsWidgetGrid>
+            </section>
+          ) : (
+            <div className="ab-workspace" ref={workspaceRef}>
+              <aside
+                className="ab-sidebar"
+                aria-label="Инструменты конструктора"
+              >
+                <nav className="ab-pane-tabs" aria-label="Панели конструктора">
+                  {(
+                    [
+                      ['pages', 'Страницы'],
+                      ['catalog', 'Каталог'],
+                      ['block', 'Блок'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      type="button"
+                      key={id}
+                      aria-pressed={pane === id}
+                      onClick={() => setPane(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+                <div className="ab-sidebar-scroll">
+                  {pane === 'pages' ? (
+                    <>
+                      <div className="ab-pane-heading">
+                        <h2>Страницы</h2>
+                        <IconButton
+                          label="Добавить страницу"
+                          disabled={settings.pages.length >= 12}
+                          onClick={() => addPage()}
+                        >
+                          <Plus size={17} />
+                        </IconButton>
+                      </div>
+                      <div className="ab-navigation">
+                        {settings.pages.map((entry) => (
+                          <button
+                            type="button"
+                            key={entry.id}
+                            aria-current={
+                              entry.id === page.id ? 'page' : undefined
+                            }
+                            onClick={() => selectPage(entry.id)}
+                          >
+                            <strong>{entry.title}</strong>
+                            <small>{blockCount(entry.widgetIds.length)}</small>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="ab-pane-section">
+                        <h3>Свойства страницы</h3>
+                        <label className="ab-field">
+                          Название
+                          <input
+                            value={page.title}
+                            maxLength={120}
+                            onChange={(event) => {
+                              const title = event.target.value
+                              editPage((current) => ({ ...current, title }))
+                            }}
+                          />
+                        </label>
+                        <label className="ab-field">
+                          Раздел
+                          <select
+                            value={page.tabId}
+                            onChange={(event) => {
+                              const tabId = event.target
+                                .value as StatisticsTabId
+                              change((current) => ({
+                                ...current,
+                                visibleTabs: Array.from(
+                                  new Set([...current.visibleTabs, tabId]),
+                                ),
+                                pages: current.pages.map((entry) =>
+                                  entry.id === page.id
+                                    ? { ...entry, tabId }
+                                    : entry,
+                                ),
+                              }))
+                            }}
+                          >
+                            {tabs.map((tab) => (
+                              <option value={tab.id} key={tab.id}>
+                                {tab.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="ab-page-actions">
+                          <button
+                            type="button"
+                            className="ab-button"
+                            disabled={settings.pages.length >= 12}
+                            onClick={() => addPage(true)}
+                          >
+                            <Copy size={15} />
+                            Копировать
+                          </button>
+                          <IconButton
+                            label="Удалить страницу"
+                            disabled={settings.pages.length <= 1}
+                            onClick={removePage}
+                          >
+                            <Trash2 size={16} />
+                          </IconButton>
+                        </div>
+                      </div>
+                    </>
+                  ) : pane === 'catalog' ? (
+                    <>
+                      <div className="ab-pane-heading">
+                        <h2>Каталог блоков</h2>
+                      </div>
+                      <label className="ab-search">
+                        <Search size={16} />
                         <input
-                          onChange={(event) => updatePage(page.id, { title: event.currentTarget.value })}
-                          value={page.title}
+                          aria-label="Найти блок"
+                          placeholder="Найти показатель или график"
+                          value={query}
+                          onChange={(event) => setQuery(event.target.value)}
                         />
                       </label>
-                      <label className="analytics-admin__field analytics-admin__field--tab">
-                        <span>Таб</span>
+                      <label className="ab-field">
+                        Категория
                         <select
-                          onChange={(event) => updatePage(page.id, { tabId: event.currentTarget.value as StatisticsTabId })}
-                          value={page.tabId}
+                          value={category}
+                          onChange={(event) => setCategory(event.target.value)}
                         >
-                          {statisticsTabs
-                            .filter((tab) => tab.id !== 'transport')
-                            .map((tab) => (
-                              <option key={tab.id} value={tab.id}>{tab.label}</option>
-                            ))}
+                          <option value="all">Все категории</option>
+                          {analyticsConstructorWidgetGroups.map((group) => (
+                            <option key={group.id} value={group.id}>
+                              {group.title}
+                            </option>
+                          ))}
                         </select>
                       </label>
+                      <div className="ab-catalog">
+                        {visibleGroups.map((group) => (
+                          <section key={group.id}>
+                            <h3>{group.title}</h3>
+                            {group.widgets.map((widget) => {
+                              const added = page.widgetIds.includes(widget.id)
+                              return (
+                                <button
+                                  type="button"
+                                  key={widget.id}
+                                  disabled={added}
+                                  draggable={!added}
+                                  onDragStart={(event) => {
+                                    event.dataTransfer.setData(
+                                      'text/plain',
+                                      widget.id,
+                                    )
+                                    event.dataTransfer.effectAllowed = 'copy'
+                                    setDrag(widget.id)
+                                  }}
+                                  onDragEnd={() => {
+                                    setDrag(null)
+                                    setDrop(null)
+                                  }}
+                                  onClick={() => addBlock(widget.id)}
+                                >
+                                  <span>
+                                    <strong>{widget.title}</strong>
+                                    <small>{widget.description}</small>
+                                  </span>
+                                  {added ? (
+                                    <Check size={16} />
+                                  ) : (
+                                    <Plus size={16} />
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </section>
+                        ))}
+                        {!visibleGroups.length && (
+                          <p className="ab-empty">
+                            Блоки не найдены. Измените запрос или категорию.
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  ) : selectedId && selectedLayout ? (
+                    <>
+                      <div className="ab-pane-heading">
+                        <h2>Настройки блока</h2>
+                      </div>
+                      <h3>{getAnalyticsWidget(selectedId)?.title}</h3>
+                      <p className="ab-muted">
+                        {getAnalyticsWidget(selectedId)?.description}
+                      </p>
+                      <label className="ab-field">
+                        Ширина
+                        <select
+                          value={selectedLayout.width}
+                          onChange={(event) =>
+                            updateLayout(selectedId, {
+                              width: Number(
+                                event.target.value,
+                              ) as AnalyticsWidgetLayout['width'],
+                            })
+                          }
+                        >
+                          {widgetWidths.map((width) => (
+                            <option key={width} value={width}>
+                              {widthLabels[width]} ·{' '}
+                              {Math.round((width / 12) * 100)}%
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ab-field">
+                        Высота
+                        <select
+                          value={
+                            selectedLayout.heightPx !== undefined
+                              ? 'custom'
+                              : selectedLayout.height
+                          }
+                          onChange={(event) =>
+                            updateLayout(selectedId, {
+                              heightPx: undefined,
+                              height:
+                                event.target.value === 'auto'
+                                  ? 'auto'
+                                  : (Number(
+                                      event.target.value,
+                                    ) as AnalyticsWidgetLayout['height']),
+                            })
+                          }
+                        >
+                          <option value="auto">По содержимому</option>
+                          {selectedLayout.heightPx !== undefined && (
+                            <option value="custom">
+                              Точная: {selectedLayout.heightPx} px
+                            </option>
+                          )}
+                          {widgetHeights.map((height) => (
+                            <option key={height} value={height}>
+                              {widgetHeightPixels(height)} px
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ab-field">
+                        Точная высота, px
+                        <input
+                          type="number"
+                          min={80}
+                          max={5000}
+                          step={1}
+                          key={`${selectedId}:${selectedLayout.heightPx ?? selectedLayout.height}`}
+                          defaultValue={
+                            selectedLayout.heightPx ??
+                            (selectedLayout.height === 'auto'
+                              ? ''
+                              : widgetHeightPixels(selectedLayout.height))
+                          }
+                          placeholder="По содержимому"
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter')
+                              event.currentTarget.blur()
+                          }}
+                          onBlur={(event) => {
+                            if (event.target.value === '')
+                              updateLayout(selectedId, {
+                                height: 'auto',
+                                heightPx: undefined,
+                              })
+                            else if (
+                              Number.isFinite(event.target.valueAsNumber)
+                            )
+                              updateLayout(selectedId, {
+                                heightPx: exactWidgetHeight(
+                                  event.target.valueAsNumber,
+                                ),
+                              })
+                          }}
+                        />
+                      </label>
+                      <p className="ab-muted">
+                        График заполняет высоту блока. У длинного списка
+                        появляется внутренняя прокрутка. «По содержимому»
+                        показывает раздел целиком.
+                      </p>
+                      <div className="ab-pane-section">
+                        <h3>Порядок на странице</h3>
+                        <div className="ab-page-actions">
+                          <button
+                            type="button"
+                            className="ab-button"
+                            disabled={page.widgetIds.indexOf(selectedId) === 0}
+                            onClick={() => moveBlock(selectedId, -1)}
+                          >
+                            <ArrowUp size={15} />
+                            Выше
+                          </button>
+                          <button
+                            type="button"
+                            className="ab-button"
+                            disabled={page.widgetIds.at(-1) === selectedId}
+                            onClick={() => moveBlock(selectedId, 1)}
+                          >
+                            <ArrowDown size={15} />
+                            Ниже
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="ab-button ab-button--danger"
+                          disabled={page.widgetIds.length <= 1}
+                          onClick={() => removeBlock(selectedId)}
+                        >
+                          <Trash2 size={15} />
+                          Удалить блок
+                        </button>
+                        {page.widgetIds.length <= 1 && (
+                          <small>
+                            На странице должен остаться хотя бы один блок.
+                          </small>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="ab-empty">
+                      <Settings2 size={24} />
+                      <h2>Выберите блок</h2>
+                      <p>
+                        Нажмите «Настроить» на нужном блоке, чтобы изменить его
+                        размеры и положение.
+                      </p>
                     </div>
-                    <button
-                      className="analytics-admin__icon-button analytics-admin__icon-button--danger"
-                      disabled={settings.pages.length <= 1}
-                      onClick={() => removePage(page.id)}
-                      title="Удалить страницу"
-                      type="button"
-                    >
-                      <Trash2 aria-hidden="true" size={16} strokeWidth={2} />
-                    </button>
-                  </header>
-                  <div className="analytics-admin__selected-widgets">
-                    {page.widgetIds.map((widgetId, index) => {
-                      const widget = getAnalyticsWidget(widgetId)
-
+                  )}
+                </div>
+                <footer className="ab-sidebar-footer">
+                  {blockCount(page.widgetIds.length)} на странице
+                </footer>
+              </aside>
+              <section className="ab-canvas" aria-label="Холст конструктора">
+                <header className="ab-canvas-header">
+                  <div>
+                    <h2>{page.title}</h2>
+                    <p>{tabs.find((tab) => tab.id === page.tabId)?.label}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ab-button"
+                    onClick={() => setPane('catalog')}
+                  >
+                    <Plus size={16} />
+                    Добавить блок
+                  </button>
+                </header>
+                <div
+                  className="ab-canvas-scroll"
+                  onDragOver={(event) => {
+                    if (drag) event.preventDefault()
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault()
+                    if (drag && !page.widgetIds.includes(drag)) addBlock(drag)
+                    setDrag(null)
+                    setDrop(null)
+                  }}
+                >
+                  <div className="ab-canvas-note">
+                    <GripVertical size={14} />
+                    Перемещение — за заголовок. Размер — за нижний или правый
+                    край.
+                  </div>
+                  <AnalyticsWidgetGrid>
+                    {page.widgetIds.map((id, index) => {
+                      const size = widgetLayout(id, page.widgetLayouts?.[id]),
+                        widget = getAnalyticsWidget(id)
+                      const live = resizing?.id === id ? resizing : null
                       return (
                         <div
-                          className={[
-                            'analytics-admin__selected-widget',
-                            draggedWidget?.pageId === page.id && draggedWidget.widgetId === widgetId ? 'is-dragging' : '',
-                            dropTarget?.pageId === page.id && dropTarget.widgetId === widgetId ? `is-drop-${dropTarget.position}` : '',
-                          ].filter(Boolean).join(' ')}
-                          draggable
-                          key={widgetId}
-                          onDragEnd={() => {
-                            setDraggedWidget(null)
-                            setDropTarget(null)
-                          }}
-                          onDragOver={(event) => updateDropTarget(event, page.id, widgetId)}
-                          onDragStart={() => {
-                            setDraggedWidget({ pageId: page.id, source: 'page', widgetId })
-                            setDropTarget(null)
-                          }}
-                          onDrop={() => dropPageWidget(page.id, widgetId, dropTarget?.position ?? 'before')}
+                          key={id}
+                          className="analytics-widget-cell"
+                          style={
+                            {
+                              '--widget-width': live?.width ?? size.width,
+                            } as CSSProperties
+                          }
                         >
-                          <GripVertical aria-hidden="true" size={16} strokeWidth={2} />
-                          <span>{widget?.title ?? widgetId}</span>
-                          <button
-                            disabled={index === 0}
-                            onClick={() => movePageWidget(page.id, widgetId, -1)}
-                            title="Выше"
-                            type="button"
+                          <article
+                            className={`ab-card ${selectedId === id ? 'is-selected' : ''} ${drag === id ? 'is-dragging' : ''} ${drop?.id === id ? `is-drop-${drop.after ? 'after' : 'before'}` : ''}`}
+                            data-widget-id={id}
+                            onDragOver={(event) => {
+                              if (!drag || drag === id) return
+                              event.preventDefault()
+                              event.stopPropagation()
+                              const rect =
+                                event.currentTarget.getBoundingClientRect()
+                              setDrop({
+                                id,
+                                after:
+                                  event.clientY > rect.top + rect.height / 2,
+                              })
+                            }}
+                            onDrop={(event) => acceptDrop(event, id)}
                           >
-                            <ArrowUp aria-hidden="true" size={14} strokeWidth={2} />
-                          </button>
-                          <button
-                            disabled={index === page.widgetIds.length - 1}
-                            onClick={() => movePageWidget(page.id, widgetId, 1)}
-                            title="Ниже"
-                            type="button"
-                          >
-                            <ArrowDown aria-hidden="true" size={14} strokeWidth={2} />
-                          </button>
+                            <header className="ab-card-toolbar">
+                              <span
+                                className="ab-drag-title"
+                                draggable
+                                onDragStart={(event) => {
+                                  event.dataTransfer.setData('text/plain', id)
+                                  event.dataTransfer.effectAllowed = 'move'
+                                  setDrag(id)
+                                }}
+                                onDragEnd={() => {
+                                  setDrag(null)
+                                  setDrop(null)
+                                }}
+                              >
+                                <GripVertical size={16} />
+                                <strong>{widget?.title}</strong>
+                              </span>
+                              <div className="ab-card-actions">
+                                <IconButton
+                                  label={`Переместить «${widget?.title}» выше`}
+                                  disabled={index === 0}
+                                  onClick={() => moveBlock(id, -1)}
+                                >
+                                  <ArrowUp size={14} />
+                                </IconButton>
+                                <IconButton
+                                  label={`Переместить «${widget?.title}» ниже`}
+                                  disabled={index === page.widgetIds.length - 1}
+                                  onClick={() => moveBlock(id, 1)}
+                                >
+                                  <ArrowDown size={14} />
+                                </IconButton>
+                                <button
+                                  type="button"
+                                  className="ab-configure"
+                                  aria-label={`Настроить «${widget?.title}»`}
+                                  onClick={() => {
+                                    setSelected(id)
+                                    setPane('block')
+                                  }}
+                                >
+                                  <Settings2 size={14} />
+                                  Настроить
+                                </button>
+                              </div>
+                            </header>
+                            <AnalyticsWidgetSurface
+                              id={id}
+                              layout={page.widgetLayouts?.[id]}
+                              previewHeight={live?.height}
+                            >
+                              {renderAnalyticsConfiguredWidget(id)}
+                            </AnalyticsWidgetSurface>
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="ab-resize ab-resize--right"
+                              aria-label="Растянуть блок по ширине"
+                              onPointerDown={(event) =>
+                                startResize(event, id, 'width')
+                              }
+                            />
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="ab-resize ab-resize--bottom"
+                              aria-label="Растянуть блок по высоте"
+                              onPointerDown={(event) =>
+                                startResize(event, id, 'height')
+                              }
+                            />
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="ab-resize ab-resize--corner"
+                              aria-label="Растянуть блок по ширине и высоте"
+                              onPointerDown={(event) =>
+                                startResize(event, id, 'both')
+                              }
+                            >
+                              <span />
+                            </button>
+                            <footer className="ab-card-footer">
+                              {Math.round(
+                                ((live?.width ?? size.width) / 12) * 100,
+                              )}
+                              % ширины ·{' '}
+                              {live
+                                ? `${Math.round(live.height)} px`
+                                : size.heightPx !== undefined
+                                  ? `${size.heightPx} px`
+                                  : size.height === 'auto'
+                                    ? 'Высота по содержимому'
+                                    : `${widgetHeightPixels(size.height)} px`}
+                            </footer>
+                          </article>
                         </div>
                       )
                     })}
-                    <div
-                      className={[
-                        'analytics-admin__drop-end',
-                        draggedWidget?.pageId === page.id ? 'is-visible' : '',
-                      ].filter(Boolean).join(' ')}
-                      onDragOver={(event) => {
-                        if (draggedWidget?.pageId === page.id) {
-                          event.preventDefault()
-                          const lastWidgetId = page.widgetIds.at(-1)
-                          setDropTarget(lastWidgetId ? { pageId: page.id, position: 'after', widgetId: lastWidgetId } : null)
-                        }
-                      }}
-                      onDrop={() => dropWidgetAtEnd(page.id)}
-                    >
-                      В конец
-                    </div>
-                  </div>
-                  <div className="analytics-admin__widget-grid">
-                    {analyticsConstructorWidgets.map((widget) => (
-                      <label className="analytics-admin__widget" key={widget.id}>
-                        <input
-                          checked={page.widgetIds.includes(widget.id)}
-                          onChange={(event) => togglePageWidget(page.id, widget.id, event.currentTarget.checked)}
-                          type="checkbox"
-                        />
-                        <span>
-                          <strong>{getAnalyticsWidget(widget.id)?.title}</strong>
-                          <small>{widget.description}</small>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </article>
-              ))}
+                  </AnalyticsWidgetGrid>
+                  <button
+                    type="button"
+                    className={`ab-add-zone ${drag ? 'is-drag-over' : ''}`}
+                    onClick={() => setPane('catalog')}
+                  >
+                    <Plus size={18} />
+                    Добавить блок из каталога
+                  </button>
+                </div>
+              </section>
             </div>
-          </section>
-        ) : null}
-
-        {adminMode === 'preview' && previewPage ? (
-          <section className="analytics-admin__preview-shell">
-            <aside className="analytics-admin__preview-sidebar">
-              <div className="analytics-admin__panel-title analytics-admin__preview-sidebar-title">
-                <div className="analytics-admin__panel-title-main">
-                  <h2>Превью страницы</h2>
-                </div>
-                <button className="analytics-admin__icon-button" onClick={addPage} title="Добавить страницу" type="button">
-                  <Plus aria-hidden="true" size={16} strokeWidth={2} />
-                </button>
-              </div>
-
-              <label className="analytics-admin__field">
-                <span>Страница</span>
-                <select onChange={(event) => setPreviewPageId(event.currentTarget.value)} value={previewPage.id}>
-                  {settings.pages.map((page) => (
-                    <option key={page.id} value={page.id}>{page.title}</option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="analytics-admin__preview-pages-wrap">
-                <span>Страницы</span>
-                <div className="analytics-admin__preview-pages">
-                  {settings.pages.map((page) => (
-                    <button
-                      className={page.id === previewPage.id ? 'is-active' : ''}
-                      key={page.id}
-                      onClick={() => {
-                        setPreviewPageId(page.id)
-                        setActivePaletteGroupId(page.tabId)
-                      }}
-                      type="button"
-                    >
-                      <strong>{page.title}</strong>
-                      <span>{statisticsTabs.find((tab) => tab.id === page.tabId)?.label ?? page.tabId}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="analytics-admin__preview-palette">
-                <div className="analytics-admin__preview-palette-head">
-                  <span>Доступные блоки</span>
-                  <strong>{activePaletteWidgets.length}</strong>
-                </div>
-
-                <div className="analytics-admin__preview-palette-tabs" aria-label="Категории блоков">
-                  {analyticsConstructorWidgetGroups.map((group) => {
-                    const availableCount = group.widgets.filter((widget) => !previewPage.widgetIds.includes(widget.id)).length
-
-                    return (
-                      <button
-                        className={group.id === activePaletteGroup?.id ? 'is-active' : ''}
-                        key={group.id}
-                        onClick={() => setActivePaletteGroupId(group.id)}
-                        type="button"
-                      >
-                        <span>{group.title}</span>
-                        <small>{availableCount}</small>
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="analytics-admin__preview-palette-list">
-                  {activePaletteWidgets.length ? activePaletteWidgets.map((widget) => (
-                    <button
-                      draggable
-                      key={widget.id}
-                      onClick={() => togglePageWidget(previewPage.id, widget.id, true)}
-                      onDragEnd={() => {
-                        setDraggedWidget(null)
-                        setDropTarget(null)
-                      }}
-                      onDragStart={() => {
-                        setDraggedWidget({ pageId: previewPage.id, source: 'palette', widgetId: widget.id })
-                        setDropTarget(null)
-                      }}
-                      type="button"
-                    >
-                      <GripVertical aria-hidden="true" size={15} strokeWidth={2} />
-                      <span>
-                        <strong>{widget.title}</strong>
-                        <small>{widget.description}</small>
-                      </span>
-                    </button>
-                  )) : (
-                    <p>Все блоки этой категории уже добавлены</p>
-                  )}
-                </div>
-              </div>
-            </aside>
-
-            <div className="analytics-admin__preview-canvas">
-              <header className="analytics-admin__preview-header">
-                <div>
-                  <span>{statisticsTabs.find((tab) => tab.id === previewPage.tabId)?.label ?? previewPage.tabId}</span>
-                  <h2>{previewPage.title}</h2>
-                </div>
-                <button
-                  className="analytics-admin__icon-button analytics-admin__icon-button--danger"
-                  disabled={settings.pages.length <= 1}
-                  onClick={() => removePage(previewPage.id)}
-                  title="Удалить страницу"
-                  type="button"
-                >
-                  <Trash2 aria-hidden="true" size={16} strokeWidth={2} />
-                </button>
-              </header>
-
-              <div className="analytics-admin__preview-grid">
-                {previewPage.widgetIds.map((widgetId) => {
-                  const widget = getAnalyticsWidget(widgetId)
-                  const layout = getWidgetLayout(widgetId, previewPage.widgetLayouts?.[widgetId])
-
-                  return (
-                    <Fragment key={widgetId}>
-                      {renderDropPreview(previewPage.id, widgetId, 'before')}
-                      <div
-                        className={[
-                          getAnalyticsConfiguredWidgetClassName(widgetId, layout),
-                          'analytics-admin__preview-widget',
-                          draggedWidget?.pageId === previewPage.id && draggedWidget.widgetId === widgetId ? 'is-dragging' : '',
-                          dropTarget?.pageId === previewPage.id && dropTarget.widgetId === widgetId ? `is-drop-${dropTarget.position}` : '',
-                        ].filter(Boolean).join(' ')}
-                        data-preview-widget-id={widgetId}
-                        key={widgetId}
-                        onDragEnd={() => {
-                          setDraggedWidget(null)
-                          setDropTarget(null)
-                        }}
-                        onDragOver={(event) => updateDropTarget(event, previewPage.id, widgetId)}
-                        onDrop={() => dropPageWidget(previewPage.id, widgetId, dropTarget?.position ?? 'before')}
-                        onPointerDown={(event) => handlePreviewWidgetPointerDown(event, previewPage.id, widgetId, layout)}
-                      >
-                        <div className="analytics-admin__preview-widget-toolbar">
-                          <span>
-                            <GripVertical aria-hidden="true" size={15} strokeWidth={2} />
-                            {widget?.title ?? widgetId}
-                          </span>
-                          <div className="analytics-admin__preview-widget-actions">
-                            <button
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                cycleWidgetWidth(previewPage.id, widgetId)
-                              }}
-                              onMouseDown={(event) => event.stopPropagation()}
-                              title="Изменить ширину блока"
-                              type="button"
-                            >
-                              <Maximize2 aria-hidden="true" size={14} strokeWidth={2} />
-                              <small>{Math.round((layout.width / 12) * 100)}%</small>
-                            </button>
-                            <button
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                cycleWidgetHeight(previewPage.id, widgetId)
-                              }}
-                              onMouseDown={(event) => event.stopPropagation()}
-                              title="Изменить высоту блока"
-                              type="button"
-                            >
-                              <Rows3 aria-hidden="true" size={14} strokeWidth={2} />
-                              <small>{layout.height}</small>
-                            </button>
-                            <button
-                              disabled={previewPage.widgetIds.length <= 1}
-                              onClick={() => removePageWidget(previewPage.id, widgetId)}
-                              title="Удалить блок"
-                              type="button"
-                            >
-                              <X aria-hidden="true" size={14} strokeWidth={2} />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="analytics-admin__preview-widget-body">
-                          {renderAnalyticsConfiguredWidget(widgetId)}
-                        </div>
-                        <div className="analytics-admin__resize-handle analytics-admin__resize-handle--right" />
-                        <div className="analytics-admin__resize-handle analytics-admin__resize-handle--bottom" />
-                        <div className="analytics-admin__resize-handle analytics-admin__resize-handle--corner" />
-                      </div>
-                      {renderDropPreview(previewPage.id, widgetId, 'after')}
-                    </Fragment>
-                  )
-                })}
-                <div
-                  className={[
-                    'analytics-admin__preview-drop-end',
-                    draggedWidget?.pageId === previewPage.id ? 'is-visible' : '',
-                  ].filter(Boolean).join(' ')}
-                  onDragOver={(event) => {
-                    if (draggedWidget?.pageId === previewPage.id) {
-                      event.preventDefault()
-                      const lastWidgetId = previewPage.widgetIds.at(-1)
-                      setDropTarget(lastWidgetId ? { pageId: previewPage.id, position: 'after', widgetId: lastWidgetId } : null)
-                    }
-                  }}
-                  onDrop={() => dropWidgetAtEnd(previewPage.id)}
-                >
-                  Перетащите блок сюда
-                </div>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {saveStatus ? <p className="analytics-admin__status">{saveStatus}</p> : null}
+          )}
+        </div>
       </section>
     </PageContainer>
   )

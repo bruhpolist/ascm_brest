@@ -50,11 +50,12 @@ export type AnalyticsWidgetId =
   | 'warnings'
 
 export type AnalyticsWidgetWidth = 3 | 4 | 6 | 8 | 12
-export type AnalyticsWidgetHeight = 2 | 3 | 4 | 5 | 6 | 8
+export type AnalyticsWidgetHeight = 2 | 3 | 4 | 5 | 6 | 8 | 'auto'
 
 export type AnalyticsWidgetLayout = {
   width?: AnalyticsWidgetWidth
   height?: AnalyticsWidgetHeight
+  heightPx?: number
 }
 
 export type AnalyticsPageConfig = {
@@ -127,7 +128,7 @@ export const allowedAnalyticsWidgets = [
 ] as const
 
 export const allowedAnalyticsWidgetWidths = [3, 4, 6, 8, 12] as const
-export const allowedAnalyticsWidgetHeights = [2, 3, 4, 5, 6, 8] as const
+export const allowedAnalyticsWidgetHeights = [2, 3, 4, 5, 6, 8, 'auto'] as const
 
 export const defaultAnalyticsSettings: AnalyticsModuleSettings = {
   enabled: true,
@@ -188,12 +189,15 @@ function normalizeWidgetLayouts(value: unknown, widgetIds: AnalyticsWidgetId[]) 
       ? Number(layout.width) as AnalyticsWidgetWidth
       : undefined
     const height = isIncluded(allowedAnalyticsWidgetHeights.map(String), String(layout.height))
-      ? Number(layout.height) as AnalyticsWidgetHeight
+      ? layout.height === 'auto' ? 'auto' : Number(layout.height) as AnalyticsWidgetHeight
       : undefined
 
-    if (!width && !height) return []
+    const heightPx = typeof layout.heightPx === 'number' && Number.isFinite(layout.heightPx)
+      && layout.heightPx >= 80 && layout.heightPx <= 5000 ? Math.round(layout.heightPx) : undefined
 
-    return [[widgetId, { ...(width ? { width } : {}), ...(height ? { height } : {}) }]] as const
+    if (!width && !height && heightPx === undefined) return []
+
+    return [[widgetId, { ...(width ? { width } : {}), ...(height ? { height } : {}), ...(heightPx !== undefined ? { heightPx } : {}) }]] as const
   })
 
   return entries.length ? Object.fromEntries(entries) : undefined

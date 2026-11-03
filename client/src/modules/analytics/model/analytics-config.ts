@@ -42,11 +42,12 @@ export type AnalyticsWidgetId =
   | 'warnings'
 
 export type AnalyticsWidgetWidth = 3 | 4 | 6 | 8 | 12
-export type AnalyticsWidgetHeight = 2 | 3 | 4 | 5 | 6 | 8
+export type AnalyticsWidgetHeight = 2 | 3 | 4 | 5 | 6 | 8 | 'auto'
 
 export type AnalyticsWidgetLayout = {
   width?: AnalyticsWidgetWidth
   height?: AnalyticsWidgetHeight
+  heightPx?: number
 }
 
 export type AnalyticsWidget = {

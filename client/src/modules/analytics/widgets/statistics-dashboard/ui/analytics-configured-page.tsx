@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
-import { getAnalyticsWidget, type AnalyticsPageConfig, type AnalyticsWidgetId, type AnalyticsWidgetLayout } from '../../../model/analytics-config'
+import type { CSSProperties, ReactNode } from 'react'
+import { AnalyticsWidgetGrid, AnalyticsWidgetSurface } from '../../../ui/analytics-widget-grid'
+import { widgetLayout } from '../../../model/builder-layout'
+import { type AnalyticsPageConfig, type AnalyticsWidgetId } from '../../../model/analytics-config'
 import type { AiStatisticsAnalysis } from '../model/statistics-data'
 import { FeedersStatusPanel } from './feeders-status-panel'
 import { LoadForecastChart } from './load-forecast-chart'
@@ -50,19 +52,6 @@ function formatAnalysisDate(periodEnd?: string, completedAt?: string | null) {
     : null
 
   return `Данные отчета за ${reportDate}${analysisDate ? ` • ИИ-анализ ${analysisDate}` : ''}`
-}
-
-export function getAnalyticsConfiguredWidgetClassName(widgetId: AnalyticsWidgetId, layout?: AnalyticsWidgetLayout) {
-  const defaultLayout = getAnalyticsWidget(widgetId)?.defaultLayout
-  const width = layout?.width ?? defaultLayout?.width ?? 6
-  const height = layout?.height ?? defaultLayout?.height ?? 3
-
-  return [
-    'analytics-configured-widget',
-    `analytics-configured-widget--width-${width}`,
-    `analytics-configured-widget--height-${height}`,
-    width === 12 ? 'analytics-configured-widget--wide' : '',
-  ].filter(Boolean).join(' ')
 }
 
 const summaryWidgetIndex: Partial<Record<AnalyticsWidgetId, number>> = {
@@ -223,16 +212,19 @@ export function AnalyticsConfiguredPage({
         title={page.title}
       />
 
-      <div className="analytics-configured-grid">
+      <AnalyticsWidgetGrid>
         {page.widgetIds.map((widgetId, index) => (
           <div
-            className={getAnalyticsConfiguredWidgetClassName(widgetId, page.widgetLayouts?.[widgetId])}
+            className="analytics-widget-cell"
+            style={{ '--widget-width': widgetLayout(widgetId, page.widgetLayouts?.[widgetId]).width } as CSSProperties}
             key={`${page.id}:${widgetId}:${index}`}
           >
-            {renderAnalyticsConfiguredWidget(widgetId, analysis)}
+            <AnalyticsWidgetSurface id={widgetId} layout={page.widgetLayouts?.[widgetId]}>
+              {renderAnalyticsConfiguredWidget(widgetId, analysis)}
+            </AnalyticsWidgetSurface>
           </div>
         ))}
-      </div>
+      </AnalyticsWidgetGrid>
     </section>
   )
 }

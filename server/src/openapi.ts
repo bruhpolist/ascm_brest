@@ -955,7 +955,8 @@ export const openApiDocument = {
         type: 'object',
         properties: {
           width: { type: 'integer', enum: [3, 4, 6, 8, 12], description: 'Ширина блока в 12-колоночной сетке.' },
-          height: { type: 'integer', enum: [2, 3, 4, 5, 6, 8], description: 'Высота блока в строках автолейаута.' },
+          height: { oneOf: [{ type: 'integer', enum: [2, 3, 4, 5, 6, 8] }, { type: 'string', enum: ['auto'] }], description: 'Высота блока в строках либо auto — по содержимому.' },
+          heightPx: { type: 'integer', minimum: 80, maximum: 5000, description: 'Точная высота содержимого в пикселях, имеет приоритет над height.' },
         },
       },
       AnalyticsPageConfig: {
