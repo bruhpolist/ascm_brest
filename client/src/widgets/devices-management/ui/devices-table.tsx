@@ -1,75 +1,47 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import type { ManagedDevice } from '../model/devices'
 import { DeviceStatusBadge } from './device-status-badge'
-import chevronUpIcon from '../../../assets/figma/devices/chevron-up.svg'
 
-type DevicesTableProps = {
-  devices: ManagedDevice[]
+const columns = [
+  ['station', 'Подстанция'], ['device', 'Устройство'], ['ipAddress', 'IP-адрес'],
+  ['port', 'Порт'], ['protocol', 'Протокол'], ['availability', 'Статус доступности'],
+  ['lastActivity', 'Последняя активность'],
+] as const
+type Column = typeof columns[number][0]
+function value(device: ManagedDevice, key: Column) {
+  if (key === 'station') return device.physicalAddress
+  if (key === 'device') return device.substationName.replace(/^ТП\s*№\s*\d+\s*[·:—-]\s*/i, '')
+  if (key === 'availability') return device.availability === 'online' ? 'Онлайн' : 'Офлайн'
+  return device[key]
 }
-
-const columnClass = 'flex min-w-0 flex-1 items-center justify-center px-[8px] py-[10px]'
-
-export function DevicesTable({ devices }: DevicesTableProps) {
+function sortValue(device: ManagedDevice, key: Column) {
+  const text = value(device, key)
+  if (key === 'lastActivity') {
+    const match = text.match(/^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})/)
+    if (match) return `${match[3]}${match[2]}${match[1]}${match[4]}${match[5]}`
+  }
+  return text
+}
+export function DevicesTable({ devices }: { devices: ManagedDevice[] }) {
+  const [sort, setSort] = useState<{ key: Column; asc: boolean }>({ key: 'station', asc: true })
+  const rows = useMemo(() => [...devices].sort((a, b) => sortValue(a, sort.key).localeCompare(sortValue(b, sort.key), 'ru', { numeric: true }) * (sort.asc ? 1 : -1)), [devices, sort])
   return (
-    <div className="w-full overflow-x-auto rounded-[10px] border border-[rgba(0,0,0,0.1)] bg-white px-px pb-[8px]">
-      <div className="min-w-[1040px]">
-        <div className="bg-[#f1f5f9]">
-          <div className="flex w-full items-center border-b border-[rgba(0,0,0,0.1)]">
-            <div className={`${columnClass} justify-start gap-[7px]`}>
-              <span className="text-[14px] font-normal leading-[19px] text-[#001221]">Название подстанции</span>
-              <img alt="" className="h-[16px] w-[16px] shrink-0" src={chevronUpIcon} />
-            </div>
-            <div className={`${columnClass} justify-start`}>
-              <span className="text-[14px] font-normal leading-[19px] text-[#001221]">Физический адрес</span>
-            </div>
-            <div className={columnClass}>
-              <span className="text-[14px] font-normal leading-[19px] text-[#001221]">IP-адрес</span>
-            </div>
-            <div className={columnClass}>
-              <span className="text-[14px] font-normal leading-[19px] text-[#001221]">Порт</span>
-            </div>
-            <div className={columnClass}>
-              <span className="text-[14px] font-normal leading-[19px] text-[#001221]">Протокол</span>
-            </div>
-            <div className={columnClass}>
-              <span className="text-center text-[14px] font-normal leading-[19px] text-[#001221]">Статус доступности</span>
-            </div>
-            <div className={columnClass}>
-              <span className="text-[14px] font-normal leading-[19px] text-[#001221]">Последняя активность</span>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          {devices.map((device, index) => (
-            <div
-              className={`flex w-full items-center ${index === devices.length - 1 ? '' : 'border-b border-[rgba(0,0,0,0.1)]'}`}
-              key={device.id}
-            >
-              <div className={`${columnClass} justify-start py-[9px]`}>
-                <span className="min-w-0 flex-1 text-[14px] font-normal leading-[19px] text-[#001221]">{device.substationName}</span>
-              </div>
-              <div className={`${columnClass} justify-start py-[9px]`}>
-                <span className="min-w-0 flex-1 text-[14px] font-normal leading-[19px] text-[#001221]">{device.physicalAddress}</span>
-              </div>
-              <div className={`${columnClass} py-[9px]`}>
-                <span className="font-mono text-[14px] leading-[18px] text-[#001221]">{device.ipAddress}</span>
-              </div>
-              <div className={`${columnClass} py-[9px]`}>
-                <span className="text-[14px] font-normal leading-[19px] text-[#001221]">{device.port}</span>
-              </div>
-              <div className={`${columnClass} py-[9px]`}>
-                <span className="text-[14px] font-normal leading-[19px] text-[#001221]">{device.protocol}</span>
-              </div>
-              <div className={`${columnClass} py-[8px]`}>
-                <DeviceStatusBadge availability={device.availability} />
-              </div>
-              <div className={`${columnClass} py-[9px]`}>
-                <span className="text-[14px] font-normal leading-[19px] text-[#697988]">{device.lastActivity}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+    <div className="w-full overflow-x-auto rounded-[10px] border border-[#e5e7eb] bg-white">
+      <table className="devices-management-table">
+        <thead><tr>{columns.map(([key, label]) => (
+          <th key={key} aria-sort={sort.key === key ? sort.asc ? 'ascending' : 'descending' : 'none'}>
+            <div className="devices-management-table__heading"><span>{label}</span>
+            <button aria-label={`Сортировать: ${label}`} type="button" onClick={() => setSort({ key, asc: sort.key === key ? !sort.asc : true })}>
+              {sort.key === key ? sort.asc ? <ArrowUp size={16} aria-hidden="true" /> : <ArrowDown size={16} aria-hidden="true" /> : <ArrowUpDown size={16} aria-hidden="true" />}
+            </button></div>
+          </th>
+        ))}</tr></thead>
+        <tbody>{rows.map((device) => <tr key={device.id}>{columns.map(([key]) => (
+          <td key={key}>{key === 'availability' ? <DeviceStatusBadge availability={device.availability} /> : value(device, key)}</td>
+        ))}</tr>)}</tbody>
+      </table>
+      {!rows.length ? <p className="p-4 text-sm text-gray-500">Устройства не найдены</p> : null}
     </div>
   )
 }

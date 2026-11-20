@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { FloatingMenu } from './floating-menu'
 import { ChevronDown, Search } from 'lucide-react'
 
 type SearchableSelectProps = {
@@ -17,21 +18,6 @@ export function SearchableSelect({ label, onChange, options, placeholder, value 
     () => options.filter((option) => option.toLowerCase().includes(query.trim().toLowerCase())),
     [options, query],
   )
-
-  useEffect(() => {
-    if (!isOpen) {
-      return undefined
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-
-    window.addEventListener('pointerdown', handlePointerDown)
-    return () => window.removeEventListener('pointerdown', handlePointerDown)
-  }, [isOpen])
 
   return (
     <label className="searchable-select" ref={rootRef}>
@@ -52,7 +38,7 @@ export function SearchableSelect({ label, onChange, options, placeholder, value 
       </button>
 
       {isOpen ? (
-        <div className="searchable-select__menu">
+        <FloatingMenu open={isOpen} anchorRef={rootRef} onClose={() => setOpen(false)} className="searchable-select__menu" role="listbox" label={label}>
           <div className="searchable-select__search">
             <Search aria-hidden="true" size={16} strokeWidth={2} />
             <input
@@ -68,6 +54,8 @@ export function SearchableSelect({ label, onChange, options, placeholder, value 
               <button
                 className={option === value ? 'searchable-select__option searchable-select__option--active' : 'searchable-select__option'}
                 key={option}
+                role="option" aria-selected={option === value}
+                onClick={() => { onChange(option); setQuery(''); setOpen(false) }}
                 onPointerDown={(event) => {
                   event.preventDefault()
                   onChange(option)
@@ -81,7 +69,7 @@ export function SearchableSelect({ label, onChange, options, placeholder, value 
             ))}
             {filteredOptions.length === 0 ? <p>Ничего не найдено</p> : null}
           </div>
-        </div>
+        </FloatingMenu>
       ) : null}
     </label>
   )

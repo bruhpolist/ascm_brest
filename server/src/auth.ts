@@ -72,6 +72,9 @@ export function setAuthCookie(res: Response, token: string) {
     path: '/',
     maxAge: sessionTtlMs,
   })
+  if (res.locals.browserId) res.cookie(`${config.authCookieName}_browser`, res.locals.browserId, {
+    httpOnly: true, secure: config.authCookieSecure, sameSite: 'lax', path: '/', maxAge: 365 * 86400000,
+  })
 }
 
 export function clearAuthCookie(res: Response) {
@@ -230,18 +233,30 @@ export function validateIpWhitelist(ipAddress: string, settings: SecuritySetting
   return []
 }
 
+export function getBrowserId(req: Request) {
+  const value = parseCookies(req.headers.cookie)[`${config.authCookieName}_browser`]
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? value : null
+}
+
 export async function createSession(userId: string, req?: Request) {
   const token = crypto.randomBytes(32).toString('base64url')
   const tokenHash = hashToken(token)
   const ipAddress = req ? getClientIp(req) : null
   const userAgent = req?.headers['user-agent'] ?? null
+  const browserId = req ? getBrowserId(req) ?? crypto.randomBytes(32).toString('hex') : null
+  if (req?.res && browserId) req.res.locals.browserId = browserId
+  // Adopt the current session when upgrading an existing browser.
+  if (req && getSessionToken(req)) await db.query(`delete from user_sessions where user_id = $1 and token_hash = $2`, [userId, hashToken(getSessionToken(req)!)])
 
   await db.query(
     `
-      insert into user_sessions (user_id, token_hash, expires_at, ip_address, user_agent)
-      values ($1, $2, now() + ($3::text || ' days')::interval, $4, $5)
+      insert into user_sessions (user_id, token_hash, expires_at, ip_address, user_agent, browser_id)
+      values ($1, $2, now() + ($3::text || ' days')::interval, $4, $5, $6)
+      on conflict (user_id, browser_id) do update set token_hash = excluded.token_hash,
+        expires_at = excluded.expires_at, ip_address = excluded.ip_address, user_agent = excluded.user_agent,
+        created_at = now(), last_seen_at = now()
     `,
-    [userId, tokenHash, String(config.authSessionTtlDays), ipAddress, userAgent],
+    [userId, tokenHash, String(config.authSessionTtlDays), ipAddress, userAgent, browserId],
   )
 
   return token

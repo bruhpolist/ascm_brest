@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AddDeviceModal } from '../../../features/devices/add-device/ui/add-device-modal'
 import { managedDevices, type ManagedDevice } from '../../../widgets/devices-management/model/devices'
 import { DevicesTable } from '../../../widgets/devices-management/ui/devices-table'
@@ -18,7 +19,9 @@ const pageTabs: Array<{ id: DevicesPageTab; label: string }> = [
 
 export function DevicesPage() {
   const [devices, setDevices] = useState<ManagedDevice[]>(managedDevices)
-  const [activePageTab, setActivePageTab] = useState<DevicesPageTab>('devices')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activePageTab: DevicesPageTab = searchParams.get('tab') === 'substations' ? 'substations' : 'devices'
+  function setActivePageTab(tab: DevicesPageTab) { setSearchParams(current => { const next = new URLSearchParams(current); next.set('tab', tab); return next }) }
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<DeviceStatusFilter>('all')
   const [protocolFilter, setProtocolFilter] = useState<DeviceProtocolFilter>('all')

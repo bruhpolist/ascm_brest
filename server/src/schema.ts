@@ -46,6 +46,8 @@ create table if not exists user_sessions (
 
 alter table user_sessions add column if not exists ip_address text;
 alter table user_sessions add column if not exists user_agent text;
+alter table user_sessions add column if not exists browser_id text;
+create unique index if not exists user_sessions_browser_idx on user_sessions(user_id, browser_id);
 
 create index if not exists user_sessions_user_id_idx on user_sessions(user_id);
 create index if not exists user_sessions_expires_at_idx on user_sessions(expires_at);

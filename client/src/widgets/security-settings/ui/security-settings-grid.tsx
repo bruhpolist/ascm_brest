@@ -10,7 +10,8 @@ type SecuritySettingsGridProps = {
 }
 
 export function SecuritySettingsGrid({ settings, onChange }: SecuritySettingsGridProps) {
-  const securitySettingCards = getSecuritySettingCards(settings)
+  const order = ['password-policy', 'blocking', 'sessions']
+  const securitySettingCards = getSecuritySettingCards(settings).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
 
   return (
     <section className="security-settings-grid" aria-label="Настройки безопасности">

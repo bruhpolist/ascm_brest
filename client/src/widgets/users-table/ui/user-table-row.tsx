@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { FloatingMenu } from '../../../shared/ui/floating-menu'
 import { Check, ChevronDown, Lock, MoreHorizontal, Trash2, Unlock } from 'lucide-react'
 import {
   getUserInitials,
@@ -35,28 +36,6 @@ const statusToneClass = {
   'temporarily-blocked': 'text-[#f59e0b]',
 } as const
 
-function useCloseOnOutsideClick<T extends HTMLElement>(isOpen: boolean, onClose: () => void) {
-  const ref = useRef<T | null>(null)
-
-  useEffect(() => {
-    if (!isOpen) {
-      return undefined
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!ref.current?.contains(event.target as Node)) {
-        onClose()
-      }
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown)
-
-    return () => document.removeEventListener('pointerdown', handlePointerDown)
-  }, [isOpen, onClose])
-
-  return ref
-}
-
 type RoleSelectProps = {
   onChange?: (role: SystemUserRole) => void
   options: SystemUserRole[]
@@ -65,12 +44,13 @@ type RoleSelectProps = {
 
 function RoleSelect({ onChange, options, value }: RoleSelectProps) {
   const [isOpen, setOpen] = useState(false)
-  const containerRef = useCloseOnOutsideClick<HTMLDivElement>(isOpen, () => setOpen(false))
+  const containerRef = useRef<HTMLDivElement>(null)
 
   return (
     <div className="relative mr-8" ref={containerRef}>
       <button
         aria-expanded={isOpen}
+        aria-haspopup="listbox"
         className="flex h-[30px] w-full items-center justify-between gap-2 rounded-md border border-transparent bg-[#eef0f3] px-2 text-left text-[14px] leading-[18px] text-[#6b7280] transition hover:border-[#d7dce3] hover:bg-white"
         onClick={() => setOpen((current) => !current)}
         type="button"
@@ -82,11 +62,7 @@ function RoleSelect({ onChange, options, value }: RoleSelectProps) {
         />
       </button>
 
-      <div
-        className={`absolute left-0 top-[36px] z-20 w-full min-w-[190px] origin-top rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.14)] transition duration-150 ${
-          isOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
-        }`}
-      >
+      <FloatingMenu open={isOpen} anchorRef={containerRef} onClose={() => setOpen(false)} className="rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-lg" role="listbox" label="Роль пользователя">
         {options.map((option) => {
           const isSelected = option === value
 
@@ -96,6 +72,7 @@ function RoleSelect({ onChange, options, value }: RoleSelectProps) {
                 isSelected ? 'bg-[#f3f4f6] text-[#111827]' : 'text-[#4b5563] hover:bg-[#f8fafc]'
               }`}
               key={option}
+              role="option" aria-selected={isSelected}
               onClick={() => {
                 onChange?.(option)
                 setOpen(false)
@@ -107,7 +84,7 @@ function RoleSelect({ onChange, options, value }: RoleSelectProps) {
             </button>
           )
         })}
-      </div>
+      </FloatingMenu>
     </div>
   )
 }
@@ -121,7 +98,7 @@ type ActionsMenuProps = {
 
 function ActionsMenu({ isBlocked, onBlockToggle, onDelete, userName }: ActionsMenuProps) {
   const [isOpen, setOpen] = useState(false)
-  const containerRef = useCloseOnOutsideClick<HTMLDivElement>(isOpen, () => setOpen(false))
+  const containerRef = useRef<HTMLDivElement>(null)
 
   return (
     <div className="relative justify-self-center" ref={containerRef}>
@@ -135,11 +112,7 @@ function ActionsMenu({ isBlocked, onBlockToggle, onDelete, userName }: ActionsMe
         <MoreHorizontal size={16} />
       </button>
 
-      <div
-        className={`absolute right-0 top-9 z-30 w-[184px] origin-top-right rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.14)] transition duration-150 ${
-          isOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
-        }`}
-      >
+      <FloatingMenu open={isOpen} anchorRef={containerRef} onClose={() => setOpen(false)} width={200} align="end" className="rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-lg" role="menu" label={userName}>
         <button
           className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-left text-[14px] leading-5 text-[#4b5563] transition hover:bg-[#f8fafc] hover:text-[#111827]"
           onClick={() => {
@@ -163,7 +136,7 @@ function ActionsMenu({ isBlocked, onBlockToggle, onDelete, userName }: ActionsMe
           <Trash2 size={15} />
           Удалить
         </button>
-      </div>
+      </FloatingMenu>
     </div>
   )
 }
@@ -202,7 +175,7 @@ export function UserTableRow({
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
         <span>{user.statusLabel ?? userStatusLabels[user.status]}</span>
         {user.statusReason ? (
-          <span className="pointer-events-none absolute left-0 top-7 z-40 w-[240px] rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-[12px] leading-4 text-[#4b5563] opacity-0 shadow-[0_12px_32px_rgba(15,23,42,0.14)] transition group-hover:opacity-100">
+          <span className="pointer-events-none absolute left-0 top-7 z-40 w-[240px] rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-[12px] leading-4 text-[#4b5563] hidden shadow-[0_12px_32px_rgba(15,23,42,0.14)] transition group-hover:block">
             {user.statusReason}
           </span>
         ) : null}

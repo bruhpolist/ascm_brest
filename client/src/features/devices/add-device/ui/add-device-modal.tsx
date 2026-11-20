@@ -111,7 +111,7 @@ export function AddDeviceModal({ isOpen, onClose, onSubmit }: AddDeviceModalProp
     || !form.lastActivity.trim()
 
   return (
-    <Modal className="w-[560px] max-w-[calc(100vw-32px)] overflow-hidden" isOpen={isOpen} title="Добавить устройство" onClose={onClose}>
+    <Modal className="w-[560px] max-w-[calc(100vw-32px)] overflow-x-hidden overflow-y-auto" isOpen={isOpen} title="Добавить устройство" onClose={onClose}>
       <form className="flex flex-col gap-[20px] p-[24px]" onSubmit={handleSubmit}>
         <div className="grid grid-cols-2 gap-[16px] max-[640px]:grid-cols-1">
           <TextField

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Clock3, KeyRound, LockKeyhole, Shield, TriangleAlert } from 'lucide-react'
+import { Clock3, KeyRound, LockKeyhole, TriangleAlert } from 'lucide-react'
 
 export type SecuritySettingRow =
   | {
@@ -107,28 +107,6 @@ export function getSecuritySettingCards(settings: SecuritySettings): SecuritySet
         description: 'Нельзя повторять последние N',
         value: String(settings.passwordHistoryCount),
         unit: 'паролей',
-      },
-    ],
-  },
-  {
-    id: 'two-factor',
-    title: 'Двухфакторная аутентификация',
-    icon: Shield,
-    tone: 'green',
-    rows: [
-      {
-        type: 'switch',
-        key: 'twoFactorEnabled',
-        label: 'Включить 2FA',
-        description: 'Обязательно для всех пользователей',
-        enabled: settings.twoFactorEnabled,
-      },
-      {
-        type: 'segments',
-        key: 'twoFactorMethod',
-        label: 'Метод',
-        options: ['TOTP', 'SMS', 'Email'],
-        activeOption: settings.twoFactorMethod,
       },
     ],
   },

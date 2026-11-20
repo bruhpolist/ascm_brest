@@ -176,31 +176,12 @@ export function RolesPage() {
         isOpen={isModalOpen}
         key={editingRole?.id ?? 'create-role'}
         onClose={() => setModalOpen(false)}
-        onSubmit={(payload) => {
-          if (editingRole) {
-            apiFetch(`/roles/${editingRole.id}`, {
-              method: 'PUT',
-              json: {
-                name: payload.name,
-                description: payload.description,
-                permissions: payload.access,
-              },
-            })
-              .then(() => loadRoles())
-              .catch(() => undefined)
-            return
-          }
-
-          apiFetch('/roles', {
-            method: 'POST',
-            json: {
-              name: payload.name,
-              description: payload.description,
-              permissions: payload.access,
-            },
+        onSubmit={async (payload) => {
+          await apiFetch(editingRole ? `/roles/${editingRole.id}` : '/roles', {
+            method: editingRole ? 'PUT' : 'POST',
+            json: { name: payload.name, description: payload.description, permissions: payload.access },
           })
-            .then(() => loadRoles())
-            .catch(() => undefined)
+          await loadRoles()
         }}
         role={editingRole}
       />

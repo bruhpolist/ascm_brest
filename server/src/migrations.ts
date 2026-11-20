@@ -30,6 +30,13 @@ const migrations: Migration[] = [
     description: 'Alarm response, manual assessment and resolution evidence',
     sql: alarmCaseSql,
   },
+  {
+    id: '0013_browser_sessions',
+    description: 'Identify browser sessions independently of IP address',
+    sql: `alter table user_sessions add column if not exists browser_id text;
+      create unique index if not exists user_sessions_browser_idx on user_sessions(user_id, browser_id);`,
+  },
+
 ]
 
 export async function runMigrations() {

@@ -10,7 +10,7 @@ export type PermissionAction =
   | 'export'
   | 'clear'
 
-export type RoleName = 'Администратор' | 'Диспетчер' | 'Инженер' | 'Наблюдатель' | 'Не определено'
+export type RoleName = string
 
 export type AccessModule =
   | 'Пользователи'

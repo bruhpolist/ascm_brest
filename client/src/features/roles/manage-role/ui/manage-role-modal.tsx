@@ -1,17 +1,15 @@
 import { X } from 'lucide-react'
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   accessModules,
   permissionActions,
-  roleOptions,
   type AccessRole,
   type PermissionAction,
   type RoleAccess,
   type RoleName,
 } from '../../../../entities/role/model/roles'
 import { useModalPresence } from '../../../../shared/lib/use-modal-presence'
-import { CustomSelect } from '../../../../shared/ui/custom-select'
 
 type RoleFormPayload = {
   name: RoleName
@@ -24,10 +22,12 @@ type ManageRoleModalProps = {
   isOpen: boolean
   role?: AccessRole | null
   onClose: () => void
-  onSubmit: (payload: RoleFormPayload) => void
+  onSubmit: (payload: RoleFormPayload) => void | Promise<void>
 }
 
 export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleModalProps) {
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const { isExiting, shouldRender } = useModalPresence(isOpen)
 
   if (!shouldRender) {
@@ -36,7 +36,7 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
 
   const isEditMode = Boolean(role)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const access: RoleAccess = {}
@@ -45,13 +45,21 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
       access[module] = formData.getAll(`access:${module}`) as PermissionAction[]
     })
 
-    onSubmit({
-      name: String(formData.get('name') ?? '') as RoleName,
-      description: String(formData.get('description') ?? ''),
-      usersCount: Number(formData.get('usersCount') ?? 0),
-      access,
-    })
-    onClose()
+    setError('')
+    setSaving(true)
+    try {
+      await onSubmit({
+        name: String(formData.get('name') ?? '').trim() as RoleName,
+        description: String(formData.get('description') ?? ''),
+        usersCount: Number(formData.get('usersCount') ?? 0),
+        access,
+      })
+      onClose()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Не удалось сохранить роль')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return createPortal(
@@ -82,12 +90,10 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
 
         <form className="max-h-[calc(90vh-89px)] overflow-y-auto px-6 py-5" onSubmit={handleSubmit}>
           <div className="grid gap-4">
-            <CustomSelect
-              defaultValue={role?.name ?? roleOptions[0]}
-              label="Название роли"
-              name="name"
-              options={roleOptions.map((roleName) => ({ label: roleName, value: roleName }))}
-            />
+            <label className="grid gap-1.5 text-[14px] font-medium leading-5 text-[#111827]">
+              Название роли
+              <input className="h-10 min-w-0 rounded-md border border-[#e5e7eb] px-3" defaultValue={role?.name ?? ''} name="name" placeholder="Например, Технолог" required maxLength={120} />
+            </label>
             <RoleField
               defaultValue={role?.description}
               label="Описание"
@@ -137,6 +143,7 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
             ))}
           </div>
 
+          {error ? <p role="alert" className="mt-4 text-red-600">{error}</p> : null}
           <div className="mt-5 flex justify-end gap-3">
             <button
               className="h-10 rounded-md border border-[#e5e7eb] bg-white px-4 text-[14px] font-medium text-[#111827]"
@@ -147,7 +154,7 @@ export function ManageRoleModal({ isOpen, role, onClose, onSubmit }: ManageRoleM
             </button>
             <button
               className="h-10 rounded-md border border-[#1f1f1f] bg-[#1f1f1f] px-4 text-[14px] font-medium text-white"
-              type="submit"
+              disabled={saving} type="submit"
             >
               {isEditMode ? 'Сохранить' : 'Создать'}
             </button>
