@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="19.8701" height="19.7722" viewBox="0 0 19.8701 19.7722" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="end_circle">
+<ellipse cx="9.93505" cy="9.88612" rx="8.04893" ry="8" fill="#439944"/>
+<mask id="stroke0_0_36" maskUnits="userSpaceOnUse" x="-0.11388" y="-0.11388" width="20" height="20" fill="black">
+<rect fill="white" x="-0.11388" y="-0.11388" width="20" height="20"/>
+<path d="M17.984 9.88612C17.984 14.3044 14.3803 17.8861 9.93505 17.8861C5.48975 17.8861 1.88612 14.3044 1.88612 9.88612C1.88612 5.46784 5.48975 1.88612 9.93505 1.88612C14.3803 1.88612 17.984 5.46784 17.984 9.88612Z"/>
+</mask>
+<ellipse cx="9.93505" cy="9.88612" rx="8.04893" ry="8" stroke-width="3.77224" stroke="#D1FFF0" mask="url(#stroke0_0_36)"/>
+</g>
+</svg>

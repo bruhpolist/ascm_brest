@@ -27,7 +27,7 @@ const statusLegend = [
 ]
 
 export function MapsPage() {
-  const [selectedMarker, setSelectedMarker] = useState<SubstationMarker | null>(substationMarkers[5])
+  const [selectedMarker, setSelectedMarker] = useState<SubstationMarker | null>(substationMarkers[0])
   const [activeTab, setActiveTab] = useState<'stations' | 'requests'>('stations')
   const [selectedRequest, setSelectedRequest] = useState<ServiceRequest>(serviceRequests[0])
   const [requestStatus, setRequestStatus] = useState<'all' | ServiceRequestStatus>('all')

@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+import { Network, Cpu, ArrowUpRight } from 'lucide-react'
+import { hasDefaultScheme, readStoredScheme, stationSchemeKey } from '../../../shared/ui/scheme-elements'
 import {
   substationStatusLabels,
   substationSummary,
@@ -9,15 +12,18 @@ type SubstationDetailsPanelProps = {
 }
 
 const statusToneClass = {
-  online: 'bg-[#34d399] text-[#34d399]',
-  unstable: 'bg-[#f5aa27] text-[#f5aa27]',
-  alarm: 'bg-[#ff5c58] text-[#ff5c58]',
+  online: 'text-[#15803d]',
+  unstable: 'text-[#a16207]',
+  alarm: 'text-[#b91c1c]',
 } as const
 
 export function SubstationDetailsPanel({ marker }: SubstationDetailsPanelProps) {
   if (!marker) {
     return null
   }
+
+  const number = Number(marker.id.replace('tp-', ''))
+  const hasScheme = hasDefaultScheme(number) || Boolean(readStoredScheme(stationSchemeKey(number)))
 
   return (
     <aside className="flex w-[382px] shrink-0 flex-col gap-3 max-[1280px]:w-full">
@@ -43,12 +49,10 @@ export function SubstationDetailsPanel({ marker }: SubstationDetailsPanelProps) 
           </div>
         </div>
 
-        <button
-          className="mt-2 h-8 w-full rounded-md border-0 bg-[#1f1f1f] px-3 text-[14px] font-medium leading-5 text-white"
-          type="button"
-        >
-          Перейти к устройству
-        </button>
+        <div className="map-station-links">
+          {hasScheme ? <Link to={`/schemes?tp=${number}`}><Network size={16} aria-hidden="true" />Перейти к мнемосхеме<ArrowUpRight size={16} aria-hidden="true" /></Link> : <span className="map-station-links__unavailable">Мнемосхема ТП №{number} пока не добавлена</span>}
+          <Link to={`/devices?tab=substations&tp=${number}`}><Cpu size={16} aria-hidden="true" />Перейти к подстанции<ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </div>
       </section>
 
       <section className="rounded-lg border border-[#e5e7eb] bg-white px-[17px] py-[17px]">

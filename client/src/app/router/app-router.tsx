@@ -147,6 +147,10 @@ export function AppRouter() {
           element={<MapsPage />}
         />
         <Route
+          path="schemes/:station/:sectionId"
+          element={<SchemesPage />}
+        />
+        <Route
           path="schemes"
           element={<SchemesPage />}
         />

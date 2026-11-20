@@ -22,6 +22,7 @@
 - [Локальные seed-пользователи](development/test-users.txt) — не учётные данные production
 - [Памятка разработчику аналитики](analytics/AI_AGENT.md)
 - [Архитектура Analytics](analytics-module-architecture.md)
+- [Схемы подстанций и источник макета ТП №2](development/schemes.md)
 - [Чек-лист ручной проверки](project/functional-checklist.md)
 
 ## История

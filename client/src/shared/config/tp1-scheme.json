@@ -1,0 +1,6955 @@
+{
+  "version": 1,
+  "name": "Тяговая подстанция №1",
+  "substationNumber": 1,
+  "exportedAt": "2026-11-20T00:00:00.000Z",
+  "canvas": {
+    "x": 0,
+    "y": 0,
+    "width": 2148,
+    "height": 1194.999755859375
+  },
+  "elements": [
+    {
+      "id": "tp1-242-13008",
+      "figmaNodeId": "242:13008",
+      "kind": "voltage_bus",
+      "label": "",
+      "x": 891.5,
+      "y": 92,
+      "width": 1667,
+      "height": 42,
+      "rotation": 0,
+      "scale": 1,
+      "busColor": "purple"
+    },
+    {
+      "id": "tp1-242-13014",
+      "figmaNodeId": "242:13014",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1411,
+      "y": 96,
+      "width": 12.8273,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "9f4ea.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13015",
+      "figmaNodeId": "242:13015",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1376,
+      "y": 376,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13021",
+      "figmaNodeId": "242:13021",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1476,
+      "y": 259,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13039",
+      "figmaNodeId": "242:13039",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1411,
+      "y": 245.5,
+      "width": 17,
+      "height": 27,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "db342.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13040",
+      "figmaNodeId": "242:13040",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1376,
+      "y": 343.5,
+      "width": 25,
+      "height": 47,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "c48b0.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13049",
+      "figmaNodeId": "242:13049",
+      "kind": "grounding",
+      "label": "",
+      "x": 1476,
+      "y": 233,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13050",
+      "figmaNodeId": "242:13050",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 1411,
+      "y": 157.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13051",
+      "figmaNodeId": "242:13051",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 1411,
+      "y": 280,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "fd102.svg",
+      "textColor": "#8000ff"
+    },
+    {
+      "id": "tp1-242-13052",
+      "figmaNodeId": "242:13052",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 1411,
+      "y": 293,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "621d2.svg",
+      "textColor": "#8000ff"
+    },
+    {
+      "id": "tp1-242-13055",
+      "figmaNodeId": "242:13055",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1138.9999999344327,
+      "y": 352.49999996817405,
+      "width": 3,
+      "height": 56,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "feffd.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13057",
+      "figmaNodeId": "242:13057",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1103,
+      "y": 96,
+      "width": 12.8273,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "65f21.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13062",
+      "figmaNodeId": "242:13062",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1123.9999997377308,
+      "y": 295.99999956288593,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13063",
+      "figmaNodeId": "242:13063",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1167,
+      "y": 275,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13071",
+      "figmaNodeId": "242:13071",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1103,
+      "y": 246.5,
+      "width": 17,
+      "height": 27,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "db342.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13072",
+      "figmaNodeId": "242:13072",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 1103,
+      "y": 157.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13073",
+      "figmaNodeId": "242:13073",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 1103,
+      "y": 281,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "fd102.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13074",
+      "figmaNodeId": "242:13074",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1103,
+      "y": 296,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "621d2.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13075",
+      "figmaNodeId": "242:13075",
+      "kind": "grounding",
+      "label": "",
+      "x": 1167,
+      "y": 249,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13082",
+      "figmaNodeId": "242:13082",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 823.9999991257719,
+      "y": 96,
+      "width": 56,
+      "height": 56,
+      "rotation": -90.00000250447808,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель СР"
+    },
+    {
+      "id": "tp1-242-13100",
+      "figmaNodeId": "242:13100",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 946,
+      "y": 402.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "06616.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13101",
+      "figmaNodeId": "242:13101",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 946,
+      "y": 96,
+      "width": 12.8273,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "9f4ea.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13102",
+      "figmaNodeId": "242:13102",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1028,
+      "y": 269,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13103",
+      "figmaNodeId": "242:13103",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1028,
+      "y": 437,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13104",
+      "figmaNodeId": "242:13104",
+      "kind": "grounding",
+      "label": "",
+      "x": 1028,
+      "y": 243,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13105",
+      "figmaNodeId": "242:13105",
+      "kind": "grounding",
+      "label": "",
+      "x": 1028,
+      "y": 411,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13108",
+      "figmaNodeId": "242:13108",
+      "kind": "oil_switch",
+      "label": "",
+      "x": 946,
+      "y": 248,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Масляный выключатель МВ 1"
+    },
+    {
+      "id": "tp1-242-13109",
+      "figmaNodeId": "242:13109",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 946,
+      "y": 153.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13110",
+      "figmaNodeId": "242:13110",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 946,
+      "y": 319.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ЛР"
+    },
+    {
+      "id": "tp1-242-13129",
+      "figmaNodeId": "242:13129",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 412,
+      "y": 220.5,
+      "width": 17,
+      "height": 27,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "db342.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13142",
+      "figmaNodeId": "242:13142",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 229,
+      "y": 466.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "06616.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13143",
+      "figmaNodeId": "242:13143",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 112,
+      "y": 271,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13144",
+      "figmaNodeId": "242:13144",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 112,
+      "y": 472,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13145",
+      "figmaNodeId": "242:13145",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 473,
+      "y": 251,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13146",
+      "figmaNodeId": "242:13146",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 182,
+      "y": 96,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "bc0c9.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13147",
+      "figmaNodeId": "242:13147",
+      "kind": "grounding",
+      "label": "",
+      "x": 473,
+      "y": 226,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13148",
+      "figmaNodeId": "242:13148",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 376,
+      "y": 357,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13154",
+      "figmaNodeId": "242:13154",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 412,
+      "y": 157.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ЛР"
+    },
+    {
+      "id": "tp1-242-13157",
+      "figmaNodeId": "242:13157",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 376,
+      "y": 324.5,
+      "width": 25,
+      "height": 47,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "c48b0.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13158",
+      "figmaNodeId": "242:13158",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 412,
+      "y": 260,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "fd102.svg",
+      "textColor": "#8000ff"
+    },
+    {
+      "id": "tp1-242-13159",
+      "figmaNodeId": "242:13159",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 412,
+      "y": 274,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "621d2.svg",
+      "textColor": "#8000ff"
+    },
+    {
+      "id": "tp1-242-13164",
+      "figmaNodeId": "242:13164",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 182,
+      "y": 153,
+      "width": 56,
+      "height": 56,
+      "rotation": -9.213866198408551e-15,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13165",
+      "figmaNodeId": "242:13165",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 182,
+      "y": 366,
+      "width": 56,
+      "height": 56,
+      "rotation": -9.213866198408551e-15,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ЛР"
+    },
+    {
+      "id": "tp1-242-13166",
+      "figmaNodeId": "242:13166",
+      "kind": "oil_switch",
+      "label": "",
+      "x": 182,
+      "y": 267,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Масляный выключатель МВ2"
+    },
+    {
+      "id": "tp1-242-13167",
+      "figmaNodeId": "242:13167",
+      "kind": "grounding",
+      "label": "",
+      "x": 112,
+      "y": 246,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13168",
+      "figmaNodeId": "242:13168",
+      "kind": "grounding",
+      "label": "",
+      "x": 112,
+      "y": 447,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13180",
+      "figmaNodeId": "242:13180",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1306,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13182",
+      "figmaNodeId": "242:13182",
+      "kind": "negative_separator",
+      "label": "",
+      "x": 1306,
+      "y": 724,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель −600 В Т1"
+    },
+    {
+      "id": "tp1-242-13192",
+      "figmaNodeId": "242:13192",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1645,
+      "y": 96,
+      "width": 12.8273,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "9f4ea.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13193",
+      "figmaNodeId": "242:13193",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1723,
+      "y": 263,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13194",
+      "figmaNodeId": "242:13194",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1723,
+      "y": 415,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13195",
+      "figmaNodeId": "242:13195",
+      "kind": "grounding",
+      "label": "",
+      "x": 1723,
+      "y": 238,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13196",
+      "figmaNodeId": "242:13196",
+      "kind": "grounding",
+      "label": "",
+      "x": 1723,
+      "y": 389,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13207",
+      "figmaNodeId": "242:13207",
+      "kind": "oil_switch",
+      "label": "",
+      "x": 1645,
+      "y": 242,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Масляный выключатель ЗН"
+    },
+    {
+      "id": "tp1-242-13208",
+      "figmaNodeId": "242:13208",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 1645,
+      "y": 493,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель КВ1"
+    },
+    {
+      "id": "tp1-242-13209",
+      "figmaNodeId": "242:13209",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 1645,
+      "y": 147.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13210",
+      "figmaNodeId": "242:13210",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 1645,
+      "y": 313.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ЛР"
+    },
+    {
+      "id": "tp1-242-13211",
+      "figmaNodeId": "242:13211",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 1645,
+      "y": 562,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель КР1"
+    },
+    {
+      "id": "tp1-242-13212",
+      "figmaNodeId": "242:13212",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 1645,
+      "y": 366.99999912577186,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "fd102.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13213",
+      "figmaNodeId": "242:13213",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1645,
+      "y": 382,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "0db39.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13219",
+      "figmaNodeId": "242:13219",
+      "kind": "rectifier",
+      "label": "",
+      "x": 1645,
+      "y": 429,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выпрямитель А1"
+    },
+    {
+      "id": "tp1-242-13232",
+      "figmaNodeId": "242:13232",
+      "kind": "voltage_bus",
+      "label": "",
+      "x": 1618,
+      "y": 766,
+      "width": 858,
+      "height": 42,
+      "rotation": 0,
+      "scale": 1,
+      "busColor": "negativeBlue"
+    },
+    {
+      "id": "tp1-242-13240",
+      "figmaNodeId": "242:13240",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1369,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13241",
+      "figmaNodeId": "242:13241",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1499,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13242",
+      "figmaNodeId": "242:13242",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1629,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13243",
+      "figmaNodeId": "242:13243",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1759,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13244",
+      "figmaNodeId": "242:13244",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1889,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13245",
+      "figmaNodeId": "242:13245",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 2019,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13250",
+      "figmaNodeId": "242:13250",
+      "kind": "negative_separator",
+      "label": "",
+      "x": 1369,
+      "y": 832,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель −600 В ШР"
+    },
+    {
+      "id": "tp1-242-13251",
+      "figmaNodeId": "242:13251",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1369,
+      "y": 885.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "a3418.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "negative-feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13258",
+      "figmaNodeId": "242:13258",
+      "kind": "negative_separator",
+      "label": "",
+      "x": 1499,
+      "y": 832,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель −600 В ШР"
+    },
+    {
+      "id": "tp1-242-13259",
+      "figmaNodeId": "242:13259",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1499,
+      "y": 885.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "a3418.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "negative-feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13266",
+      "figmaNodeId": "242:13266",
+      "kind": "negative_separator",
+      "label": "",
+      "x": 1629,
+      "y": 832,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель −600 В ШР"
+    },
+    {
+      "id": "tp1-242-13267",
+      "figmaNodeId": "242:13267",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1629,
+      "y": 885.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "a3418.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "negative-feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13274",
+      "figmaNodeId": "242:13274",
+      "kind": "negative_separator",
+      "label": "",
+      "x": 1759,
+      "y": 832,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель −600 В ШР"
+    },
+    {
+      "id": "tp1-242-13275",
+      "figmaNodeId": "242:13275",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1759,
+      "y": 885.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "a3418.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "negative-feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13282",
+      "figmaNodeId": "242:13282",
+      "kind": "pzsh",
+      "label": "",
+      "x": 1889,
+      "y": 832,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ ШР"
+    },
+    {
+      "id": "tp1-242-13283",
+      "figmaNodeId": "242:13283",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1889,
+      "y": 885.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "2da0e.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "negative-feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13290",
+      "figmaNodeId": "242:13290",
+      "kind": "pzsh",
+      "label": "",
+      "x": 2019,
+      "y": 832,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ ШР"
+    },
+    {
+      "id": "tp1-242-13291",
+      "figmaNodeId": "242:13291",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 2019,
+      "y": 885.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "2da0e.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "negative-feeder-6",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13294",
+      "figmaNodeId": "242:13294",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 430,
+      "y": 1020,
+      "width": 3,
+      "height": 62,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "e04d9.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13296",
+      "figmaNodeId": "242:13296",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1109.6548881530762,
+      "y": 783,
+      "width": 3.01835,
+      "height": 44,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "c43f2.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13297",
+      "figmaNodeId": "242:13297",
+      "kind": "voltage_bus",
+      "label": "",
+      "x": 598.5,
+      "y": 766,
+      "width": 1065,
+      "height": 42,
+      "rotation": 0,
+      "scale": 1,
+      "busColor": "positiveRed"
+    },
+    {
+      "id": "tp1-242-13300",
+      "figmaNodeId": "242:13300",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 544.68,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13303",
+      "figmaNodeId": "242:13303",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 635.02,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13304",
+      "figmaNodeId": "242:13304",
+      "kind": "voltage_bus",
+      "label": "",
+      "x": 598.5,
+      "y": 1038,
+      "width": 1065,
+      "height": 42,
+      "rotation": 0,
+      "scale": 1,
+      "busColor": "positiveGreen"
+    },
+    {
+      "id": "tp1-242-13316",
+      "figmaNodeId": "242:13316",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 331,
+      "y": 1150.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "3054b.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13320",
+      "figmaNodeId": "242:13320",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 331,
+      "y": 902,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель ЛВ1"
+    },
+    {
+      "id": "tp1-242-13321",
+      "figmaNodeId": "242:13321",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 331,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13322",
+      "figmaNodeId": "242:13322",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 331,
+      "y": 833,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13323",
+      "figmaNodeId": "242:13323",
+      "kind": "pzsh",
+      "label": "",
+      "x": 265,
+      "y": 990,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ"
+    },
+    {
+      "id": "tp1-242-13324",
+      "figmaNodeId": "242:13324",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 265,
+      "y": 1042,
+      "width": 19.7722,
+      "height": 19.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "a24b6.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13339",
+      "figmaNodeId": "242:13339",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 430,
+      "y": 1150.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "3054b.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13343",
+      "figmaNodeId": "242:13343",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 430,
+      "y": 898,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель ЛВ2"
+    },
+    {
+      "id": "tp1-242-13344",
+      "figmaNodeId": "242:13344",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 430,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13345",
+      "figmaNodeId": "242:13345",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 430,
+      "y": 837,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13346",
+      "figmaNodeId": "242:13346",
+      "kind": "pzsh",
+      "label": "",
+      "x": 370,
+      "y": 987,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ"
+    },
+    {
+      "id": "tp1-242-13347",
+      "figmaNodeId": "242:13347",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 370,
+      "y": 1042,
+      "width": 19.8701,
+      "height": 19.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "03ee5.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13357",
+      "figmaNodeId": "242:13357",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 191,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13358",
+      "figmaNodeId": "242:13358",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 191,
+      "y": 1042,
+      "width": 19.7722,
+      "height": 19.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "a24b6.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13363",
+      "figmaNodeId": "242:13363",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 191,
+      "y": 902,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель ЗВ"
+    },
+    {
+      "id": "tp1-242-13364",
+      "figmaNodeId": "242:13364",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 191,
+      "y": 835,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13365",
+      "figmaNodeId": "242:13365",
+      "kind": "pzsh",
+      "label": "",
+      "x": 191,
+      "y": 963,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ ПЗШ"
+    },
+    {
+      "id": "tp1-242-13379",
+      "figmaNodeId": "242:13379",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 724.5,
+      "y": 1150.5,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "3054b.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13383",
+      "figmaNodeId": "242:13383",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 724.5,
+      "y": 903,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель ЛВ3"
+    },
+    {
+      "id": "tp1-242-13384",
+      "figmaNodeId": "242:13384",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 724.5,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13385",
+      "figmaNodeId": "242:13385",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 724.5,
+      "y": 835,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13386",
+      "figmaNodeId": "242:13386",
+      "kind": "pzsh",
+      "label": "",
+      "x": 662,
+      "y": 992,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ"
+    },
+    {
+      "id": "tp1-242-13389",
+      "figmaNodeId": "242:13389",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 662,
+      "y": 1042,
+      "width": 19.8701,
+      "height": 19.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "13586.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13403",
+      "figmaNodeId": "242:13403",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 853,
+      "y": 1150.5,
+      "width": 3,
+      "height": 28,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "08151.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13407",
+      "figmaNodeId": "242:13407",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 853,
+      "y": 902,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель ЛВ4"
+    },
+    {
+      "id": "tp1-242-13408",
+      "figmaNodeId": "242:13408",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 853,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13409",
+      "figmaNodeId": "242:13409",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 853,
+      "y": 837,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13410",
+      "figmaNodeId": "242:13410",
+      "kind": "pzsh",
+      "label": "",
+      "x": 795.256,
+      "y": 989,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ"
+    },
+    {
+      "id": "tp1-242-13411",
+      "figmaNodeId": "242:13411",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 795.256,
+      "y": 1042,
+      "width": 19.8701,
+      "height": 19.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "03ee5.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13423",
+      "figmaNodeId": "242:13423",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 1207.75,
+      "y": 770,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "cc8fa.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13425",
+      "figmaNodeId": "242:13425",
+      "kind": "negative_separator",
+      "label": "",
+      "x": 1207.75,
+      "y": 724,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель −600 В Т2"
+    },
+    {
+      "id": "tp1-242-13433",
+      "figmaNodeId": "242:13433",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 591,
+      "y": 419,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13434",
+      "figmaNodeId": "242:13434",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 662,
+      "y": 96,
+      "width": 12.7722,
+      "height": 12.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "bc0c9.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13435",
+      "figmaNodeId": "242:13435",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 744,
+      "y": 269,
+      "width": 12,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "4c074.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13436",
+      "figmaNodeId": "242:13436",
+      "kind": "grounding",
+      "label": "",
+      "x": 744,
+      "y": 243,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13447",
+      "figmaNodeId": "242:13447",
+      "kind": "oil_switch",
+      "label": "",
+      "x": 662,
+      "y": 248,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Масляный выключатель ЗН"
+    },
+    {
+      "id": "tp1-242-13448",
+      "figmaNodeId": "242:13448",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 662,
+      "y": 499,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель КВ2"
+    },
+    {
+      "id": "tp1-242-13450",
+      "figmaNodeId": "242:13450",
+      "kind": "grounding",
+      "label": "",
+      "x": 591,
+      "y": 394,
+      "width": 59,
+      "height": 59,
+      "rotation": 0,
+      "scale": 0.6779661016949152,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Заземление ЗН"
+    },
+    {
+      "id": "tp1-242-13451",
+      "figmaNodeId": "242:13451",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 662,
+      "y": 153.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13452",
+      "figmaNodeId": "242:13452",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 662,
+      "y": 319.00000174845536,
+      "width": 56,
+      "height": 56,
+      "rotation": 179.99999499104388,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ЛР"
+    },
+    {
+      "id": "tp1-242-13453",
+      "figmaNodeId": "242:13453",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 662,
+      "y": 568,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель КР2"
+    },
+    {
+      "id": "tp1-242-13454",
+      "figmaNodeId": "242:13454",
+      "kind": "svg_asset",
+      "label": "Y",
+      "x": 662,
+      "y": 372.99999912577186,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "fd102.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13455",
+      "figmaNodeId": "242:13455",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 662,
+      "y": 382,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "0db39.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13461",
+      "figmaNodeId": "242:13461",
+      "kind": "rectifier",
+      "label": "",
+      "x": 662,
+      "y": 435,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выпрямитель А2"
+    },
+    {
+      "id": "tp1-242-13484",
+      "figmaNodeId": "242:13484",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 977.049,
+      "y": 1153.0962972640991,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "7c8a1.svg",
+      "textColor": "#111827",
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13488",
+      "figmaNodeId": "242:13488",
+      "kind": "fider_switch",
+      "label": "",
+      "x": 977.049,
+      "y": 909,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.8571428571428571,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Выключатель ЛВ5"
+    },
+    {
+      "id": "tp1-242-13489",
+      "figmaNodeId": "242:13489",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 977.049,
+      "y": 770,
+      "width": 11.1219,
+      "height": 11.1219,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "773c1.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13490",
+      "figmaNodeId": "242:13490",
+      "kind": "bus_separator",
+      "label": "",
+      "x": 977.049,
+      "y": 846,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "off",
+      "controlLabel": "Разъединитель ШР"
+    },
+    {
+      "id": "tp1-242-13491",
+      "figmaNodeId": "242:13491",
+      "kind": "pzsh",
+      "label": "",
+      "x": 919,
+      "y": 992,
+      "width": 56,
+      "height": 56,
+      "rotation": 0,
+      "scale": 0.7142857142857143,
+      "state": "off",
+      "closedState": "on",
+      "controlLabel": "ПЗШ"
+    },
+    {
+      "id": "tp1-242-13495",
+      "figmaNodeId": "242:13495",
+      "kind": "svg_asset",
+      "label": "",
+      "x": 977.049,
+      "y": 1042,
+      "width": 19.8701,
+      "height": 19.7722,
+      "rotation": 0,
+      "scale": 1,
+      "assetKey": "13586.svg",
+      "textColor": "#111827"
+    },
+    {
+      "id": "tp1-242-13011",
+      "figmaNodeId": "242:13011",
+      "kind": "fider_name",
+      "label": "Трансформатор\nСН - 1",
+      "x": 1411,
+      "y": 53,
+      "width": 78,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13022",
+      "figmaNodeId": "242:13022",
+      "kind": "status_label",
+      "label": "Землянная \nзащита",
+      "x": 1833,
+      "y": 670,
+      "width": 62,
+      "height": 38,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#439944",
+      "textFontSize": 14,
+      "state": "on"
+    },
+    {
+      "id": "tp1-242-13024",
+      "figmaNodeId": "242:13024",
+      "kind": "status_label",
+      "label": "Кз на линии\n+600В",
+      "x": 1904,
+      "y": 670,
+      "width": 64,
+      "height": 38,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#439944",
+      "textFontSize": 14,
+      "state": "on"
+    },
+    {
+      "id": "tp1-242-13026",
+      "figmaNodeId": "242:13026",
+      "kind": "status_label",
+      "label": "Человек на\nподстанции",
+      "x": 2030.5,
+      "y": 670,
+      "width": 63,
+      "height": 38,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#439944",
+      "textFontSize": 14,
+      "state": "on"
+    },
+    {
+      "id": "tp1-242-13028",
+      "figmaNodeId": "242:13028",
+      "kind": "status_label",
+      "label": "Потенциальная\nЗащита",
+      "x": 2109,
+      "y": 670,
+      "width": 78,
+      "height": 38,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#439944",
+      "textFontSize": 14,
+      "state": "on"
+    },
+    {
+      "id": "tp1-242-13030",
+      "figmaNodeId": "242:13030",
+      "kind": "status_label",
+      "label": "Пожар  \nна ТП",
+      "x": 1967.5,
+      "y": 670,
+      "width": 47,
+      "height": 38,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#439944",
+      "textFontSize": 14,
+      "state": "on"
+    },
+    {
+      "id": "tp1-242-13053",
+      "figmaNodeId": "242:13053",
+      "kind": "shsn_label",
+      "label": "ШСН",
+      "x": 1411,
+      "y": 414,
+      "width": 45,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ff8000",
+      "textFontSize": 14
+    },
+    {
+      "id": "tp1-242-13058",
+      "figmaNodeId": "242:13058",
+      "kind": "fider_name",
+      "label": "Трансформатор\nнапряжения № 1",
+      "x": 1103,
+      "y": 53,
+      "width": 82,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13076",
+      "figmaNodeId": "242:13076",
+      "kind": "measurement_label",
+      "label": "U 0.00",
+      "x": 1071.5,
+      "y": 294,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13079",
+      "figmaNodeId": "242:13079",
+      "kind": "fider_name",
+      "label": "Секционные \nразъединители",
+      "x": 824.5,
+      "y": 52,
+      "width": 77,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13086",
+      "figmaNodeId": "242:13086",
+      "kind": "fider_name",
+      "label": "Рабочий\nВвод",
+      "x": 947.5,
+      "y": 52,
+      "width": 47,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13106",
+      "figmaNodeId": "242:13106",
+      "kind": "fider_name",
+      "label": "п/ст 10/110 “Южная”\nIV с.ш. яч №38",
+      "x": 946.5,
+      "y": 486,
+      "width": 135,
+      "height": 48,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#d1bfe7",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13116",
+      "figmaNodeId": "242:13116",
+      "kind": "fider_name",
+      "label": "Резервный\nВвод",
+      "x": 188.5,
+      "y": 52,
+      "width": 57,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13118",
+      "figmaNodeId": "242:13118",
+      "kind": "fider_name",
+      "label": "Кабельная \nсборка",
+      "x": 284,
+      "y": 52,
+      "width": 58,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13120",
+      "figmaNodeId": "242:13120",
+      "kind": "fider_name",
+      "label": "Трансформатор\nСН - 2",
+      "x": 401,
+      "y": 52,
+      "width": 78,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13155",
+      "figmaNodeId": "242:13155",
+      "kind": "shsn_label",
+      "label": "ШСН",
+      "x": 412,
+      "y": 391,
+      "width": 45,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ff8000",
+      "textFontSize": 14
+    },
+    {
+      "id": "tp1-242-13161",
+      "figmaNodeId": "242:13161",
+      "kind": "fider_name",
+      "label": "п/ст 10/110 “Южная”\nIII с.ш. яч №33",
+      "x": 230.5,
+      "y": 550,
+      "width": 135,
+      "height": 48,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#d1bfe7",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13188",
+      "figmaNodeId": "242:13188",
+      "kind": "fider_name",
+      "label": "Выпрямительный \nагрегат №1 Т1",
+      "x": 1646,
+      "y": 53,
+      "width": 90,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13220",
+      "figmaNodeId": "242:13220",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 1692.5,
+      "y": 439,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13252",
+      "figmaNodeId": "242:13252",
+      "kind": "fider_name",
+      "label": "Ф-1",
+      "x": 1369,
+      "y": 1018,
+      "width": 114,
+      "height": 64,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13249",
+      "labelTop": 988
+    },
+    {
+      "id": "tp1-242-13260",
+      "figmaNodeId": "242:13260",
+      "kind": "fider_name",
+      "label": "Ф-2",
+      "x": 1499,
+      "y": 1018,
+      "width": 114,
+      "height": 64,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13257",
+      "labelTop": 988
+    },
+    {
+      "id": "tp1-242-13268",
+      "figmaNodeId": "242:13268",
+      "kind": "fider_name",
+      "label": "Ф-3",
+      "x": 1629,
+      "y": 1018,
+      "width": 114,
+      "height": 64,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13265",
+      "labelTop": 988
+    },
+    {
+      "id": "tp1-242-13276",
+      "figmaNodeId": "242:13276",
+      "kind": "fider_name",
+      "label": "Ф-4",
+      "x": 1759,
+      "y": 1018,
+      "width": 114,
+      "height": 64,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13273",
+      "labelTop": 988
+    },
+    {
+      "id": "tp1-242-13284",
+      "figmaNodeId": "242:13284",
+      "kind": "fider_name",
+      "label": "Ф-5",
+      "x": 1889,
+      "y": 1018,
+      "width": 114,
+      "height": 64,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13281",
+      "labelTop": 994
+    },
+    {
+      "id": "tp1-242-13292",
+      "figmaNodeId": "242:13292",
+      "kind": "fider_name",
+      "label": "Ф-6",
+      "x": 2019,
+      "y": 1018,
+      "width": 114,
+      "height": 64,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13289",
+      "labelTop": 994
+    },
+    {
+      "id": "tp1-242-13326",
+      "figmaNodeId": "242:13326",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 274.5,
+      "y": 930,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13349",
+      "figmaNodeId": "242:13349",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 379.5,
+      "y": 927,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13366",
+      "figmaNodeId": "242:13366",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 138.5,
+      "y": 934,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13387",
+      "figmaNodeId": "242:13387",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 671.5,
+      "y": 932,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13412",
+      "figmaNodeId": "242:13412",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 799.5,
+      "y": 929,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13462",
+      "figmaNodeId": "242:13462",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 711.5,
+      "y": 441,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13471",
+      "figmaNodeId": "242:13471",
+      "kind": "fider_name",
+      "label": "Выпрямительный \nагрегат №2 Т2",
+      "x": 666,
+      "y": 53,
+      "width": 90,
+      "height": 32,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13493",
+      "figmaNodeId": "242:13493",
+      "kind": "measurement_label",
+      "label": "А 0.00",
+      "x": 923.5,
+      "y": 932,
+      "width": 43,
+      "height": 24,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffff00",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13325",
+      "figmaNodeId": "242:13325",
+      "kind": "fider_name",
+      "label": "Ф-1",
+      "x": 331,
+      "y": 1103,
+      "width": 87,
+      "height": 72,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13313"
+    },
+    {
+      "id": "tp1-242-13348",
+      "figmaNodeId": "242:13348",
+      "kind": "fider_name",
+      "label": "Ф-2",
+      "x": 432,
+      "y": 1103,
+      "width": 87,
+      "height": 72,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13336"
+    },
+    {
+      "id": "tp1-242-13359",
+      "figmaNodeId": "242:13359",
+      "kind": "fider_name",
+      "label": "ЗВ",
+      "x": 190,
+      "y": 1102,
+      "width": 87,
+      "height": 72,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13356"
+    },
+    {
+      "id": "tp1-242-13390",
+      "figmaNodeId": "242:13390",
+      "kind": "fider_name",
+      "label": "Ф-3",
+      "x": 724,
+      "y": 1102,
+      "width": 87,
+      "height": 72,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13376"
+    },
+    {
+      "id": "tp1-242-13414",
+      "figmaNodeId": "242:13414",
+      "kind": "fider_name",
+      "label": "Ф-4",
+      "x": 852,
+      "y": 1102,
+      "width": 87,
+      "height": 72,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13402"
+    },
+    {
+      "id": "tp1-242-13492",
+      "figmaNodeId": "242:13492",
+      "kind": "fider_name",
+      "label": "Ф-5",
+      "x": 978,
+      "y": 1105,
+      "width": 87,
+      "height": 72,
+      "rotation": 0,
+      "scale": 1,
+      "backgroundColor": "#ffffff",
+      "textFontSize": 12,
+      "labelLineId": "tp1-242-13480"
+    },
+    {
+      "id": "tp1-242-13005",
+      "figmaNodeId": "242:13005",
+      "kind": "plain_text",
+      "label": "10 кВ",
+      "x": 76.5,
+      "y": 60,
+      "width": 43,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#8000ff",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13006",
+      "figmaNodeId": "242:13006",
+      "kind": "plain_text",
+      "label": "II с.ш",
+      "x": 21,
+      "y": 95,
+      "width": 42,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13007",
+      "figmaNodeId": "242:13007",
+      "kind": "plain_text",
+      "label": "I с.ш",
+      "x": 1753.5,
+      "y": 95,
+      "width": 37,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13018",
+      "figmaNodeId": "242:13018",
+      "kind": "plain_text",
+      "label": "ТСН2",
+      "x": 1383,
+      "y": 278,
+      "width": 30,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13019",
+      "figmaNodeId": "242:13019",
+      "kind": "plain_text",
+      "label": "FV2",
+      "x": 1356.999999584741,
+      "y": 342.4999996503093,
+      "width": 19,
+      "height": 16,
+      "rotation": -90.00000250447808,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13020",
+      "figmaNodeId": "242:13020",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1370.5,
+      "y": 159,
+      "width": 27,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13060",
+      "figmaNodeId": "242:13060",
+      "kind": "plain_text",
+      "label": "НТМИ - 10",
+      "x": 1103,
+      "y": 354,
+      "width": 60,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13061",
+      "figmaNodeId": "242:13061",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1062.5,
+      "y": 155,
+      "width": 27,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13083",
+      "figmaNodeId": "242:13083",
+      "kind": "plain_text",
+      "label": "СР",
+      "x": 824,
+      "y": 137,
+      "width": 20,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13111",
+      "figmaNodeId": "242:13111",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 906.5,
+      "y": 153,
+      "width": 27,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13112",
+      "figmaNodeId": "242:13112",
+      "kind": "plain_text",
+      "label": "МВ 1",
+      "x": 897.5,
+      "y": 246,
+      "width": 39,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13113",
+      "figmaNodeId": "242:13113",
+      "kind": "plain_text",
+      "label": "ЛР",
+      "x": 907.5,
+      "y": 317,
+      "width": 21,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13151",
+      "figmaNodeId": "242:13151",
+      "kind": "plain_text",
+      "label": "ТСН1",
+      "x": 388,
+      "y": 266,
+      "width": 30,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13152",
+      "figmaNodeId": "242:13152",
+      "kind": "plain_text",
+      "label": "FV2",
+      "x": 358.9999995847411,
+      "y": 326.4999996503093,
+      "width": 19,
+      "height": 16,
+      "rotation": -90.00000250447808,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13153",
+      "figmaNodeId": "242:13153",
+      "kind": "plain_text",
+      "label": "ЛР",
+      "x": 371.5,
+      "y": 157,
+      "width": 21,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13169",
+      "figmaNodeId": "242:13169",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 137.5,
+      "y": 157,
+      "width": 27,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13170",
+      "figmaNodeId": "242:13170",
+      "kind": "plain_text",
+      "label": "МВ2",
+      "x": 230,
+      "y": 267,
+      "width": 34,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13171",
+      "figmaNodeId": "242:13171",
+      "kind": "plain_text",
+      "label": "ЛР",
+      "x": 137.5,
+      "y": 362,
+      "width": 21,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13179",
+      "figmaNodeId": "242:13179",
+      "kind": "plain_text",
+      "label": "Т1",
+      "x": 1276,
+      "y": 724,
+      "width": 14,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13222",
+      "figmaNodeId": "242:13222",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1601.5,
+      "y": 149,
+      "width": 27,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13223",
+      "figmaNodeId": "242:13223",
+      "kind": "plain_text",
+      "label": "МВ КВ1",
+      "x": 1585.5,
+      "y": 240,
+      "width": 59,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13224",
+      "figmaNodeId": "242:13224",
+      "kind": "plain_text",
+      "label": "ЛР",
+      "x": 1607.5,
+      "y": 313,
+      "width": 21,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13225",
+      "figmaNodeId": "242:13225",
+      "kind": "plain_text",
+      "label": "Т1",
+      "x": 1671,
+      "y": 375,
+      "width": 18,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13226",
+      "figmaNodeId": "242:13226",
+      "kind": "plain_text",
+      "label": "А1",
+      "x": 1681,
+      "y": 417,
+      "width": 20,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13227",
+      "figmaNodeId": "242:13227",
+      "kind": "plain_text",
+      "label": "КВ1",
+      "x": 1695,
+      "y": 491,
+      "width": 30,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13230",
+      "figmaNodeId": "242:13230",
+      "kind": "plain_text",
+      "label": "КР1",
+      "x": 1692.5,
+      "y": 558,
+      "width": 29,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13231",
+      "figmaNodeId": "242:13231",
+      "kind": "plain_text",
+      "label": "-0.6 кВ",
+      "x": 1218,
+      "y": 805,
+      "width": 52,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#0000ff",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13234",
+      "figmaNodeId": "242:13234",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1332,
+      "y": 833,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13235",
+      "figmaNodeId": "242:13235",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1462,
+      "y": 833,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13236",
+      "figmaNodeId": "242:13236",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1592,
+      "y": 833,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13237",
+      "figmaNodeId": "242:13237",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1722,
+      "y": 833,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13238",
+      "figmaNodeId": "242:13238",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1852,
+      "y": 833,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13239",
+      "figmaNodeId": "242:13239",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 1983,
+      "y": 833,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13299",
+      "figmaNodeId": "242:13299",
+      "kind": "plain_text",
+      "label": "КВ1",
+      "x": 543,
+      "y": 795,
+      "width": 22,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13302",
+      "figmaNodeId": "242:13302",
+      "kind": "plain_text",
+      "label": "КВ2",
+      "x": 634,
+      "y": 795,
+      "width": 22,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13317",
+      "figmaNodeId": "242:13317",
+      "kind": "plain_text",
+      "label": "ЛВ1",
+      "x": 284,
+      "y": 900,
+      "width": 24,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13318",
+      "figmaNodeId": "242:13318",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 290,
+      "y": 837,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13319",
+      "figmaNodeId": "242:13319",
+      "kind": "plain_text",
+      "label": "ПЗШ",
+      "x": 299,
+      "y": 957,
+      "width": 38,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13340",
+      "figmaNodeId": "242:13340",
+      "kind": "plain_text",
+      "label": "ЛВ2",
+      "x": 387,
+      "y": 898,
+      "width": 24,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13341",
+      "figmaNodeId": "242:13341",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 394,
+      "y": 837,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13342",
+      "figmaNodeId": "242:13342",
+      "kind": "plain_text",
+      "label": "ПЗШ",
+      "x": 402,
+      "y": 953,
+      "width": 38,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13360",
+      "figmaNodeId": "242:13360",
+      "kind": "plain_text",
+      "label": "ЗВ",
+      "x": 149.5,
+      "y": 905,
+      "width": 15,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13361",
+      "figmaNodeId": "242:13361",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 152,
+      "y": 842,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13362",
+      "figmaNodeId": "242:13362",
+      "kind": "plain_text",
+      "label": "ПЗШ",
+      "x": 142,
+      "y": 964,
+      "width": 38,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13380",
+      "figmaNodeId": "242:13380",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 686,
+      "y": 839,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13381",
+      "figmaNodeId": "242:13381",
+      "kind": "plain_text",
+      "label": "ЛВ3",
+      "x": 679,
+      "y": 902,
+      "width": 24,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13382",
+      "figmaNodeId": "242:13382",
+      "kind": "plain_text",
+      "label": "ПЗШ",
+      "x": 691,
+      "y": 959,
+      "width": 38,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13404",
+      "figmaNodeId": "242:13404",
+      "kind": "plain_text",
+      "label": "ЛВ4",
+      "x": 809,
+      "y": 900,
+      "width": 24,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13405",
+      "figmaNodeId": "242:13405",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 816,
+      "y": 837,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13406",
+      "figmaNodeId": "242:13406",
+      "kind": "plain_text",
+      "label": "ПЗШ",
+      "x": 820,
+      "y": 955,
+      "width": 38,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13422",
+      "figmaNodeId": "242:13422",
+      "kind": "plain_text",
+      "label": "Т2",
+      "x": 1175.74609375,
+      "y": 724,
+      "width": 14,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13449",
+      "figmaNodeId": "242:13449",
+      "kind": "plain_text",
+      "label": "КР2",
+      "x": 714.5,
+      "y": 566,
+      "width": 29,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13464",
+      "figmaNodeId": "242:13464",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 623.5,
+      "y": 155,
+      "width": 27,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13465",
+      "figmaNodeId": "242:13465",
+      "kind": "plain_text",
+      "label": "МВ КВ2",
+      "x": 601.5,
+      "y": 247,
+      "width": 59,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13466",
+      "figmaNodeId": "242:13466",
+      "kind": "plain_text",
+      "label": "ЛР",
+      "x": 620.5,
+      "y": 319,
+      "width": 21,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13467",
+      "figmaNodeId": "242:13467",
+      "kind": "plain_text",
+      "label": "Т2",
+      "x": 690,
+      "y": 380,
+      "width": 18,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13468",
+      "figmaNodeId": "242:13468",
+      "kind": "plain_text",
+      "label": "А2",
+      "x": 700,
+      "y": 419,
+      "width": 20,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13469",
+      "figmaNodeId": "242:13469",
+      "kind": "plain_text",
+      "label": "КВ2",
+      "x": 714,
+      "y": 497,
+      "width": 30,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13485",
+      "figmaNodeId": "242:13485",
+      "kind": "plain_text",
+      "label": "ЛВ5",
+      "x": 933,
+      "y": 905,
+      "width": 24,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13486",
+      "figmaNodeId": "242:13486",
+      "kind": "plain_text",
+      "label": "ШР",
+      "x": 940,
+      "y": 846,
+      "width": 20,
+      "height": 16,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13487",
+      "figmaNodeId": "242:13487",
+      "kind": "plain_text",
+      "label": "ПЗШ",
+      "x": 944,
+      "y": 958,
+      "width": 38,
+      "height": 22,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 16
+    },
+    {
+      "id": "tp1-242-13496",
+      "figmaNodeId": "242:13496",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 85.5,
+      "y": 246.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13497",
+      "figmaNodeId": "242:13497",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 85.5,
+      "y": 447.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13498",
+      "figmaNodeId": "242:13498",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 445.5,
+      "y": 225.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13499",
+      "figmaNodeId": "242:13499",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 714.5,
+      "y": 243.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13500",
+      "figmaNodeId": "242:13500",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 563.5,
+      "y": 394.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13501",
+      "figmaNodeId": "242:13501",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 997.5,
+      "y": 411.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13502",
+      "figmaNodeId": "242:13502",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 997.5,
+      "y": 242.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13503",
+      "figmaNodeId": "242:13503",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 1136.5,
+      "y": 248.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13504",
+      "figmaNodeId": "242:13504",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 1446.5,
+      "y": 232.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13505",
+      "figmaNodeId": "242:13505",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 1695.5,
+      "y": 237.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13506",
+      "figmaNodeId": "242:13506",
+      "kind": "plain_text",
+      "label": "ЗН",
+      "x": 1695.5,
+      "y": 388.5,
+      "width": 17,
+      "height": 15,
+      "rotation": 0,
+      "scale": 1,
+      "textColor": "#000000",
+      "textFontSize": 12
+    },
+    {
+      "id": "tp1-242-13074-outlet-arrow",
+      "kind": "svg_asset",
+      "assetKey": "3054b.svg",
+      "label": "",
+      "x": 1103,
+      "y": 331,
+      "width": 23,
+      "height": 23,
+      "rotation": 0,
+      "scale": 1
+    }
+  ],
+  "lines": [
+    {
+      "id": "tp1-242-13016",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1404,
+          "y": 293
+        },
+        {
+          "x": 1376,
+          "y": 293
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13017",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1376,
+          "y": 293
+        },
+        {
+          "x": 1376,
+          "y": 321
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13033",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 177
+        },
+        {
+          "x": 1411,
+          "y": 206
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13034",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 258
+        },
+        {
+          "x": 1411,
+          "y": 274
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13035",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 107
+        },
+        {
+          "x": 1411,
+          "y": 129
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13036",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 206
+        },
+        {
+          "x": 1411,
+          "y": 233
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13037",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 193
+        },
+        {
+          "x": 1476,
+          "y": 193
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13038",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1476,
+          "y": 193
+        },
+        {
+          "x": 1476,
+          "y": 219
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13041",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 304
+        },
+        {
+          "x": 1411,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13042",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1411,
+          "y": 428
+        },
+        {
+          "x": 1411,
+          "y": 615
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13043",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1832,
+          "y": 615
+        },
+        {
+          "x": 1832,
+          "y": 652
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13044",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1903,
+          "y": 615
+        },
+        {
+          "x": 1903,
+          "y": 651
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13045",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1966,
+          "y": 615
+        },
+        {
+          "x": 1966,
+          "y": 651
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13046",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 2029,
+          "y": 615
+        },
+        {
+          "x": 2029,
+          "y": 652
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13047",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 2108,
+          "y": 615
+        },
+        {
+          "x": 2108,
+          "y": 651
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13048",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 2108,
+          "y": 615
+        },
+        {
+          "x": 1411,
+          "y": 615
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13065",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1103,
+          "y": 107
+        },
+        {
+          "x": 1103,
+          "y": 129
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13066",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1103,
+          "y": 177
+        },
+        {
+          "x": 1103,
+          "y": 206
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13067",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1103,
+          "y": 259
+        },
+        {
+          "x": 1103,
+          "y": 274
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13068",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1103,
+          "y": 206
+        },
+        {
+          "x": 1103,
+          "y": 234
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13069",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1103,
+          "y": 206
+        },
+        {
+          "x": 1167,
+          "y": 206
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13070",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1167,
+          "y": 206
+        },
+        {
+          "x": 1167,
+          "y": 234
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13090",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 946,
+          "y": 105
+        },
+        {
+          "x": 946,
+          "y": 133
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13091",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 946,
+          "y": 272
+        },
+        {
+          "x": 946,
+          "y": 305
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13092",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 946,
+          "y": 166
+        },
+        {
+          "x": 946,
+          "y": 199
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13093",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 946,
+          "y": 199
+        },
+        {
+          "x": 946,
+          "y": 230
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13094",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1028,
+          "y": 199
+        },
+        {
+          "x": 946,
+          "y": 199
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13095",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1028,
+          "y": 367
+        },
+        {
+          "x": 946,
+          "y": 367
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13096",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1028,
+          "y": 199
+        },
+        {
+          "x": 1028,
+          "y": 228
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13097",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1028,
+          "y": 367
+        },
+        {
+          "x": 1028,
+          "y": 396
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13098",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 946,
+          "y": 407
+        },
+        {
+          "x": 946,
+          "y": 462
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13099",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 946,
+          "y": 339
+        },
+        {
+          "x": 946,
+          "y": 399
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13124",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 412,
+          "y": 129
+        },
+        {
+          "x": 412,
+          "y": 137
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13125",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 412,
+          "y": 177
+        },
+        {
+          "x": 412,
+          "y": 206
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13126",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 412,
+          "y": 232
+        },
+        {
+          "x": 412,
+          "y": 251
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13127",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 473,
+          "y": 183
+        },
+        {
+          "x": 412,
+          "y": 183
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13128",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 473,
+          "y": 183
+        },
+        {
+          "x": 473,
+          "y": 206
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13130",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 182,
+          "y": 103
+        },
+        {
+          "x": 182,
+          "y": 133
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13131",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 229,
+          "y": 446
+        },
+        {
+          "x": 229,
+          "y": 462
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13132",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 112,
+          "y": 206
+        },
+        {
+          "x": 112,
+          "y": 231
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13133",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 112,
+          "y": 407
+        },
+        {
+          "x": 112,
+          "y": 432
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13134",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 182,
+          "y": 173
+        },
+        {
+          "x": 182,
+          "y": 246
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13135",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 250,
+          "y": 129
+        },
+        {
+          "x": 250,
+          "y": 446
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13136",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 182,
+          "y": 291
+        },
+        {
+          "x": 182,
+          "y": 347
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13137",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 182,
+          "y": 386
+        },
+        {
+          "x": 182,
+          "y": 446
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13138",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 250,
+          "y": 446
+        },
+        {
+          "x": 182,
+          "y": 446
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13139",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 112,
+          "y": 206
+        },
+        {
+          "x": 182,
+          "y": 206
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13140",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 250,
+          "y": 129
+        },
+        {
+          "x": 412,
+          "y": 129
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13141",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 112,
+          "y": 407
+        },
+        {
+          "x": 182,
+          "y": 407
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13149",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 404,
+          "y": 274
+        },
+        {
+          "x": 376,
+          "y": 274
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13150",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 376,
+          "y": 274
+        },
+        {
+          "x": 376,
+          "y": 302
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13160",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 412,
+          "y": 286
+        },
+        {
+          "x": 412,
+          "y": 382
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13163",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 229,
+          "y": 474
+        },
+        {
+          "x": 229,
+          "y": 526
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13175",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1588,
+          "y": 601
+        },
+        {
+          "x": 1306,
+          "y": 601
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13176",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1588,
+          "y": 382
+        },
+        {
+          "x": 1588,
+          "y": 601
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13177",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1306,
+          "y": 601
+        },
+        {
+          "x": 1306,
+          "y": 704
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13181",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1306,
+          "y": 744
+        },
+        {
+          "x": 1306,
+          "y": 760
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13183",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1629,
+          "y": 382
+        },
+        {
+          "x": 1588,
+          "y": 382
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13185",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 544.68,
+          "y": 672
+        },
+        {
+          "x": 544.68,
+          "y": 770
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13186",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 582
+        },
+        {
+          "x": 1645,
+          "y": 672
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13187",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 672
+        },
+        {
+          "x": 544.68,
+          "y": 672
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13198",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 106
+        },
+        {
+          "x": 1645,
+          "y": 129
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13199",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1723,
+          "y": 354
+        },
+        {
+          "x": 1723,
+          "y": 374
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13200",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 266
+        },
+        {
+          "x": 1645,
+          "y": 293
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13201",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 160
+        },
+        {
+          "x": 1645,
+          "y": 193
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13202",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 193
+        },
+        {
+          "x": 1645,
+          "y": 224
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13203",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 333
+        },
+        {
+          "x": 1645,
+          "y": 354
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13204",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1723,
+          "y": 193
+        },
+        {
+          "x": 1645,
+          "y": 193
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13205",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1723,
+          "y": 193
+        },
+        {
+          "x": 1723,
+          "y": 222
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13206",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 354
+        },
+        {
+          "x": 1723,
+          "y": 354
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13215",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 582
+        },
+        {
+          "x": 1645,
+          "y": 672
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13216",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 446
+        },
+        {
+          "x": 1645,
+          "y": 469
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13217",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 517
+        },
+        {
+          "x": 1645,
+          "y": 542
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13218",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1645,
+          "y": 391
+        },
+        {
+          "x": 1645,
+          "y": 409
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13229",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1629,
+          "y": 382
+        },
+        {
+          "x": 1588,
+          "y": 382
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13247",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1369,
+          "y": 781
+        },
+        {
+          "x": 1369,
+          "y": 812
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-1",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13248",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1369,
+          "y": 852
+        },
+        {
+          "x": 1369,
+          "y": 881
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13249",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1369,
+          "y": 894
+        },
+        {
+          "x": 1369,
+          "y": 988
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13255",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1499,
+          "y": 781
+        },
+        {
+          "x": 1499,
+          "y": 812
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-2",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13256",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1499,
+          "y": 852
+        },
+        {
+          "x": 1499,
+          "y": 881
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13257",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1499,
+          "y": 894
+        },
+        {
+          "x": 1499,
+          "y": 988
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13263",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1629,
+          "y": 781
+        },
+        {
+          "x": 1629,
+          "y": 812
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-3",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13264",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1629,
+          "y": 852
+        },
+        {
+          "x": 1629,
+          "y": 881
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13265",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1629,
+          "y": 894
+        },
+        {
+          "x": 1629,
+          "y": 988
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13271",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1759,
+          "y": 781
+        },
+        {
+          "x": 1759,
+          "y": 812
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-4",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13272",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1759,
+          "y": 852
+        },
+        {
+          "x": 1759,
+          "y": 881
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13273",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1759,
+          "y": 894
+        },
+        {
+          "x": 1759,
+          "y": 988
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13279",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1889,
+          "y": 781
+        },
+        {
+          "x": 1889,
+          "y": 812
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-5",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13280",
+      "label": "",
+      "stroke": "#64748b",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1889,
+          "y": 852
+        },
+        {
+          "x": 1889,
+          "y": 881
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13281",
+      "label": "",
+      "stroke": "#64748b",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1889,
+          "y": 894
+        },
+        {
+          "x": 1889,
+          "y": 994
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13287",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 2019,
+          "y": 781
+        },
+        {
+          "x": 2019,
+          "y": 812
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-6",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13288",
+      "label": "",
+      "stroke": "#64748b",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 2019,
+          "y": 852
+        },
+        {
+          "x": 2019,
+          "y": 881
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-6",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13289",
+      "label": "",
+      "stroke": "#64748b",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 2019,
+          "y": 894
+        },
+        {
+          "x": 2019,
+          "y": 994
+        }
+      ],
+      "signal": {
+        "sectionId": "negative-feeder-6",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13295",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 933.5,
+          "y": 1042
+        },
+        {
+          "x": 997.5,
+          "y": 1042
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13308",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 331,
+          "y": 853
+        },
+        {
+          "x": 331,
+          "y": 888
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13309",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 331,
+          "y": 778
+        },
+        {
+          "x": 331,
+          "y": 813
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13311",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 265,
+          "y": 1010
+        },
+        {
+          "x": 265,
+          "y": 1035
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13312",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 331,
+          "y": 926
+        },
+        {
+          "x": 331,
+          "y": 1146
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13313",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 331,
+          "y": 1158
+        },
+        {
+          "x": 331,
+          "y": 1193
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13314",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 265,
+          "y": 942
+        },
+        {
+          "x": 265,
+          "y": 970
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13315",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 265,
+          "y": 942
+        },
+        {
+          "x": 331,
+          "y": 942
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-1",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13331",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 430,
+          "y": 850
+        },
+        {
+          "x": 430,
+          "y": 885
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13332",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 430,
+          "y": 777
+        },
+        {
+          "x": 430,
+          "y": 833
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13334",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 370,
+          "y": 1007
+        },
+        {
+          "x": 370,
+          "y": 1032
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13335",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 430,
+          "y": 890
+        },
+        {
+          "x": 430,
+          "y": 1146
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13336",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 430,
+          "y": 1158
+        },
+        {
+          "x": 430,
+          "y": 1193
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13337",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 370,
+          "y": 942
+        },
+        {
+          "x": 370,
+          "y": 967
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13338",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 370,
+          "y": 942
+        },
+        {
+          "x": 430,
+          "y": 942
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-2",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13354",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 191,
+          "y": 926
+        },
+        {
+          "x": 191,
+          "y": 943
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13355",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 191,
+          "y": 770
+        },
+        {
+          "x": 191,
+          "y": 878
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13356",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 191,
+          "y": 983
+        },
+        {
+          "x": 191,
+          "y": 1042
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13371",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 724.5,
+          "y": 855
+        },
+        {
+          "x": 724.5,
+          "y": 890
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13372",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 724.5,
+          "y": 780
+        },
+        {
+          "x": 724.5,
+          "y": 815
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13374",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 1012
+        },
+        {
+          "x": 662,
+          "y": 1042
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13375",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 724.5,
+          "y": 927
+        },
+        {
+          "x": 724.5,
+          "y": 1147
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13376",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 724.5,
+          "y": 1158
+        },
+        {
+          "x": 724.5,
+          "y": 1193
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13377",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 942
+        },
+        {
+          "x": 662,
+          "y": 972
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13378",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 942
+        },
+        {
+          "x": 724.5,
+          "y": 942
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-3",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13394",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 853,
+          "y": 852
+        },
+        {
+          "x": 853,
+          "y": 887
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13395",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 853,
+          "y": 770
+        },
+        {
+          "x": 853,
+          "y": 819
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13397",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 795.256,
+          "y": 942
+        },
+        {
+          "x": 795.256,
+          "y": 969
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13398",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 795.256,
+          "y": 1009
+        },
+        {
+          "x": 795.256,
+          "y": 1042
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13399",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 853,
+          "y": 926
+        },
+        {
+          "x": 853,
+          "y": 1146
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13400",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 853,
+          "y": 942
+        },
+        {
+          "x": 795.256,
+          "y": 942
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13402",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 853,
+          "y": 1157
+        },
+        {
+          "x": 853,
+          "y": 1192
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-4",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13418",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1207.75,
+          "y": 601
+        },
+        {
+          "x": 795.256,
+          "y": 601
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13419",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 795.256,
+          "y": 382
+        },
+        {
+          "x": 795.256,
+          "y": 601
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13420",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1207.75,
+          "y": 601
+        },
+        {
+          "x": 1207.75,
+          "y": 704
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13424",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 1207.75,
+          "y": 744
+        },
+        {
+          "x": 1207.75,
+          "y": 760
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13426",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 795.256,
+          "y": 382
+        },
+        {
+          "x": 662,
+          "y": 382
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13428",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 635.02,
+          "y": 732
+        },
+        {
+          "x": 635.02,
+          "y": 770
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13429",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 732
+        },
+        {
+          "x": 635.02,
+          "y": 732
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13430",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 588
+        },
+        {
+          "x": 662,
+          "y": 732
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13438",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 105
+        },
+        {
+          "x": 662,
+          "y": 133
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13439",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 272
+        },
+        {
+          "x": 662,
+          "y": 305
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13440",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 166
+        },
+        {
+          "x": 662,
+          "y": 199
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13441",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 199
+        },
+        {
+          "x": 662,
+          "y": 230
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13442",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 339
+        },
+        {
+          "x": 662,
+          "y": 367
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13443",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 591,
+          "y": 354
+        },
+        {
+          "x": 591,
+          "y": 382
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13444",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 744,
+          "y": 199
+        },
+        {
+          "x": 662,
+          "y": 199
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13445",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 744,
+          "y": 199
+        },
+        {
+          "x": 744,
+          "y": 228
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13446",
+      "label": "",
+      "stroke": "#8000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 591,
+          "y": 354
+        },
+        {
+          "x": 662,
+          "y": 354
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13457",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 588
+        },
+        {
+          "x": 662,
+          "y": 732
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13458",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 455
+        },
+        {
+          "x": 662,
+          "y": 475
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13459",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 523
+        },
+        {
+          "x": 662,
+          "y": 548
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13460",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 662,
+          "y": 397
+        },
+        {
+          "x": 662,
+          "y": 415
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13470",
+      "label": "",
+      "stroke": "#0000ff",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 795.256,
+          "y": 382
+        },
+        {
+          "x": 662,
+          "y": 382
+        }
+      ]
+    },
+    {
+      "id": "tp1-242-13476",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 977.049,
+          "y": 857.75
+        },
+        {
+          "x": 977.049,
+          "y": 893.09
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13477",
+      "label": "",
+      "stroke": "#c93f3f",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 977.049,
+          "y": 780
+        },
+        {
+          "x": 977.049,
+          "y": 826
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "source"
+      }
+    },
+    {
+      "id": "tp1-242-13479",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 977.049,
+          "y": 1149.56
+        },
+        {
+          "x": 977.049,
+          "y": 933
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13480",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 977.049,
+          "y": 1195
+        },
+        {
+          "x": 977.049,
+          "y": 1160.67
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13481",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 919,
+          "y": 942
+        },
+        {
+          "x": 919,
+          "y": 975.89
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13482",
+      "label": "",
+      "stroke": "#439944",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 919,
+          "y": 1012
+        },
+        {
+          "x": 919,
+          "y": 1042
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13483",
+      "label": "",
+      "stroke": "#000000",
+      "hasArrow": false,
+      "points": [
+        {
+          "x": 919,
+          "y": 942
+        },
+        {
+          "x": 977.049,
+          "y": 942
+        }
+      ],
+      "signal": {
+        "sectionId": "feeder-5",
+        "part": "output"
+      }
+    },
+    {
+      "id": "tp1-242-13074-outlet-wire",
+      "label": "",
+      "hasArrow": false,
+      "stroke": "#c93f3f",
+      "points": [
+        {
+          "x": 1103,
+          "y": 306
+        },
+        {
+          "x": 1103,
+          "y": 325.25
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "return-1",
+      "title": "Обратная линия агрегата №1",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13180",
+        "tp1-242-13182",
+        "tp1-242-13179"
+      ],
+      "lineIds": [
+        "tp1-242-13181"
+      ]
+    },
+    {
+      "id": "return-2",
+      "title": "Обратная линия агрегата №2",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13423",
+        "tp1-242-13425",
+        "tp1-242-13422"
+      ],
+      "lineIds": [
+        "tp1-242-13424"
+      ]
+    },
+    {
+      "id": "auxiliary-1",
+      "title": "Трансформатор СН-1",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13014",
+        "tp1-242-13015",
+        "tp1-242-13021",
+        "tp1-242-13039",
+        "tp1-242-13040",
+        "tp1-242-13049",
+        "tp1-242-13050",
+        "tp1-242-13051",
+        "tp1-242-13052",
+        "tp1-242-13011",
+        "tp1-242-13022",
+        "tp1-242-13024",
+        "tp1-242-13026",
+        "tp1-242-13028",
+        "tp1-242-13030",
+        "tp1-242-13053",
+        "tp1-242-13018",
+        "tp1-242-13019",
+        "tp1-242-13020",
+        "tp1-242-13504"
+      ],
+      "lineIds": [
+        "tp1-242-13016",
+        "tp1-242-13017",
+        "tp1-242-13033",
+        "tp1-242-13034",
+        "tp1-242-13035",
+        "tp1-242-13036",
+        "tp1-242-13037",
+        "tp1-242-13038",
+        "tp1-242-13041",
+        "tp1-242-13042",
+        "tp1-242-13043",
+        "tp1-242-13044",
+        "tp1-242-13045",
+        "tp1-242-13046",
+        "tp1-242-13047",
+        "tp1-242-13048"
+      ],
+      "hitAreas": [
+        {
+          "x": 1330,
+          "y": 15,
+          "width": 185,
+          "height": 640
+        },
+        {
+          "x": 1390,
+          "y": 597,
+          "width": 758,
+          "height": 108
+        }
+      ]
+    },
+    {
+      "id": "voltage-1",
+      "title": "Трансформатор напряжения №1",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13055",
+        "tp1-242-13057",
+        "tp1-242-13062",
+        "tp1-242-13063",
+        "tp1-242-13071",
+        "tp1-242-13072",
+        "tp1-242-13073",
+        "tp1-242-13074",
+        "tp1-242-13075",
+        "tp1-242-13058",
+        "tp1-242-13076",
+        "tp1-242-13060",
+        "tp1-242-13061",
+        "tp1-242-13503",
+        "tp1-242-13074-outlet-arrow"
+      ],
+      "lineIds": [
+        "tp1-242-13065",
+        "tp1-242-13066",
+        "tp1-242-13067",
+        "tp1-242-13068",
+        "tp1-242-13069",
+        "tp1-242-13070",
+        "tp1-242-13074-outlet-wire"
+      ]
+    },
+    {
+      "id": "sectional",
+      "title": "Секционные разъединители",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13082",
+        "tp1-242-13079",
+        "tp1-242-13083"
+      ],
+      "lineIds": [],
+      "messages": [
+        {
+          "id": "earth-tn1",
+          "label": "Земля в цепи 6/10 кВ на ТН1",
+          "active": true
+        },
+        {
+          "id": "avr",
+          "label": "Автомат цепей управления АВР",
+          "active": true
+        },
+        {
+          "id": "heating",
+          "label": "Автомат цепей управления отоплением",
+          "active": true
+        },
+        {
+          "id": "shsv",
+          "label": "Автомат ШСВ (РН реле)",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "working-input",
+      "title": "Рабочий ввод",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13100",
+        "tp1-242-13101",
+        "tp1-242-13102",
+        "tp1-242-13103",
+        "tp1-242-13104",
+        "tp1-242-13105",
+        "tp1-242-13108",
+        "tp1-242-13109",
+        "tp1-242-13110",
+        "tp1-242-13086",
+        "tp1-242-13106",
+        "tp1-242-13111",
+        "tp1-242-13112",
+        "tp1-242-13113",
+        "tp1-242-13501",
+        "tp1-242-13502"
+      ],
+      "lineIds": [
+        "tp1-242-13090",
+        "tp1-242-13091",
+        "tp1-242-13092",
+        "tp1-242-13093",
+        "tp1-242-13094",
+        "tp1-242-13095",
+        "tp1-242-13096",
+        "tp1-242-13097",
+        "tp1-242-13098",
+        "tp1-242-13099"
+      ]
+    },
+    {
+      "id": "reserve-input",
+      "title": "Резервный ввод, кабельная сборка и СН-2",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13142",
+        "tp1-242-13143",
+        "tp1-242-13144",
+        "tp1-242-13146",
+        "tp1-242-13164",
+        "tp1-242-13165",
+        "tp1-242-13166",
+        "tp1-242-13167",
+        "tp1-242-13168",
+        "tp1-242-13116",
+        "tp1-242-13118",
+        "tp1-242-13161",
+        "tp1-242-13169",
+        "tp1-242-13170",
+        "tp1-242-13171",
+        "tp1-242-13496",
+        "tp1-242-13497",
+        "tp1-242-13129",
+        "tp1-242-13145",
+        "tp1-242-13147",
+        "tp1-242-13148",
+        "tp1-242-13154",
+        "tp1-242-13157",
+        "tp1-242-13158",
+        "tp1-242-13159",
+        "tp1-242-13120",
+        "tp1-242-13155",
+        "tp1-242-13151",
+        "tp1-242-13152",
+        "tp1-242-13153",
+        "tp1-242-13498"
+      ],
+      "lineIds": [
+        "tp1-242-13130",
+        "tp1-242-13131",
+        "tp1-242-13132",
+        "tp1-242-13133",
+        "tp1-242-13134",
+        "tp1-242-13135",
+        "tp1-242-13136",
+        "tp1-242-13137",
+        "tp1-242-13138",
+        "tp1-242-13139",
+        "tp1-242-13141",
+        "tp1-242-13163",
+        "tp1-242-13124",
+        "tp1-242-13125",
+        "tp1-242-13126",
+        "tp1-242-13127",
+        "tp1-242-13128",
+        "tp1-242-13140",
+        "tp1-242-13149",
+        "tp1-242-13150",
+        "tp1-242-13160"
+      ]
+    },
+    {
+      "id": "aggregate-1",
+      "title": "Выпрямительный агрегат №1",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13192",
+        "tp1-242-13193",
+        "tp1-242-13194",
+        "tp1-242-13195",
+        "tp1-242-13196",
+        "tp1-242-13207",
+        "tp1-242-13208",
+        "tp1-242-13209",
+        "tp1-242-13210",
+        "tp1-242-13211",
+        "tp1-242-13212",
+        "tp1-242-13213",
+        "tp1-242-13219",
+        "tp1-242-13188",
+        "tp1-242-13220",
+        "tp1-242-13222",
+        "tp1-242-13223",
+        "tp1-242-13224",
+        "tp1-242-13225",
+        "tp1-242-13226",
+        "tp1-242-13227",
+        "tp1-242-13230",
+        "tp1-242-13505",
+        "tp1-242-13506"
+      ],
+      "lineIds": [
+        "tp1-242-13175",
+        "tp1-242-13176",
+        "tp1-242-13177",
+        "tp1-242-13181",
+        "tp1-242-13183",
+        "tp1-242-13185",
+        "tp1-242-13186",
+        "tp1-242-13187",
+        "tp1-242-13198",
+        "tp1-242-13199",
+        "tp1-242-13200",
+        "tp1-242-13201",
+        "tp1-242-13202",
+        "tp1-242-13203",
+        "tp1-242-13204",
+        "tp1-242-13205",
+        "tp1-242-13206",
+        "tp1-242-13215",
+        "tp1-242-13216",
+        "tp1-242-13217",
+        "tp1-242-13218",
+        "tp1-242-13229"
+      ]
+    },
+    {
+      "id": "aggregate-2",
+      "title": "Выпрямительный агрегат №2",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13433",
+        "tp1-242-13434",
+        "tp1-242-13435",
+        "tp1-242-13436",
+        "tp1-242-13447",
+        "tp1-242-13448",
+        "tp1-242-13450",
+        "tp1-242-13451",
+        "tp1-242-13452",
+        "tp1-242-13453",
+        "tp1-242-13454",
+        "tp1-242-13455",
+        "tp1-242-13461",
+        "tp1-242-13462",
+        "tp1-242-13471",
+        "tp1-242-13449",
+        "tp1-242-13464",
+        "tp1-242-13465",
+        "tp1-242-13466",
+        "tp1-242-13467",
+        "tp1-242-13468",
+        "tp1-242-13469",
+        "tp1-242-13499",
+        "tp1-242-13500"
+      ],
+      "lineIds": [
+        "tp1-242-13418",
+        "tp1-242-13419",
+        "tp1-242-13420",
+        "tp1-242-13424",
+        "tp1-242-13426",
+        "tp1-242-13428",
+        "tp1-242-13429",
+        "tp1-242-13430",
+        "tp1-242-13438",
+        "tp1-242-13439",
+        "tp1-242-13440",
+        "tp1-242-13441",
+        "tp1-242-13442",
+        "tp1-242-13443",
+        "tp1-242-13444",
+        "tp1-242-13445",
+        "tp1-242-13446",
+        "tp1-242-13457",
+        "tp1-242-13458",
+        "tp1-242-13459",
+        "tp1-242-13460",
+        "tp1-242-13470"
+      ]
+    },
+    {
+      "id": "negative-feeder-1",
+      "title": "Ф-1 · −600 В",
+      "kind": "return-feeder",
+      "elementIds": [
+        "tp1-242-13250",
+        "tp1-242-13251",
+        "tp1-242-13252",
+        "tp1-242-13240"
+      ],
+      "lineIds": [
+        "tp1-242-13247",
+        "tp1-242-13248",
+        "tp1-242-13249"
+      ],
+      "labelElementId": "tp1-242-13252",
+      "mainSwitchId": "tp1-242-13250"
+    },
+    {
+      "id": "negative-feeder-2",
+      "title": "Ф-2 · −600 В",
+      "kind": "return-feeder",
+      "elementIds": [
+        "tp1-242-13258",
+        "tp1-242-13259",
+        "tp1-242-13260",
+        "tp1-242-13241"
+      ],
+      "lineIds": [
+        "tp1-242-13255",
+        "tp1-242-13256",
+        "tp1-242-13257"
+      ],
+      "labelElementId": "tp1-242-13260",
+      "mainSwitchId": "tp1-242-13258"
+    },
+    {
+      "id": "negative-feeder-3",
+      "title": "Ф-3 · −600 В",
+      "kind": "return-feeder",
+      "elementIds": [
+        "tp1-242-13266",
+        "tp1-242-13267",
+        "tp1-242-13268",
+        "tp1-242-13242"
+      ],
+      "lineIds": [
+        "tp1-242-13263",
+        "tp1-242-13264",
+        "tp1-242-13265"
+      ],
+      "labelElementId": "tp1-242-13268",
+      "mainSwitchId": "tp1-242-13266"
+    },
+    {
+      "id": "negative-feeder-4",
+      "title": "Ф-4 · −600 В",
+      "kind": "return-feeder",
+      "elementIds": [
+        "tp1-242-13274",
+        "tp1-242-13275",
+        "tp1-242-13276",
+        "tp1-242-13243"
+      ],
+      "lineIds": [
+        "tp1-242-13271",
+        "tp1-242-13272",
+        "tp1-242-13273"
+      ],
+      "labelElementId": "tp1-242-13276",
+      "mainSwitchId": "tp1-242-13274"
+    },
+    {
+      "id": "negative-feeder-5",
+      "title": "Ф-5 · −600 В",
+      "kind": "return-feeder",
+      "elementIds": [
+        "tp1-242-13282",
+        "tp1-242-13283",
+        "tp1-242-13284",
+        "tp1-242-13244"
+      ],
+      "lineIds": [
+        "tp1-242-13279",
+        "tp1-242-13280",
+        "tp1-242-13281"
+      ],
+      "labelElementId": "tp1-242-13284",
+      "mainSwitchId": "tp1-242-13282"
+    },
+    {
+      "id": "negative-feeder-6",
+      "title": "Ф-6 · −600 В",
+      "kind": "return-feeder",
+      "elementIds": [
+        "tp1-242-13290",
+        "tp1-242-13291",
+        "tp1-242-13292",
+        "tp1-242-13245"
+      ],
+      "lineIds": [
+        "tp1-242-13287",
+        "tp1-242-13288",
+        "tp1-242-13289"
+      ],
+      "labelElementId": "tp1-242-13292",
+      "mainSwitchId": "tp1-242-13290"
+    },
+    {
+      "id": "feeder-1",
+      "title": "Ф-1",
+      "kind": "feeder",
+      "elementIds": [
+        "tp1-242-13316",
+        "tp1-242-13320",
+        "tp1-242-13321",
+        "tp1-242-13322",
+        "tp1-242-13323",
+        "tp1-242-13324",
+        "tp1-242-13326",
+        "tp1-242-13325",
+        "tp1-242-13317",
+        "tp1-242-13318",
+        "tp1-242-13319"
+      ],
+      "lineIds": [
+        "tp1-242-13308",
+        "tp1-242-13309",
+        "tp1-242-13311",
+        "tp1-242-13312",
+        "tp1-242-13313",
+        "tp1-242-13314",
+        "tp1-242-13315"
+      ],
+      "labelElementId": "tp1-242-13325",
+      "mainSwitchId": "tp1-242-13320",
+      "sourceSwitchId": "tp1-242-13322",
+      "reserveSwitchId": "tp1-242-13323"
+    },
+    {
+      "id": "feeder-2",
+      "title": "Ф-2",
+      "kind": "feeder",
+      "elementIds": [
+        "tp1-242-13294",
+        "tp1-242-13339",
+        "tp1-242-13343",
+        "tp1-242-13344",
+        "tp1-242-13345",
+        "tp1-242-13346",
+        "tp1-242-13347",
+        "tp1-242-13349",
+        "tp1-242-13348",
+        "tp1-242-13340",
+        "tp1-242-13341",
+        "tp1-242-13342"
+      ],
+      "lineIds": [
+        "tp1-242-13331",
+        "tp1-242-13332",
+        "tp1-242-13334",
+        "tp1-242-13335",
+        "tp1-242-13336",
+        "tp1-242-13337",
+        "tp1-242-13338"
+      ],
+      "labelElementId": "tp1-242-13348",
+      "mainSwitchId": "tp1-242-13343",
+      "sourceSwitchId": "tp1-242-13345",
+      "reserveSwitchId": "tp1-242-13346"
+    },
+    {
+      "id": "feeder-3",
+      "title": "Ф-3",
+      "kind": "feeder",
+      "elementIds": [
+        "tp1-242-13379",
+        "tp1-242-13383",
+        "tp1-242-13384",
+        "tp1-242-13385",
+        "tp1-242-13386",
+        "tp1-242-13389",
+        "tp1-242-13387",
+        "tp1-242-13390",
+        "tp1-242-13380",
+        "tp1-242-13381",
+        "tp1-242-13382"
+      ],
+      "lineIds": [
+        "tp1-242-13371",
+        "tp1-242-13372",
+        "tp1-242-13374",
+        "tp1-242-13375",
+        "tp1-242-13376",
+        "tp1-242-13377",
+        "tp1-242-13378"
+      ],
+      "labelElementId": "tp1-242-13390",
+      "mainSwitchId": "tp1-242-13383",
+      "sourceSwitchId": "tp1-242-13385",
+      "reserveSwitchId": "tp1-242-13386"
+    },
+    {
+      "id": "feeder-4",
+      "title": "Ф-4",
+      "kind": "feeder",
+      "elementIds": [
+        "tp1-242-13403",
+        "tp1-242-13407",
+        "tp1-242-13408",
+        "tp1-242-13409",
+        "tp1-242-13410",
+        "tp1-242-13411",
+        "tp1-242-13412",
+        "tp1-242-13414",
+        "tp1-242-13404",
+        "tp1-242-13405",
+        "tp1-242-13406"
+      ],
+      "lineIds": [
+        "tp1-242-13394",
+        "tp1-242-13395",
+        "tp1-242-13397",
+        "tp1-242-13398",
+        "tp1-242-13399",
+        "tp1-242-13400",
+        "tp1-242-13402"
+      ],
+      "labelElementId": "tp1-242-13414",
+      "mainSwitchId": "tp1-242-13407",
+      "sourceSwitchId": "tp1-242-13409",
+      "reserveSwitchId": "tp1-242-13410"
+    },
+    {
+      "id": "feeder-5",
+      "title": "Ф-5",
+      "kind": "feeder",
+      "elementIds": [
+        "tp1-242-13296",
+        "tp1-242-13484",
+        "tp1-242-13488",
+        "tp1-242-13489",
+        "tp1-242-13490",
+        "tp1-242-13491",
+        "tp1-242-13495",
+        "tp1-242-13493",
+        "tp1-242-13492",
+        "tp1-242-13485",
+        "tp1-242-13486",
+        "tp1-242-13487"
+      ],
+      "lineIds": [
+        "tp1-242-13476",
+        "tp1-242-13477",
+        "tp1-242-13479",
+        "tp1-242-13480",
+        "tp1-242-13481",
+        "tp1-242-13482",
+        "tp1-242-13483"
+      ],
+      "labelElementId": "tp1-242-13492",
+      "mainSwitchId": "tp1-242-13488",
+      "sourceSwitchId": "tp1-242-13490",
+      "reserveSwitchId": "tp1-242-13491"
+    },
+    {
+      "id": "spare-breaker",
+      "title": "Запасной выключатель",
+      "kind": "equipment",
+      "elementIds": [
+        "tp1-242-13357",
+        "tp1-242-13358",
+        "tp1-242-13363",
+        "tp1-242-13364",
+        "tp1-242-13365",
+        "tp1-242-13366",
+        "tp1-242-13359",
+        "tp1-242-13360",
+        "tp1-242-13361",
+        "tp1-242-13362"
+      ],
+      "lineIds": [
+        "tp1-242-13354",
+        "tp1-242-13355",
+        "tp1-242-13356"
+      ],
+      "labelElementId": "tp1-242-13359"
+    }
+  ],
+  "geometryRevision": 2,
+  "voltageOutletRevision": 1
+}

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
+import { isAutoSizedLabel } from '../../../shared/lib/scheme-labels'
+import { useSchemeFonts } from '../../../shared/lib/use-scheme-fonts'
+import { renderElement, getElementSize, getDefaultScheme, prepareSchemeDocument, resolveSchemeSignals, hasSwitchState, isSchemeDocument, readStoredScheme, stationSchemeKey, busColorMap, elementSize, type Point, type SchemeElementKind, type VoltageBusColor, type ElementState, type SchemeElement, type SchemeLine, type ConstructorSchemeDocument } from '../../../shared/ui/scheme-elements'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowDownUp,
@@ -28,56 +31,6 @@ import {
 import { createPortal } from 'react-dom'
 import { PageContainer } from '../../../shared/ui/page-container'
 import { CustomSelect } from '../../../shared/ui/custom-select'
-
-type Point = {
-  x: number
-  y: number
-}
-
-type SchemeElementKind =
-  | 'oil_switch'
-  | 'fider_switch'
-  | 'bus_separator'
-  | 'cathode_separator'
-  | 'section_separator'
-  | 'grounding'
-  | 'transistor'
-  | 'section_name'
-  | 'fider_name'
-  | 'rectifier'
-  | 'pzsh'
-  | 'green_text'
-  | 'double_y_indicator'
-  | 'shsn_label'
-  | 'voltage_bus'
-
-type VoltageBusColor = 'purple' | 'positiveRed' | 'positiveGreen' | 'negativeBlue'
-type ElementState = 'on' | 'off'
-
-type SchemeElement = {
-  id: string
-  kind: SchemeElementKind
-  label: string
-  x: number
-  y: number
-  rotation: number
-  scale: number
-  width?: number
-  height?: number
-  busColor?: VoltageBusColor
-  state?: ElementState
-  textOffsetX?: number
-  textOffsetY?: number
-  textFontSize?: number
-}
-
-type SchemeLine = {
-  id: string
-  label: string
-  points: Point[]
-  stroke: string
-  hasArrow: boolean
-}
 
 type Selected =
   | { type: 'element'; id: string }
@@ -130,28 +83,17 @@ type ToolCategory = {
 
 type PaletteTab = 'auxiliary' | 'text'
 
-type ConstructorSchemeDocument = {
-  version: 1
-  exportedAt: string
-  name: string
-  elements: SchemeElement[]
-  lines: SchemeLine[]
-}
-
 const GRID_SIZE = 5
 const SNAP_DISTANCE = 14
 const CANVAS_WIDTH = 1200
 const CANVAS_HEIGHT = 720
 const CONSTRUCTOR_STORAGE_KEY = 'ascm:constructor:scheme:v1'
 
-const busColorMap: Record<VoltageBusColor, { label: string; stroke: string; fill: string }> = {
-  purple: { label: '6 атм', stroke: '#8000ff', fill: '#8000ff' },
-  positiveRed: { label: 'Подача', stroke: '#c93f3f', fill: '#c93f3f' },
-  positiveGreen: { label: 'Резерв', stroke: '#16a34a', fill: '#16a34a' },
-  negativeBlue: { label: 'Обратная линия', stroke: '#0000ff', fill: '#0000ff' },
-}
-
 const tools: Tool[] = [
+  { kind: 'arrow_up', label: 'Стрелка вверх', description: 'Направление потока вверх', icon: ArrowDownUp },
+  { kind: 'arrow_down', label: 'Стрелка вниз', description: 'Направление потока вниз', icon: ArrowDownUp },
+  { kind: 'direction_indicator', label: 'Указатель направления', description: 'Треугольный указатель из макета', icon: CornerDownRight },
+  { kind: 'negative_separator', label: 'Разъединитель −600 В', description: 'Включён / отключён', icon: Zap },
   {
     kind: 'oil_switch',
     label: 'Масляный выключатель',
@@ -166,14 +108,14 @@ const tools: Tool[] = [
   },
   {
     kind: 'bus_separator',
-    label: 'Разделитель коллектора',
+    label: 'Шинный разъединитель (ШР/КР)',
     description: 'РК: открыт / закрыт',
     icon: ArrowDownUp,
   },
   {
     kind: 'cathode_separator',
-    label: 'Контрольный клапан',
-    description: 'КК',
+    label: 'Катодный разъединитель (КР)',
+    description: 'КР',
     icon: ArrowDownUp,
   },
   {
@@ -258,13 +200,15 @@ const topToolKinds: SchemeElementKind[] = [
 const textToolKinds: SchemeElementKind[] = ['section_name', 'fider_name', 'green_text']
 
 const topToolShortLabels: Partial<Record<SchemeElementKind, string>> = {
-  oil_switch: 'МЗ',
-  fider_switch: 'ЛЗ',
+  oil_switch: 'МВ',
+  fider_switch: 'ЛВ',
   bus_separator: 'РК',
   cathode_separator: 'КК',
 }
 
 const labelsByKind: Record<SchemeElementKind, string> = {
+  plain_text: 'Текст', status_label: 'Состояние', measurement_label: 'А 0.00', svg_asset: '',
+  arrow_up: '', arrow_down: '', direction_indicator: '', negative_separator: 'Т',
   oil_switch: 'oil_switch',
   fider_switch: 'switch',
   bus_separator: 'РК',
@@ -280,24 +224,6 @@ const labelsByKind: Record<SchemeElementKind, string> = {
   double_y_indicator: 'Y',
   shsn_label: 'ШСН',
   voltage_bus: '6 атм',
-}
-
-const elementSize: Record<SchemeElementKind, { width: number; height: number }> = {
-  oil_switch: { width: 64, height: 64 },
-  fider_switch: { width: 56, height: 56 },
-  bus_separator: { width: 60, height: 60 },
-  cathode_separator: { width: 56, height: 56 },
-  section_separator: { width: 60, height: 60 },
-  grounding: { width: 76, height: 54 },
-  transistor: { width: 32, height: 36 },
-  section_name: { width: 86, height: 38 },
-  fider_name: { width: 90, height: 50 },
-  rectifier: { width: 56, height: 56 },
-  pzsh: { width: 56, height: 56 },
-  green_text: { width: 72, height: 30 },
-  double_y_indicator: { width: 28, height: 28 },
-  shsn_label: { width: 52, height: 39 },
-  voltage_bus: { width: 420, height: 42 },
 }
 
 const initialElements: SchemeElement[] = [
@@ -545,15 +471,6 @@ function snapPoint(point: Point, anchors: Point[] = []) {
   }
 }
 
-function getElementSize(element: SchemeElement) {
-  const base = elementSize[element.kind]
-
-  return {
-    width: element.width ?? base.width,
-    height: element.height ?? base.height,
-  }
-}
-
 function getElementAnchors(element: SchemeElement): Point[] {
   const size = getElementSize(element)
   const width = size.width * element.scale
@@ -585,115 +502,6 @@ function getPointerPoint(event: PointerEvent<SVGElement>) {
   return point.matrixTransform(svg.getScreenCTM()?.inverse())
 }
 
-function splitTextForBox(label: string, maxChars: number) {
-  const lines: string[] = []
-
-  label.split('\n').forEach((sourceLine) => {
-    const words = sourceLine.trim().split(/\s+/).filter(Boolean)
-
-    if (words.length === 0) {
-      lines.push('')
-      return
-    }
-
-    words.forEach((word) => {
-      const lastLine = lines[lines.length - 1] ?? ''
-
-      if (!lastLine) {
-        lines.push(word)
-        return
-      }
-
-      if (`${lastLine} ${word}`.length <= maxChars) {
-        lines[lines.length - 1] = `${lastLine} ${word}`
-        return
-      }
-
-      lines.push(word)
-    })
-  })
-
-  return lines.flatMap((line) => {
-    if (line.length <= maxChars) {
-      return line
-    }
-
-    const chunks: string[] = []
-
-    for (let index = 0; index < line.length; index += maxChars) {
-      chunks.push(line.slice(index, index + maxChars))
-    }
-
-    return chunks
-  })
-}
-
-function getFittedTextLines(label: string, width: number, height: number, maxFontSize: number) {
-  const horizontalPadding = 10
-  const verticalPadding = 8
-
-  for (let fontSize = maxFontSize; fontSize >= 5; fontSize -= 1) {
-    const lineHeight = fontSize + 2
-    const maxChars = Math.max(3, Math.floor((width - horizontalPadding) / (fontSize * 0.58)))
-    const maxLines = Math.max(1, Math.floor((height - verticalPadding) / lineHeight))
-    const lines = splitTextForBox(label, maxChars)
-
-    if (lines.length <= maxLines) {
-      return { fontSize, lineHeight, lines }
-    }
-  }
-
-  const fontSize = 5
-  const lineHeight = 7
-  const maxChars = Math.max(3, Math.floor((width - horizontalPadding) / (fontSize * 0.58)))
-  const maxLines = Math.max(1, Math.floor((height - verticalPadding) / lineHeight))
-  const lines = splitTextForBox(label, maxChars).slice(0, maxLines)
-
-  if (lines.length > 0) {
-    const lastIndex = lines.length - 1
-    lines[lastIndex] =
-      lines[lastIndex].length > maxChars - 3
-        ? `${lines[lastIndex].slice(0, Math.max(1, maxChars - 3))}...`
-        : lines[lastIndex]
-  }
-
-  return { fontSize, lineHeight, lines }
-}
-
-function renderFittedBoxText(
-  label: string,
-  width: number,
-  height: number,
-  className = 'constructor-svg-label',
-  maxFontSize = 10,
-) {
-  const fittedText = getFittedTextLines(label, width, height, maxFontSize)
-  const startY = -((fittedText.lines.length - 1) * fittedText.lineHeight) / 2 + fittedText.fontSize / 3
-
-  return (
-    <text
-      className={className}
-      fontSize={fittedText.fontSize}
-      textAnchor="middle"
-      x="0"
-      y={startY}
-    >
-      {fittedText.lines.map((line, index) => (
-        <tspan key={`${line}-${index}`} x="0" dy={index === 0 ? 0 : fittedText.lineHeight}>
-          {line}
-        </tspan>
-      ))}
-    </text>
-  )
-}
-
-function getTextOffset(element: SchemeElement, fallbackX: number, fallbackY: number) {
-  return {
-    x: element.textOffsetX ?? fallbackX,
-    y: element.textOffsetY ?? fallbackY,
-  }
-}
-
 function hasDetachedText(element: SchemeElement) {
   return [
     'bus_separator',
@@ -705,19 +513,8 @@ function hasDetachedText(element: SchemeElement) {
   ].includes(element.kind)
 }
 
-function hasSwitchState(element: Pick<SchemeElement, 'kind'>) {
-  return [
-    'oil_switch',
-    'fider_switch',
-    'bus_separator',
-    'grounding',
-    'pzsh',
-    'rectifier',
-  ].includes(element.kind)
-}
-
 function isTextElement(element: Pick<SchemeElement, 'kind'>) {
-  return ['section_name', 'fider_name', 'green_text'].includes(element.kind)
+  return ['section_name', 'fider_name', 'green_text', 'plain_text', 'status_label', 'measurement_label'].includes(element.kind)
 }
 
 function getDefaultTextOffset(element: SchemeElement) {
@@ -762,54 +559,18 @@ function createSchemeElement(
   }
 }
 
-function createSchemeDocument(elements: SchemeElement[], lines: SchemeLine[]): ConstructorSchemeDocument {
-  return {
+function createSchemeDocument(elements: SchemeElement[], lines: SchemeLine[], substationNumber = 1, canvas?: ConstructorSchemeDocument['canvas'], sections?: ConstructorSchemeDocument['sections']): ConstructorSchemeDocument {
+  return prepareSchemeDocument({
     elements,
+    geometryRevision: 2,
     exportedAt: new Date().toISOString(),
+    ...(canvas ? { canvas } : {}),
+    ...(sections ? { sections } : {}),
     lines,
-    name: 'Тяговая подстанция №1',
+    substationNumber,
+    name: `Тяговая подстанция №${substationNumber}`,
     version: 1,
-  }
-}
-
-function isPoint(value: unknown): value is Point {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as Point).x === 'number' &&
-    typeof (value as Point).y === 'number'
-  )
-}
-
-function isSchemeDocument(value: unknown): value is ConstructorSchemeDocument {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-
-  const document = value as ConstructorSchemeDocument
-
-  return (
-    document.version === 1 &&
-    Array.isArray(document.elements) &&
-    Array.isArray(document.lines) &&
-    document.elements.every((element) => (
-      typeof element.id === 'string' &&
-      typeof element.kind === 'string' &&
-      typeof element.label === 'string' &&
-      typeof element.x === 'number' &&
-      typeof element.y === 'number' &&
-      typeof element.rotation === 'number' &&
-      typeof element.scale === 'number'
-    )) &&
-    document.lines.every((line) => (
-      typeof line.id === 'string' &&
-      typeof line.label === 'string' &&
-      typeof line.stroke === 'string' &&
-      typeof line.hasArrow === 'boolean' &&
-      Array.isArray(line.points) &&
-      line.points.every(isPoint)
-    ))
-  )
+  })
 }
 
 function getNextNumericId(items: Array<{ id: string }>) {
@@ -819,335 +580,6 @@ function getNextNumericId(items: Array<{ id: string }>) {
 
     return Number.isFinite(numericId) ? Math.max(maxId, numericId + 1) : maxId
   }, 1)
-}
-
-function renderStatefulTile({
-  children,
-  cornerRadius = 12,
-  element,
-  offTone = 'red',
-  onTone = 'green',
-}: {
-  children: ReactNode
-  cornerRadius?: number
-  element: SchemeElement
-  offTone?: 'gray' | 'red' | 'yellow'
-  onTone?: 'green'
-}) {
-  const state = getElementState(element)
-  const tone = state === 'on' ? onTone : offTone
-  const tones = {
-    gray: { fill: '#cbd5e1', shadow: 'rgba(203,213,225,0.45)' },
-    green: { fill: '#34c759', shadow: 'rgba(52,199,89,0.45)' },
-    red: { fill: '#ff3b30', shadow: 'rgba(255,59,48,0.45)' },
-    yellow: { fill: '#ffe100', shadow: 'rgba(255,225,0,0.45)' },
-  }
-  const toneColor = tones[tone]
-
-  return (
-    <g style={{ filter: `drop-shadow(0 4px 8px ${toneColor.shadow})` }}>
-      <rect fill={toneColor.fill} height="56" rx={cornerRadius} width="56" x="-28" y="-28" />
-      {children}
-    </g>
-  )
-}
-
-function renderLineSwitchIcon(state: ElementState) {
-  return state === 'on' ? (
-    <rect fill="#ffffff" height="3" rx="1.5" width="16" x="-8" y="-1.5" />
-  ) : (
-    <rect fill="#ffffff" height="16" rx="1.5" width="3" x="-1.5" y="-8" />
-  )
-}
-
-function renderSeparatorIcon(state: ElementState) {
-  return (
-    <>
-      <circle cx="0" cy="-10" fill="#ffffff" r="4" />
-      <circle cx="0" cy="10" fill="#ffffff" r="4" />
-      <path
-        d={state === 'on' ? 'M0 -10L8 10' : 'M0 -10L0 10'}
-        fill="none"
-        stroke="#ffffff"
-        strokeLinecap="round"
-        strokeWidth="3"
-      />
-    </>
-  )
-}
-
-function renderTransformerIcon() {
-  return (
-    <>
-      <path d="M0 -16V16" stroke="#ffffff" strokeLinecap="round" strokeWidth="3" />
-      <path d="M-13 3H13" stroke="#ffffff" strokeLinecap="round" strokeWidth="3" />
-      <path d="M0 3L-8 -7H8L0 3Z" fill="#ffffff" />
-      <path d="M0 3L-8 13H8L0 3Z" fill="#ffffff" />
-    </>
-  )
-}
-
-function renderGroundingIcon(state: ElementState) {
-  return (
-    <>
-      <circle cx={state === 'on' ? -5 : 0} cy="-8" fill="#ffffff" r="4" />
-      <circle cx={state === 'on' ? 5 : 0} cy="10" fill="#ffffff" r="4" />
-      <path
-        d={state === 'on' ? 'M-5 -8L5 10' : 'M0 -8L0 10'}
-        fill="none"
-        stroke="#ffffff"
-        strokeLinecap="round"
-        strokeWidth="3"
-      />
-    </>
-  )
-}
-
-function renderElement(element: SchemeElement, isSelected: boolean) {
-  const size = getElementSize(element)
-  const halfWidth = size.width / 2
-  const halfHeight = size.height / 2
-  const busColor = busColorMap[element.busColor ?? 'purple']
-  const selectionRect = isSelected ? (
-    <rect
-      className="constructor-selection"
-      height={size.height + 14}
-      rx="7"
-      width={size.width + 14}
-      x={-halfWidth - 7}
-      y={-halfHeight - 7}
-    />
-  ) : null
-
-  if (element.kind === 'oil_switch') {
-    return (
-      <>
-        {selectionRect}
-        {renderStatefulTile({ children: renderLineSwitchIcon(getElementState(element)), element })}
-      </>
-    )
-  }
-
-  if (element.kind === 'fider_switch') {
-    return (
-      <>
-        {selectionRect}
-        {renderStatefulTile({
-          children: renderLineSwitchIcon(getElementState(element)),
-          cornerRadius: 24,
-          element,
-        })}
-      </>
-    )
-  }
-
-  if (element.kind === 'bus_separator') {
-    const textOffset = getTextOffset(element, -54, -28)
-
-    return (
-      <>
-        {selectionRect}
-        <text className="constructor-svg-label" x={textOffset.x} y={textOffset.y}>
-          {element.label}
-        </text>
-        {renderStatefulTile({
-          children: renderSeparatorIcon(getElementState(element)),
-          element,
-        })}
-      </>
-    )
-  }
-
-  if (element.kind === 'cathode_separator') {
-    const textOffset = getTextOffset(element, -54, -28)
-
-    return (
-      <>
-        {selectionRect}
-        <text className="constructor-svg-label" x={textOffset.x} y={textOffset.y}>
-          {element.label}
-        </text>
-        {renderStatefulTile({
-          children: renderSeparatorIcon('off'),
-          cornerRadius: 24,
-          element: { ...element, state: 'off' },
-        })}
-      </>
-    )
-  }
-
-  if (element.kind === 'section_separator') {
-    return (
-      <>
-        {selectionRect}
-        <rect
-          fill="#c93f3f"
-          height="44"
-          stroke="#64748b"
-          strokeWidth="4"
-          transform="rotate(-90)"
-          width="44"
-          x="-22"
-          y="-22"
-        />
-      </>
-    )
-  }
-
-  if (element.kind === 'grounding') {
-    const textOffset = getTextOffset(element, 22, 4)
-    const state = getElementState(element)
-
-    return (
-      <>
-        {selectionRect}
-        <g style={{ filter: `drop-shadow(0 4px 8px ${state === 'on' ? 'rgba(52,199,89,0.45)' : 'rgba(255,225,0,0.45)'})` }}>
-          <path
-            d="M0 -28L22 -18L28 5L13 24L-13 24L-28 5L-22 -18Z"
-            fill={state === 'on' ? '#34c759' : '#ffe100'}
-          />
-          {renderGroundingIcon(state)}
-        </g>
-        <text className="constructor-svg-label constructor-svg-label--small" x={textOffset.x} y={textOffset.y}>
-          {element.label}
-        </text>
-      </>
-    )
-  }
-
-  if (element.kind === 'transistor') {
-    return (
-      <>
-        {selectionRect}
-        <rect fill="#f8fafc" height="24" stroke="#8000ff" strokeWidth="3" width="14" x="-7" y="-12" />
-        <line stroke="#8000ff" strokeLinecap="round" strokeWidth="3" x1="0" x2="0" y1="-13.5" y2="15" />
-      </>
-    )
-  }
-
-  if (element.kind === 'rectifier') {
-    const textOffset = getTextOffset(element, 54, 8)
-
-    return (
-      <>
-        {selectionRect}
-        {renderStatefulTile({
-          children: renderTransformerIcon(),
-          element,
-        })}
-        <text
-          className="constructor-svg-label constructor-svg-label--small"
-          x={textOffset.x}
-          y={textOffset.y}
-        >
-          {element.label}
-        </text>
-      </>
-    )
-  }
-
-  if (element.kind === 'pzsh') {
-    const textOffset = getTextOffset(element, -54, -28)
-
-    return (
-      <>
-        {selectionRect}
-        <text className="constructor-svg-label" x={textOffset.x} y={textOffset.y}>
-          {element.label}
-        </text>
-        {renderStatefulTile({
-          children: renderSeparatorIcon(getElementState(element)),
-          cornerRadius: 24,
-          element,
-          offTone: 'gray',
-        })}
-      </>
-    )
-  }
-
-  if (element.kind === 'double_y_indicator') {
-    return (
-      <>
-        {selectionRect}
-        <g transform="translate(-663 -373)">
-          <text
-            fill="#000000"
-            fontFamily="Open Sans"
-            fontSize="10"
-            letterSpacing="0em"
-            transform="translate(666 380) rotate(-180)"
-          >
-            <tspan x="0.202148" y="10.8794">Y</tspan>
-          </text>
-          <circle cx="663" cy="373" fill="none" r="9.5" stroke="#8000ff" transform="rotate(-180 663 373)" />
-        </g>
-      </>
-    )
-  }
-
-  if (element.kind === 'shsn_label') {
-    return (
-      <>
-        {selectionRect}
-        <rect fill="#ff8000" height="31" rx="3.5" stroke="#000000" width="44" x="-22" y="-15.5" />
-        <text className="constructor-svg-label constructor-svg-label--small" textAnchor="middle" x="0" y="4">
-          {element.label}
-        </text>
-      </>
-    )
-  }
-
-  if (element.kind === 'section_name' || element.kind === 'fider_name') {
-    return (
-      <>
-        {selectionRect}
-        <rect fill="#ffffff" height={size.height} rx="3.5" stroke="#000000" width={size.width} x={-halfWidth} y={-halfHeight} />
-        {renderFittedBoxText(
-          element.label,
-          size.width,
-          size.height,
-          'constructor-svg-label constructor-svg-label--tiny',
-          element.textFontSize ?? 10,
-        )}
-      </>
-    )
-  }
-
-  if (element.kind === 'green_text') {
-    return (
-      <>
-        {selectionRect}
-        <rect
-          fill="#d1fff0"
-          height={size.height}
-          rx="3.5"
-          stroke="#439944"
-          width={size.width}
-          x={-halfWidth}
-          y={-halfHeight}
-        />
-        {renderFittedBoxText(
-          element.label,
-          size.width,
-          size.height,
-          'constructor-svg-label constructor-svg-label--small constructor-svg-label--green',
-          element.textFontSize ?? 12,
-        )}
-      </>
-    )
-  }
-
-  const textOffset = getTextOffset(element, -halfWidth, -18)
-
-  return (
-    <>
-      {selectionRect}
-      <text className="constructor-svg-label" fill={busColor.fill} x={textOffset.x} y={textOffset.y}>
-        {element.label}
-      </text>
-      <rect fill={busColor.fill} height="24" rx="8" width={size.width} x={-halfWidth} y="-8" />
-    </>
-  )
 }
 
 function renderLine(line: SchemeLine, isSelected: boolean) {
@@ -1160,7 +592,7 @@ function renderLine(line: SchemeLine, isSelected: boolean) {
         markerEnd={line.hasArrow ? 'url(#constructor-arrow)' : undefined}
         points={points}
         stroke={line.stroke}
-        strokeLinecap="round"
+        strokeLinecap="butt"
         strokeLinejoin="round"
         strokeWidth="3"
       />
@@ -1169,7 +601,7 @@ function renderLine(line: SchemeLine, isSelected: boolean) {
         fill="none"
         points={points}
         stroke="transparent"
-        strokeLinecap="round"
+        strokeLinecap="butt"
         strokeLinejoin="round"
         strokeWidth="18"
       />
@@ -1182,9 +614,16 @@ function renderLine(line: SchemeLine, isSelected: boolean) {
 }
 
 export function ConstructorPage() {
-  const [elements, setElements] = useState<SchemeElement[]>(initialElements)
-  const [lines, setLines] = useState<SchemeLine[]>(initialLines)
-  const [selected, setSelected] = useState<Selected>({ type: 'element', id: initialElements[0].id })
+  useSchemeFonts()
+  const [initialDocument] = useState(() => readStoredScheme(CONSTRUCTOR_STORAGE_KEY) ?? readStoredScheme(stationSchemeKey(1)) ?? getDefaultScheme(1))
+  const initialBounds = initialDocument?.canvas
+  const [substationNumber, setSubstationNumber] = useState(initialDocument?.substationNumber ?? 1)
+  const [previousDocument, setPreviousDocument] = useState<ConstructorSchemeDocument | null>(null)
+  const [schemeSections, setSchemeSections] = useState(initialDocument?.sections)
+  const [canvasBounds, setCanvasBounds] = useState<ConstructorSchemeDocument['canvas']>(initialBounds)
+  const [elements, setElements] = useState<SchemeElement[]>(initialDocument?.elements ?? initialElements)
+  const [lines, setLines] = useState<SchemeLine[]>(initialDocument?.lines ?? initialLines)
+  const [selected, setSelected] = useState<Selected>(null)
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [isExpanded, setIsExpanded] = useState(false)
   const [isFullscreenClosing, setIsFullscreenClosing] = useState(false)
@@ -1194,11 +633,11 @@ export function ConstructorPage() {
   const [activePaletteTab, setActivePaletteTab] = useState<PaletteTab>('auxiliary')
   const [placementTool, setPlacementTool] = useState<PlacementTool | null>(null)
   const [placementPoint, setPlacementPoint] = useState<Point | null>(null)
-  const [canvasZoom, setCanvasZoom] = useState(1)
-  const [canvasCenter, setCanvasCenter] = useState<Point>({ x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 })
-  const [schemeMessage, setSchemeMessage] = useState('Изменения не сохранены')
-  const nextElementId = useRef(initialElements.length + 1)
-  const nextLineId = useRef(initialLines.length + 1)
+  const [canvasZoom, setCanvasZoom] = useState(initialBounds ? Math.min(1, CANVAS_WIDTH / (initialBounds.width + 40), CANVAS_HEIGHT / (initialBounds.height + 40)) : 1)
+  const [canvasCenter, setCanvasCenter] = useState<Point>(initialBounds ? { x: initialBounds.x + initialBounds.width / 2, y: initialBounds.y + initialBounds.height / 2 } : { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 })
+  const [schemeMessage, setSchemeMessage] = useState(initialDocument ? 'Загружена локально сохраненная схема' : 'Изменения не сохранены')
+  const nextElementId = useRef(getNextNumericId(initialDocument?.elements ?? initialElements))
+  const nextLineId = useRef(getNextNumericId(initialDocument?.lines ?? initialLines))
   const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const selectedElement = useMemo(
@@ -1215,7 +654,8 @@ export function ConstructorPage() {
         : null,
     [lines, selected],
   )
-  const anchors = useMemo(() => elements.flatMap(getElementAnchors), [elements])
+  const liveScheme = useMemo(() => resolveSchemeSignals({ elements, lines, sections: schemeSections }), [elements, lines, schemeSections])
+  const anchors = elements.flatMap(getElementAnchors)
   const selectedTextOffsetDefaults = selectedElement ? getDefaultTextOffset(selectedElement) : null
   const topTools = useMemo(() => tools.filter((tool) => topToolKinds.includes(tool.kind)), [])
   const paletteCategories = useMemo<ToolCategory[]>(
@@ -1247,12 +687,21 @@ export function ConstructorPage() {
     setCanvasZoom((current) => Math.min(3, Math.max(0.25, Number((current * multiplier).toFixed(2)))))
   }
 
-  const resetCanvasView = () => {
-    setCanvasZoom(1)
-    setCanvasCenter({ x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 })
+  const fitCanvas = (bounds?: ConstructorSchemeDocument['canvas']) => {
+    setCanvasZoom(bounds ? Math.min(1, CANVAS_WIDTH / (bounds.width + 40), CANVAS_HEIGHT / (bounds.height + 40)) : 1)
+    setCanvasCenter(bounds ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 } : { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 })
   }
 
-  const applySchemeDocument = (document: ConstructorSchemeDocument, message: string) => {
+  const resetCanvasView = () => {
+    fitCanvas(canvasBounds)
+  }
+
+  const applySchemeDocument = (input: ConstructorSchemeDocument, message: string) => {
+    const document = prepareSchemeDocument(input)
+    setSchemeSections(document.sections)
+    setSubstationNumber(document.substationNumber ?? 1)
+    setCanvasBounds(document.canvas)
+    fitCanvas(document.canvas)
     setElements(document.elements)
     setLines(document.lines)
     setSelected(document.elements[0] ? { type: 'element', id: document.elements[0].id } : null)
@@ -1264,21 +713,28 @@ export function ConstructorPage() {
     setSchemeMessage(message)
   }
 
+  const selectSubstation = (number: number) => {
+    setPreviousDocument(null)
+    localStorage.setItem(stationSchemeKey(substationNumber), JSON.stringify(createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)))
+    const saved = readStoredScheme(stationSchemeKey(number)) ?? getDefaultScheme(number)
+    applySchemeDocument(saved && isSchemeDocument(saved) ? saved : { ...createSchemeDocument(number === 1 ? initialElements : [], number === 1 ? initialLines : [], number) }, 'Схема подстанции выбрана')
+  }
   const saveScheme = () => {
-    const schemeDocument = createSchemeDocument(elements, lines)
+    const schemeDocument = createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)
 
     localStorage.setItem(CONSTRUCTOR_STORAGE_KEY, JSON.stringify(schemeDocument))
+    localStorage.setItem(stationSchemeKey(substationNumber), JSON.stringify(schemeDocument))
     setSchemeMessage(`Сохранено локально: ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`)
   }
 
   const exportScheme = () => {
-    const schemeDocument = createSchemeDocument(elements, lines)
+    const schemeDocument = createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)
     const blob = new Blob([JSON.stringify(schemeDocument, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
 
     link.href = url
-    link.download = 'tp-1-scheme.json'
+    link.download = `tp-${substationNumber}-scheme.json`
     link.click()
     URL.revokeObjectURL(url)
     setSchemeMessage('Экспорт схемы подготовлен')
@@ -1319,24 +775,6 @@ export function ConstructorPage() {
       setIsFullscreenClosing(false)
     }, 180)
   }
-
-  useEffect(() => {
-    const savedDocument = localStorage.getItem(CONSTRUCTOR_STORAGE_KEY)
-
-    if (!savedDocument) {
-      return
-    }
-
-    try {
-      const parsedDocument = JSON.parse(savedDocument) as unknown
-
-      if (isSchemeDocument(parsedDocument)) {
-        applySchemeDocument(parsedDocument, 'Загружена локально сохраненная схема')
-      }
-    } catch {
-      localStorage.removeItem(CONSTRUCTOR_STORAGE_KEY)
-    }
-  }, [])
 
   const updateElement = (id: string, patch: Partial<SchemeElement>) => {
     setElements((current) =>
@@ -1519,14 +957,12 @@ export function ConstructorPage() {
   }, [isExpanded])
 
   const resetCanvas = () => {
-    setElements(initialElements)
-    setLines(initialLines)
-    setSelected({ type: 'element', id: initialElements[0].id })
-    setPlacementTool(null)
-    setPlacementPoint(null)
-    nextElementId.current = initialElements.length + 1
-    nextLineId.current = initialLines.length + 1
-    setSchemeMessage('Загружен пример тяговой подстанции')
+    const source = getDefaultScheme(substationNumber)
+    const current = createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)
+    localStorage.setItem(`${stationSchemeKey(substationNumber)}:previous`, JSON.stringify(current))
+    setPreviousDocument(current)
+    if (source) applySchemeDocument(source, 'Загружена схема из макета. Предыдущая версия сохранена локально.')
+    else applySchemeDocument(createSchemeDocument([], [], substationNumber), 'Создана пустая схема')
   }
 
   const handleElementPointerDown = (event: PointerEvent<SVGGElement>, element: SchemeElement) => {
@@ -1777,6 +1213,7 @@ export function ConstructorPage() {
                   value={selectedElement.textFontSize ?? (selectedElement.kind === 'green_text' ? 12 : 10)}
                 />
               </label>
+              {['fider_name', 'section_name'].includes(selectedElement.kind) ? <label><input type="checkbox" checked={isAutoSizedLabel(selectedElement)} onChange={(event) => updateElement(selectedElement.id, { autoSize: event.target.checked })} />Размер по тексту</label> : null}
               <label>
                 Ширина блока
                 <input
@@ -1784,7 +1221,8 @@ export function ConstructorPage() {
                   onChange={(event) => updateElement(selectedElement.id, { width: Number(event.target.value) })}
                   step="5"
                   type="number"
-                  value={selectedElement.width ?? elementSize[selectedElement.kind].width}
+                  disabled={isAutoSizedLabel(selectedElement)}
+                  value={getElementSize(selectedElement).width}
                 />
               </label>
               <label>
@@ -1794,7 +1232,8 @@ export function ConstructorPage() {
                   onChange={(event) => updateElement(selectedElement.id, { height: Number(event.target.value) })}
                   step="5"
                   type="number"
-                  value={selectedElement.height ?? elementSize[selectedElement.kind].height}
+                  disabled={isAutoSizedLabel(selectedElement)}
+                  value={getElementSize(selectedElement).height}
                 />
               </label>
             </>
@@ -1805,8 +1244,8 @@ export function ConstructorPage() {
               label="Состояние"
               onChange={(value) => updateElement(selectedElement.id, { state: value as ElementState })}
               options={[
-                { label: 'Отключен', value: 'off' },
-                { label: 'Включен', value: 'on' },
+                { label: 'Отключен', value: selectedElement.closedState === 'off' ? 'on' : 'off' },
+                { label: 'Включен', value: selectedElement.closedState ?? 'on' },
               ]}
               value={getElementState(selectedElement)}
             />
@@ -1915,8 +1354,9 @@ export function ConstructorPage() {
       </button>
       <button className="constructor-secondary-button" onClick={resetCanvas} type="button">
         <RotateCcw aria-hidden="true" size={17} />
-        Вернуть пример
+        Схема из макета
       </button>
+      {previousDocument ? <button className="constructor-secondary-button" type="button" onClick={() => { applySchemeDocument(previousDocument, 'Предыдущая схема восстановлена'); setPreviousDocument(null) }}>Отменить замену</button> : null}
     </div>
   )
 
@@ -1931,6 +1371,8 @@ export function ConstructorPage() {
         <div className="constructor-page__heading">
           <div>
             <h1>Конструктор</h1>
+            <CustomSelect className="constructor-station-select" label="Тяговая подстанция" ariaLabel="Подстанция конструктора" value={String(substationNumber)} onChange={(value) => selectSubstation(Number(value))}
+              options={Array.from({ length: 8 }, (_, index) => ({ label: `ТП №${index + 1}`, value: String(index + 1) }))} />
             <p>Графический редактор однолинейных схем на базе элементов из schema_1.svg</p>
           </div>
         </div>
@@ -2188,7 +1630,7 @@ export function ConstructorPage() {
                 y="-100000"
               />
 
-              {lines.map((line) => {
+              {liveScheme.lines.map((line) => {
                 const isSelected = selected?.id === line.id && selected.type !== 'element'
 
                 return (
@@ -2229,7 +1671,7 @@ export function ConstructorPage() {
                 )
               })}
 
-              {elements.map((element) => (
+              {liveScheme.elements.map((element) => (
                 <g
                   className="constructor-node"
                   key={element.id}
@@ -2276,7 +1718,7 @@ export function ConstructorPage() {
                         : `${placementPoint.x},${placementPoint.y} ${placementPoint.x + 180},${placementPoint.y}`
                     }
                     stroke={placementTool.hasArrow ? '#2563eb' : '#111827'}
-                    strokeLinecap="round"
+                    strokeLinecap="butt"
                     strokeLinejoin="round"
                     strokeWidth="3"
                   />
