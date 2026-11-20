@@ -36,7 +36,15 @@ const migrations: Migration[] = [
     sql: `alter table user_sessions add column if not exists browser_id text;
       create unique index if not exists user_sessions_browser_idx on user_sessions(user_id, browser_id);`,
   },
-
+  {
+    id: '0014_transport_analytics_tab',
+    description: 'Make the rolling stock demonstration available in existing energy dashboards',
+    sql: `update analytics_module_settings
+      set config = jsonb_set(config, '{visibleTabs}', (config->'visibleTabs') || '["transport"]'::jsonb), updated_at = now()
+      where coalesce(config->>'industry', 'energy') = 'energy'
+        and jsonb_typeof(config->'visibleTabs') = 'array'
+        and not (config->'visibleTabs' ? 'transport');`,
+  },
 ]
 
 export async function runMigrations() {

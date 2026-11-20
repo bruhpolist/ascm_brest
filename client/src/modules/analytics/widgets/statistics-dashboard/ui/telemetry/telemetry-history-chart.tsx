@@ -1,3 +1,4 @@
+import { FloatingMenu } from '../../../../../../shared/ui/floating-menu'
 import { useMemo, useRef, useState } from 'react'
 import {
   CategoryScale,
@@ -177,7 +178,7 @@ export function TelemetryHistoryChart() {
           </button>
 
           {isSelectOpen ? (
-            <div className="telemetry-device-select__menu" role="listbox">
+            <FloatingMenu open={isSelectOpen} anchorRef={selectRef} onClose={() => setSelectOpen(false)} className="telemetry-device-select__menu" role="listbox" label="Устройство телеметрии">
               {telemetryDevices.map((device) => (
                 <button
                   aria-selected={device.id === selectedDeviceId}
@@ -194,7 +195,7 @@ export function TelemetryHistoryChart() {
                   {device.name}
                 </button>
               ))}
-            </div>
+            </FloatingMenu>
           ) : null}
         </div>
       </header>

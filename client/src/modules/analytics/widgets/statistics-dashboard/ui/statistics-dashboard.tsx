@@ -1,4 +1,4 @@
-import { Brain, Download, RotateCw } from 'lucide-react'
+import { Brain, Download, RotateCw, LayoutTemplate } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../../../features/auth/model/use-auth'
@@ -25,6 +25,7 @@ import { StatisticsOverview } from './statistics-overview'
 import { StatisticsTabs } from './statistics-tabs'
 import { TelemetryTab } from './telemetry/telemetry-tab'
 import { WeatherTab } from './weather/weather-tab'
+import { TransportTab } from './transport/transport-tab'
 import { WarningsTab } from './warnings/warnings-tab'
 
 type StatisticsDashboardProps = {
@@ -38,9 +39,10 @@ export function StatisticsDashboard({
 }: StatisticsDashboardProps) {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  const allTabs = [...statisticsTabs, ...(pages ?? []).filter((page) => page.tabId.startsWith('custom-')).map((page) => ({ id: page.tabId, label: page.title, icon: LayoutTemplate }))]
   const availableTabs = visibleTabs?.length
-    ? statisticsTabs.filter((tab) => visibleTabs.includes(tab.id))
-    : statisticsTabs
+    ? allTabs.filter((tab) => visibleTabs.includes(tab.id))
+    : allTabs
   const fallbackTab = availableTabs[0]?.id ?? 'overview'
   const activeTab = availableTabs.some(
     (tab) => tab.id === searchParams.get('tab'),
@@ -209,12 +211,6 @@ export function StatisticsDashboard({
         onTabChange={handleTabChange}
         tabs={availableTabs}
       />
-      {aiStatus?.configured && aiStatus.schedule.enabled ? (
-        <p className="statistics-description">
-          Анализ по расписанию: 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00,
-          21:00 · Минск.
-        </p>
-      ) : null}
       {aiStatus && !aiStatus.configured ? (
         <p className="statistics-ai-error">
           ИИ-анализ не настроен: задайте OPENROUTER_API_KEY на сервере.
@@ -236,7 +232,9 @@ export function StatisticsDashboard({
         </p>
       ) : null}
 
-      {configuredPage ? (
+      {activeTab === 'transport' ? (
+        <TransportTab />
+      ) : configuredPage ? (
         <AnalyticsConfiguredPage
           actions={overviewActions}
           analysis={analysis as AiStatisticsAnalysis | null}

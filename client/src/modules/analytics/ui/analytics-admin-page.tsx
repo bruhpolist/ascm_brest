@@ -52,7 +52,6 @@ import {
 } from '../model/builder-layout'
 import {
   statisticsTabs,
-  type StatisticsTabId,
 } from '../widgets/statistics-dashboard/model/statistics-data'
 import { renderAnalyticsConfiguredWidget } from '../widgets/statistics-dashboard/ui/analytics-configured-page'
 import { StatisticsDashboard } from '../widgets/statistics-dashboard/ui/statistics-dashboard'
@@ -70,7 +69,7 @@ type History = {
   future: AnalyticsModuleSettings[]
 }
 type Drop = { id: AnalyticsWidgetId; after: boolean }
-const tabs = statisticsTabs.filter((tab) => tab.id !== 'transport')
+const baseTabs = statisticsTabs
 const widthLabels = {
   3: 'Четверть',
   4: 'Треть',
@@ -117,6 +116,7 @@ export function AnalyticsAdminPage() {
     future: [],
   })
   const settings = history.current
+  const tabs = [...baseTabs, ...settings.pages.filter((entry) => entry.tabId.startsWith('custom-')).map((entry) => ({ id: entry.tabId, label: entry.title, icon: LayoutTemplate }))]
   const [mode, setMode] = useState<Mode>('settings')
   const [pane, setPane] = useState<Pane>('pages')
   const [pageId, setPageId] = useState(
@@ -257,15 +257,17 @@ export function AnalyticsAdminPage() {
       ? {
           ...structuredClone(page),
           id,
+          tabId: `custom-${crypto.randomUUID()}`,
           title: `${page.title} — копия`.slice(0, 120),
         }
       : {
           id,
-          title: 'Новая страница',
-          tabId: settings.visibleTabs[0] ?? 'overview',
+          title: 'Новый раздел',
+          tabId: `custom-${crypto.randomUUID()}`,
           widgetIds: ['summary-current-load'],
         }
-    change((current) => ({ ...current, pages: [...current.pages, next] }))
+    change((current) => ({ ...current, layoutMode: 'custom', visibleTabs: [...current.visibleTabs, next.tabId], pages: [...current.pages, next] }))
+    setMode('editor')
     selectPage(id)
     setPane('pages')
   }
@@ -273,13 +275,14 @@ export function AnalyticsAdminPage() {
     if (
       settings.pages.length <= 1 ||
       !window.confirm(
-        `Удалить страницу «${page.title}»? Изменение можно отменить до сохранения.`,
+        `Удалить раздел «${page.title}»? Изменение можно отменить до сохранения.`,
       )
     )
       return
     change((current) => ({
       ...current,
       pages: current.pages.filter((entry) => entry.id !== page.id),
+      visibleTabs: page.tabId.startsWith('custom-') ? current.visibleTabs.filter((id) => id !== page.tabId) : current.visibleTabs,
     }))
     selectPage(settings.pages.find((entry) => entry.id !== page.id)!.id)
   }
@@ -459,7 +462,7 @@ export function AnalyticsAdminPage() {
       <section className="ab-setting-section">
         <div>
           <h2>Отраслевая сборка</h2>
-          <p>Определяет начальный набор страниц и показателей.</p>
+          <p>Определяет начальный набор разделов и показателей.</p>
         </div>
         <div className="ab-industry-options">
           {(Object.keys(analyticsPresetSettings) as AnalyticsIndustry[]).map(
@@ -497,6 +500,15 @@ export function AnalyticsAdminPage() {
         <div>
           <h2>Разделы аналитики</h2>
           <p>Выберите разделы, доступные в аналитическом дашборде.</p>
+          <button
+            type="button"
+            className="ab-button"
+            disabled={settings.pages.length >= 12}
+            onClick={() => addPage()}
+          >
+            <Plus size={16} />
+            Добавить раздел
+          </button>
         </div>
         <div className="ab-section-options">
           {tabs.map((tab) => (
@@ -523,17 +535,9 @@ export function AnalyticsAdminPage() {
       </section>
       <section className="ab-setting-section">
         <div>
-          <h2>Страницы дашборда</h2>
-          <p>Каждая страница имеет свой набор блоков и раскладку.</p>
-          <button
-            type="button"
-            className="ab-button"
-            disabled={settings.pages.length >= 12}
-            onClick={() => addPage()}
-          >
-            <Plus size={16} />
-            Добавить страницу
-          </button>
+          <h2>Наполнение разделов</h2>
+          <p>В каждом разделе можно выбрать блоки, добавить пояснения и настроить расположение.</p>
+
         </div>
         <div className="ab-page-list">
           {settings.pages.map((entry) => (
@@ -566,7 +570,7 @@ export function AnalyticsAdminPage() {
         <header className="ab-header">
           <div>
             <h1>Настройки аналитики</h1>
-            <p>Страницы и показатели ExtBel Analytics</p>
+            <p>Разделы и показатели ExtBel Analytics</p>
           </div>
           <div className="ab-save">
             <button
@@ -576,7 +580,7 @@ export function AnalyticsAdminPage() {
               onClick={() => {
                 if (
                   window.confirm(
-                    'Вернуть исходный вид аналитики до конструктора? Данные и сохранённые страницы останутся. Нажмите «Сохранить», чтобы применить.',
+                    'Вернуть исходный вид аналитики до конструктора? Данные и сохранённые разделы останутся. Нажмите «Сохранить», чтобы применить.',
                   )
                 ) {
                   change(restoreOriginalAnalyticsLayout)
@@ -674,7 +678,7 @@ export function AnalyticsAdminPage() {
               <header className="ab-preview-header">
                 {settings.layoutMode !== 'classic' ? (
                   <label>
-                    Страница
+                    Раздел
                     <select
                       value={page.id}
                       onChange={(event) => selectPage(event.target.value)}
@@ -689,7 +693,7 @@ export function AnalyticsAdminPage() {
                 ) : null}
                 <p>
                   {settings.layoutMode === 'classic'
-                    ? 'Исходные страницы аналитики до конструктора. Примените кнопкой «Сохранить».'
+                    ? 'Исходные разделы аналитики до конструктора. Примените кнопкой «Сохранить».'
                     : 'Предпросмотр текущих изменений до сохранения'}
                 </p>
                 <button
@@ -705,6 +709,7 @@ export function AnalyticsAdminPage() {
               ) : (
                 <>
                   <h2>{page.title}</h2>
+                  {page.description ? <p className="analytics-section-description">{page.description}</p> : null}
                   <AnalyticsWidgetGrid>
                     {page.widgetIds.map((id) => (
                       <div
@@ -740,7 +745,7 @@ export function AnalyticsAdminPage() {
                 <nav className="ab-pane-tabs" aria-label="Панели конструктора">
                   {(
                     [
-                      ['pages', 'Страницы'],
+                      ['pages', 'Разделы'],
                       ['catalog', 'Каталог'],
                       ['block', 'Блок'],
                     ] as const
@@ -759,9 +764,9 @@ export function AnalyticsAdminPage() {
                   {pane === 'pages' ? (
                     <>
                       <div className="ab-pane-heading">
-                        <h2>Страницы</h2>
+                        <h2>Разделы</h2>
                         <IconButton
-                          label="Добавить страницу"
+                          label="Добавить раздел"
                           disabled={settings.pages.length >= 12}
                           onClick={() => addPage()}
                         >
@@ -784,7 +789,7 @@ export function AnalyticsAdminPage() {
                         ))}
                       </div>
                       <div className="ab-pane-section">
-                        <h3>Свойства страницы</h3>
+                        <h3>Свойства раздела</h3>
                         <label className="ab-field">
                           Название
                           <input
@@ -796,32 +801,9 @@ export function AnalyticsAdminPage() {
                             }}
                           />
                         </label>
-                        <label className="ab-field">
-                          Раздел
-                          <select
-                            value={page.tabId}
-                            onChange={(event) => {
-                              const tabId = event.target
-                                .value as StatisticsTabId
-                              change((current) => ({
-                                ...current,
-                                visibleTabs: Array.from(
-                                  new Set([...current.visibleTabs, tabId]),
-                                ),
-                                pages: current.pages.map((entry) =>
-                                  entry.id === page.id
-                                    ? { ...entry, tabId }
-                                    : entry,
-                                ),
-                              }))
-                            }}
-                          >
-                            {tabs.map((tab) => (
-                              <option value={tab.id} key={tab.id}>
-                                {tab.label}
-                              </option>
-                            ))}
-                          </select>
+                        <label className="ab-field">Описание и пояснения
+                          <textarea rows={4} maxLength={2000} value={page.description ?? ''}
+                            onChange={(event) => editPage((current) => ({ ...current, description: event.target.value }))} />
                         </label>
                         <div className="ab-page-actions">
                           <button
@@ -834,7 +816,7 @@ export function AnalyticsAdminPage() {
                             Копировать
                           </button>
                           <IconButton
-                            label="Удалить страницу"
+                            label="Удалить раздел"
                             disabled={settings.pages.length <= 1}
                             onClick={removePage}
                           >
@@ -1022,7 +1004,7 @@ export function AnalyticsAdminPage() {
                         показывает раздел целиком.
                       </p>
                       <div className="ab-pane-section">
-                        <h3>Порядок на странице</h3>
+                        <h3>Порядок в разделе</h3>
                         <div className="ab-page-actions">
                           <button
                             type="button"
@@ -1054,7 +1036,7 @@ export function AnalyticsAdminPage() {
                         </button>
                         {page.widgetIds.length <= 1 && (
                           <small>
-                            На странице должен остаться хотя бы один блок.
+                            В разделе должен остаться хотя бы один блок.
                           </small>
                         )}
                       </div>
@@ -1071,13 +1053,14 @@ export function AnalyticsAdminPage() {
                   )}
                 </div>
                 <footer className="ab-sidebar-footer">
-                  {blockCount(page.widgetIds.length)} на странице
+                  {blockCount(page.widgetIds.length)} в разделе
                 </footer>
               </aside>
               <section className="ab-canvas" aria-label="Холст конструктора">
                 <header className="ab-canvas-header">
                   <div>
                     <h2>{page.title}</h2>
+                  {page.description ? <p className="analytics-section-description">{page.description}</p> : null}
                     <p>{tabs.find((tab) => tab.id === page.tabId)?.label}</p>
                   </div>
                   <button

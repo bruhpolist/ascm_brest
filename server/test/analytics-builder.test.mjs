@@ -30,6 +30,7 @@ test('reset restores original dashboard branches and retains user pages through 
     'repairs',
     'weather',
     'warnings',
+    'transport',
   ])
   assert.equal(normalizeAnalyticsSettings(restored).layoutMode, 'classic')
   assert.equal(

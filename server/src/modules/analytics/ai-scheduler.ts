@@ -2,7 +2,8 @@ import { config } from '../../config.js'
 import {
   enqueueStatisticsAi,
   processStatisticsAiJob,
-  statisticsSchedule,
+  getAnalysisSchedule,
+  isAnalysisDue,
 } from './ai-jobs.js'
 
 export function startStatisticsAiAnalysisScheduler() {
@@ -13,7 +14,7 @@ export function startStatisticsAiAnalysisScheduler() {
     if (stopped || busy || !config.openRouterApiKey) return
     busy = true
     try {
-      if (statisticsSchedule().enabled) await enqueueStatisticsAi('scheduled')
+      if (isAnalysisDue(new Date(), await getAnalysisSchedule())) await enqueueStatisticsAi('scheduled')
       if (!stopped) await processStatisticsAiJob()
     } catch {
       console.error(

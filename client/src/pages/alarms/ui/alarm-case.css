@@ -863,3 +863,10 @@
     padding: 0;
   }
 }
+
+.ac-staff-comment { margin: 16px 0 0; padding: 16px 18px; border-inline-start: 3px solid #4c8ef7; border-radius: 6px; background: #f0f6ff; color: #1f2937; }
+.ac-staff-comment strong { display: block; font-size: 13px; color: #315a8c; }
+.ac-staff-comment p { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-staff-comment small { color: #64748b; }
+.ac-staff-comment--dispatcher { border-color: #159568; background: #edf8f2; }
+.ac-staff-comment--dispatcher strong { color: #176b4c; }

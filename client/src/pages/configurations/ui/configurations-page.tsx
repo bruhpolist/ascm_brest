@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../../features/auth/model/use-auth'
 import { apiFetch } from '../../../shared/api/http'
 import { PageContainer } from '../../../shared/ui/page-container'
+import { AnalysisScheduleSettings } from './analysis-schedule-settings'
 import lockIcon from '../../../assets/figma/configuration-lock.svg'
 
 type CompletionStatus = 'draft' | 'in-progress' | 'ready'
 
 type SettingsTabId = 'devices' | 'substations'
-type ConfigurationMode = 'thresholds' | 'daily-statistics'
+type ConfigurationMode = 'thresholds' | 'daily-statistics' | 'analysis-schedule'
 
 type MetricValues = {
   min: string
@@ -323,8 +324,8 @@ function saveDailyReport(report: DailyStatisticsPayload) {
   })
 }
 
-function getNumberValue(value: string) {
-  const normalized = value.replace(',', '.').trim()
+function getNumberValue(value: string | undefined) {
+  const normalized = (value ?? '').replace(',', '.').trim()
   if (!normalized) return Number.NaN
   return Number(normalized)
 }
@@ -593,6 +594,30 @@ export function ConfigurationsPage() {
       .catch(() => undefined)
   }
 
+  function fillTestReport() {
+    try {
+      const ranges = thresholdCards.map((card) => ({ card, min: getNumberValue(card.values.min), max: getNumberValue(card.values.max) }))
+      if (ranges.some(({ min, max }) => !Number.isFinite(min) || !Number.isFinite(max) || min > max)) {
+        throw new Error('Задайте корректные минимумы и максимумы всех показателей')
+      }
+      setDailyStatistics((current) => ({ ...current, rows: current.rows.map((row) => ({ ...row,
+        values: Object.fromEntries(ranges.map(({ card, min, max }) => [card.id, String(Math.min(max, Math.max(min, Math.round((min + Math.random() * (max - min)) * 100) / 100)))])),
+      })) }))
+      setError(''); setMessage('Тестовые значения заполнены. Сохраните отчет за день.')
+    } catch (error) { setError(error instanceof Error ? error.message : 'Не удалось заполнить отчет') }
+  }
+
+  async function fillTestHistory() {
+    setSavingReport(true); setError(''); setMessage('')
+    try {
+      const result = await apiFetch<{ created: number; skipped: number }>('/daily-reports/test-data', { method: 'POST', json: { endDate: dailyStatistics.reportDate } })
+      const report = await fetchDailyReport(dailyStatistics.reportDate)
+      setDailyStatistics(mergeDailyStatistics(devices, report, thresholdCards))
+      setMessage(`Создано отчетов: ${result.created}. Уже существовали: ${result.skipped}. Период: 14 дней до выбранной даты включительно.`)
+    } catch (error) { setError(error instanceof Error ? error.message : 'Не удалось заполнить историю') }
+    finally { setSavingReport(false) }
+  }
+
   async function saveDailyStatistics() {
     setSavingReport(true)
     setError('')
@@ -617,7 +642,7 @@ export function ConfigurationsPage() {
       </header>
 
       <div className="configuration-mode-tabs" role="tablist" aria-label="Раздел конфигураций">
-        {configurationModes.map((mode) => (
+        {[...configurationModes, ...(user?.position === 'Администратор' ? [{ id: 'analysis-schedule' as const, label: 'Расписание анализа' }] : [])].map((mode) => (
           <button
             aria-selected={activeMode === mode.id}
             className={activeMode === mode.id ? 'configuration-mode-tabs__button configuration-mode-tabs__button--active' : 'configuration-mode-tabs__button'}
@@ -689,15 +714,19 @@ export function ConfigurationsPage() {
             ))}
           </section>
         </>
-      ) : (
+      ) : activeMode === 'analysis-schedule' ? <AnalysisScheduleSettings /> : (
         <DailyStatisticsPanel
           activeRows={activeReportRows}
           activeSubstation={activeReportSubstation}
-          canEdit={canFillReports}
+          canEdit={canFillReports && !isSavingReport}
           criticalCount={reportSummary.critical}
           filledRows={reportSummary.filledRows}
           isDevicesLoading={isDevicesLoading}
           metrics={thresholdCards}
+          testActions={user?.position === 'Администратор' ? <>
+            <button disabled={isSavingReport || isDevicesLoading} onClick={fillTestReport} type="button">Заполнить тестовыми данными</button>
+            <button disabled={isSavingReport || isDevicesLoading} onClick={fillTestHistory} type="button">{isSavingReport ? 'Заполнение…' : 'Заполнить БД за 14 дней'}</button>
+          </> : null}
           onChange={updateDailyStatisticValue}
           onDateChange={handleReportDateChange}
           onSave={saveDailyStatistics}
@@ -724,6 +753,7 @@ export function ConfigurationsPage() {
 }
 
 type DailyStatisticsPanelProps = {
+  testActions: import('react').ReactNode
   activeRows: DailyStatisticRow[]
   activeSubstation: string
   canEdit: boolean
@@ -741,6 +771,7 @@ type DailyStatisticsPanelProps = {
 }
 
 function DailyStatisticsPanel({
+  testActions,
   activeRows,
   activeSubstation,
   canEdit,
@@ -832,7 +863,9 @@ function DailyStatisticsPanel({
         {!isDevicesLoading && activeRows.length === 0 ? <div className="configuration-report-empty">В выбранной подстанции нет устройств.</div> : null}
       </div>
 
+      <p className="configuration-test-data-hint">Тестовая история создаётся по сохранённым порогам за 14 дней до выбранной даты включительно. Существующие отчёты сохраняются.</p>
       <div className="configuration-daily-report__actions">
+        {testActions}
         <button disabled={!canEdit} onClick={onSave} type="button">
           Сохранить отчет за день
         </button>
@@ -863,7 +896,7 @@ function ReportInput({
         inputMode={inputMode}
         onChange={(event) => onChange(row.deviceId, field, event.target.value)}
         placeholder={placeholder}
-        value={row.values[field]}
+        value={row.values[field] ?? ''}
       />
     </td>
   )

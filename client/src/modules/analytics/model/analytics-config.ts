@@ -60,6 +60,7 @@ export type AnalyticsWidget = {
 }
 
 export type AnalyticsPageConfig = {
+  description?: string
   id: string
   title: string
   tabId: StatisticsTabId
@@ -365,6 +366,7 @@ export const analyticsPresetSettings: Record<
       'repairs',
       'weather',
       'warnings',
+      'transport',
     ],
     pages: [
       {

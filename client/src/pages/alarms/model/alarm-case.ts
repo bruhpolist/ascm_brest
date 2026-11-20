@@ -75,6 +75,7 @@ export type AlarmCase = {
     endTime: string
     reason: string
     impact: string
+    comments?: Array<{ id: string; authorName: string; message: string; createdAt: string }>
   }
   assignees: Array<{ id: string; fullName: string }>
   permissions: { respond: boolean; close: boolean }

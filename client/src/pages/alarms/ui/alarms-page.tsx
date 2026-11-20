@@ -1,3 +1,4 @@
+import { FloatingMenu } from '../../../shared/ui/floating-menu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronDown, Filter, Plus, RefreshCw, X } from 'lucide-react'
@@ -299,6 +300,7 @@ function AddAlarmModal({
 }
 
 export function AlarmsPage() {
+  const priorityMenuRef = useRef<HTMLDivElement>(null)
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedAlarmId = searchParams.get('alarmId')
@@ -618,7 +620,7 @@ export function AlarmsPage() {
           ))}
         </div>
 
-        <div className="alarms-priority-filter">
+        <div className="alarms-priority-filter" ref={priorityMenuRef}>
           <button
             aria-expanded={isPriorityFilterOpen}
             className="alarms-priority-filter__button"
@@ -631,7 +633,7 @@ export function AlarmsPage() {
           </button>
 
           {isPriorityFilterOpen ? (
-            <div className="alarms-priority-filter__menu" role="listbox">
+            <FloatingMenu open={isPriorityFilterOpen} anchorRef={priorityMenuRef} onClose={() => setPriorityFilterOpen(false)} className="alarms-priority-filter__menu" role="listbox" label="Приоритет аварии">
               {alarmPriorityOptions.map((option) => (
                 <button
                   aria-selected={priorityFilter === option.id}
@@ -652,7 +654,7 @@ export function AlarmsPage() {
                   {option.label}
                 </button>
               ))}
-            </div>
+            </FloatingMenu>
           ) : null}
         </div>
       </div>

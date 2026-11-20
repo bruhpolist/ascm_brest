@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { FloatingMenu } from '../../../../../../shared/ui/floating-menu'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, ChevronDown, Clock3 } from 'lucide-react'
 import { DatePickerCalendar } from '../../../../../../shared/ui/date-picker-calendar'
 import { Modal } from '../../../../../../shared/ui/modal'
@@ -270,10 +271,11 @@ type RepairTimeSelectProps = {
 }
 
 function RepairTimeSelect({ isDisabled = false, onChange, options, placeholder, value }: RepairTimeSelectProps) {
+  const anchorRef = useRef<HTMLDivElement>(null)
   const [isOpen, setOpen] = useState(false)
 
   return (
-    <div className="repair-time-select">
+    <div className="repair-time-select" ref={anchorRef}>
       <button
         className={value ? 'repair-form__input repair-form__input--filled' : 'repair-form__input'}
         disabled={isDisabled}
@@ -286,7 +288,7 @@ function RepairTimeSelect({ isDisabled = false, onChange, options, placeholder, 
       </button>
 
       {isOpen ? (
-        <div className="repair-time-select__menu">
+        <FloatingMenu open={isOpen} anchorRef={anchorRef} onClose={() => setOpen(false)} className="repair-time-select__menu" role="listbox" label={placeholder}>
           {options.map((option) => (
             <button
               className={option === value ? 'repair-time-select__option repair-time-select__option--active' : 'repair-time-select__option'}
@@ -302,7 +304,7 @@ function RepairTimeSelect({ isDisabled = false, onChange, options, placeholder, 
             </button>
           ))}
           {options.length === 0 ? <p>Нет доступного времени</p> : null}
-        </div>
+        </FloatingMenu>
       ) : null}
     </div>
   )

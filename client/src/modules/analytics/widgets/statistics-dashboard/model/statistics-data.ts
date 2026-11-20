@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 
 export type StatisticsTabId =
+  | `custom-${string}`
   | 'overview'
   | 'load-forecast'
   | 'risks'

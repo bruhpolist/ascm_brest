@@ -212,6 +212,7 @@ export function AnalyticsConfiguredPage({
         title={page.title}
       />
 
+      {page.description ? <p className="analytics-section-description">{page.description}</p> : null}
       <AnalyticsWidgetGrid>
         {page.widgetIds.map((widgetId, index) => (
           <div

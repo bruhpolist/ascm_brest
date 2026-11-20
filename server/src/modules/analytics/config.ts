@@ -1,6 +1,7 @@
 export type AnalyticsIndustry = 'energy' | 'water'
 
 export type StatisticsTabId =
+  | `custom-${string}`
   | 'overview'
   | 'load-forecast'
   | 'risks'
@@ -59,6 +60,7 @@ export type AnalyticsWidgetLayout = {
 }
 
 export type AnalyticsPageConfig = {
+  description?: string
   id: string
   title: string
   tabId: StatisticsTabId
@@ -67,6 +69,7 @@ export type AnalyticsPageConfig = {
 }
 
 export type AnalyticsModuleSettings = {
+  analysisSchedule?: { enabled: boolean; hours: number[] }
   layoutMode?: 'classic' | 'custom'
   enabled: boolean
   industry: AnalyticsIndustry
@@ -134,7 +137,7 @@ export const allowedAnalyticsWidgetHeights = [2, 3, 4, 5, 6, 8, 'auto'] as const
 export const defaultAnalyticsSettings: AnalyticsModuleSettings = {
   enabled: true,
   industry: 'energy',
-  visibleTabs: ['overview', 'load-forecast', 'risks', 'telemetry', 'repairs', 'weather', 'warnings'],
+  visibleTabs: ['overview', 'load-forecast', 'risks', 'telemetry', 'repairs', 'weather', 'warnings', 'transport'],
   pages: [
       {
         id: 'energy-dispatch',
@@ -204,6 +207,10 @@ function normalizeWidgetLayouts(value: unknown, widgetIds: AnalyticsWidgetId[]) 
   return entries.length ? Object.fromEntries(entries) : undefined
 }
 
+function isStatisticsTab(value: unknown): value is StatisticsTabId {
+  return isIncluded(allowedStatisticsTabs, value) || (typeof value === 'string' && /^custom-[a-z0-9-]{1,73}$/.test(value))
+}
+
 export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSettings {
   const source = value && typeof value === 'object'
     ? value as Partial<AnalyticsModuleSettings>
@@ -212,12 +219,12 @@ export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSetti
     ? source.industry
     : defaultAnalyticsSettings.industry
   const visibleTabs = Array.isArray(source.visibleTabs)
-    ? source.visibleTabs.filter((tab): tab is StatisticsTabId => isIncluded(allowedStatisticsTabs, tab))
+    ? source.visibleTabs.filter((tab): tab is StatisticsTabId => isStatisticsTab(tab))
     : defaultAnalyticsSettings.visibleTabs
   const pages = Array.isArray(source.pages)
     ? source.pages.map((page, index) => {
       const candidate = page && typeof page === 'object' ? page as Partial<AnalyticsPageConfig> : {}
-      const tabId = isIncluded(allowedStatisticsTabs, candidate.tabId) ? candidate.tabId : 'overview'
+      const tabId = isStatisticsTab(candidate.tabId) ? candidate.tabId : 'overview'
       const widgetIds = Array.isArray(candidate.widgetIds)
         ? candidate.widgetIds.filter((widget): widget is AnalyticsWidgetId => isIncluded(allowedAnalyticsWidgets, widget))
         : []
@@ -225,6 +232,7 @@ export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSetti
       return {
         id: normalizeId(candidate.id, `analytics-page-${index + 1}`),
         tabId,
+        ...(typeof candidate.description === 'string' && candidate.description.trim() ? { description: candidate.description.trim().slice(0, 2000) } : {}),
         title: normalizeTitle(candidate.title, `Страница ${index + 1}`),
         widgetIds: Array.from(new Set(widgetIds)),
         widgetLayouts: normalizeWidgetLayouts(candidate.widgetLayouts, Array.from(new Set(widgetIds))),
@@ -233,6 +241,10 @@ export function normalizeAnalyticsSettings(value: unknown): AnalyticsModuleSetti
     : defaultAnalyticsSettings.pages
 
   return {
+    ...(source.analysisSchedule && typeof source.analysisSchedule.enabled === 'boolean'
+      && Array.isArray(source.analysisSchedule.hours) && source.analysisSchedule.hours.length
+      && source.analysisSchedule.hours.every((hour) => Number.isInteger(hour) && hour >= 0 && hour <= 23)
+      ? { analysisSchedule: { enabled: source.analysisSchedule.enabled, hours: [...new Set(source.analysisSchedule.hours)].sort((a, b) => a - b) } } : {}),
     enabled: source.enabled !== false,
     layoutMode: source.layoutMode === 'classic' ? 'classic' : 'custom',
     industry,

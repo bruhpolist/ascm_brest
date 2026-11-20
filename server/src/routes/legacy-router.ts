@@ -1,11 +1,13 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { PoolClient } from 'pg'
 import { Router } from 'express'
 import {
   clearAuthCookie,
   createSession,
   destroySession,
   getClientIp,
+  getBrowserId,
   getSecuritySettings,
   getSessionContext,
   requireAdmin,
@@ -17,13 +19,13 @@ import {
   validatePasswordPolicy,
 } from '../auth.js'
 import { db } from '../db.js'
+import { DemoReportValidationError, seedDemoReports } from '../modules/analytics/demo-reports.js'
 import { broadcastRealtime, broadcastRealtimeToUser } from '../realtime.js'
 import { AlarmCaseError, getAlarmCase, respondToAlarm } from '../modules/alarms/case-service.js'
 
 export const legacyApiRouter = Router()
 
-const RESERVES_DIR = path.resolve(process.cwd(), 'reserves')
-const RESERVE_TABLE_ROW_LIMIT = 1000
+const RESERVES_DIR = path.resolve(process.env.RESERVES_DIR ?? path.join(process.cwd(), 'reserves'))
 
 const reserveCategories = [
   {
@@ -760,23 +762,32 @@ async function createReserveSnapshot(clientPayload: unknown, actor: { email: str
   const database: Record<string, unknown[]> = {}
   const manifest: Array<{ categoryId: ReserveCategoryId; categoryLabel: string; name: string; rows: number }> = []
 
-  for (const category of selectedCategories) {
-    for (const tableName of category.tables) {
-      if (!existingTables.has(tableName)) continue
+  const snapshotClient = await db.connect()
+  try {
+    await snapshotClient.query('begin isolation level repeatable read read only')
+    for (const category of selectedCategories) {
+      for (const tableName of category.tables) {
+        if (!existingTables.has(tableName)) continue
 
-      const snapshot = await db.query<{ row: unknown }>(
-        `select to_jsonb(t) as row from ${quoteIdentifier(tableName)} t limit ${RESERVE_TABLE_ROW_LIMIT}`,
-      )
+        const snapshot = await snapshotClient.query<{ row: unknown }>(
+          `select to_jsonb(t) as row from ${quoteIdentifier(tableName)} t`,
+        )
 
-      database[tableName] = snapshot.rows.map((item) => item.row)
-      manifest.push({
-        categoryId: category.id,
-        categoryLabel: category.label,
-        name: tableName,
-        rows: snapshot.rowCount ?? snapshot.rows.length,
-      })
+        database[tableName] = snapshot.rows.map((item) => item.row)
+        manifest.push({
+          categoryId: category.id,
+          categoryLabel: category.label,
+          name: tableName,
+          rows: snapshot.rowCount ?? snapshot.rows.length,
+        })
+      }
     }
-  }
+
+    await snapshotClient.query('commit')
+  } catch (error) {
+    await snapshotClient.query('rollback').catch(() => undefined)
+    throw error
+  } finally { snapshotClient.release() }
 
   const createdAt = new Date().toISOString()
   const fileName = `reserve-${createdAt.replace(/[:.]/g, '-')}.json`
@@ -820,8 +831,8 @@ async function createReserveSnapshot(clientPayload: unknown, actor: { email: str
   }
 }
 
-async function getTableColumnTypes(tableName: string) {
-  const result = await db.query<{ columnName: string; dataType: string }>(
+async function getTableColumnTypes(tableName: string, client: Pick<PoolClient, 'query'> = db) {
+  const result = await client.query<{ columnName: string; dataType: string }>(
     `
       select
         a.attname as "columnName",
@@ -850,57 +861,47 @@ function orderReserveTables(tableNames: string[], order: readonly string[]) {
   ))
 }
 
-async function insertReserveTableRows(tableName: string, rows: unknown[], restoredTables: Set<string>) {
-  if (rows.length === 0) return
+async function getReservePrimaryKey(client: PoolClient, tableName: string) {
+  const result = await client.query<{ name: string }>(`select a.attname as name
+    from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+    where c.contype = 'p' and c.conrelid = $1::regclass order by a.attnum`, [tableName])
+  if (!result.rows.length) throw new Error(`У таблицы ${tableName} нет первичного ключа`)
+  return result.rows.map((row) => row.name)
+}
 
-  const columnTypes = await getTableColumnTypes(tableName)
-  const deferredColumns = new Set((reserveDeferredForeignKeys[tableName] ?? []).filter((columnName) => (
-    columnTypes.some((column) => column.columnName === columnName)
-  )))
-  const insertColumns = columnTypes.map((column) => quoteIdentifier(column.columnName)).join(', ')
-  const selectColumns = columnTypes.map((column) => {
-    if (deferredColumns.has(column.columnName)) {
-      return `null::${column.dataType} as ${quoteIdentifier(column.columnName)}`
-    }
+async function insertReserveTableRows(client: PoolClient, tableName: string, rows: unknown[]) {
+  if (!rows.length) return
+  const fields = new Set(Object.keys(rows[0] as object))
+  const columns = (await getTableColumnTypes(tableName, client)).filter((column) => fields.has(column.columnName))
+  const deferred = new Set(reserveDeferredForeignKeys[tableName] ?? [])
+  const keys = await getReservePrimaryKey(client, tableName)
+  const insertColumns = columns.map((column) => quoteIdentifier(column.columnName)).join(', ')
+  const selectColumns = columns.map((column) => deferred.has(column.columnName)
+    ? `null::${column.dataType} as ${quoteIdentifier(column.columnName)}` : quoteIdentifier(column.columnName)).join(', ')
+  const updateColumns = columns.filter((column) => !keys.includes(column.columnName))
+  const conflict = updateColumns.length ? `do update set ${updateColumns.map((column) => `${quoteIdentifier(column.columnName)} = excluded.${quoteIdentifier(column.columnName)}`).join(', ')}` : 'do nothing'
+  await client.query(`insert into ${quoteIdentifier(tableName)} (${insertColumns})
+    select ${selectColumns} from json_populate_recordset(null::${quoteIdentifier(tableName)}, $1::json) as source where true
+    on conflict (${keys.map(quoteIdentifier).join(', ')}) ${conflict}`, [JSON.stringify(rows)])
+}
 
-    return quoteIdentifier(column.columnName)
-  }).join(', ')
-
-  await db.query(
-    `
-      insert into ${quoteIdentifier(tableName)} (${insertColumns})
-      select ${selectColumns}
-      from json_populate_recordset(null::${quoteIdentifier(tableName)}, $1::json) as source
-    `,
-    [JSON.stringify(rows)],
-  )
-
-  const restoredDeferredColumns = [...deferredColumns].filter((columnName) => {
-    if (columnName === 'repair_id') return restoredTables.has('repairs')
-    if (columnName === 'service_request_id') return restoredTables.has('service_requests')
-    return true
-  })
-
-  if (restoredDeferredColumns.length > 0) {
-    const updateSet = restoredDeferredColumns
-      .map((columnName) => `${quoteIdentifier(columnName)} = source.${quoteIdentifier(columnName)}`)
-      .join(', ')
-
-    await db.query(
-      `
-        update ${quoteIdentifier(tableName)} as target
-        set ${updateSet}
-        from json_populate_recordset(null::${quoteIdentifier(tableName)}, $1::json) as source
-        where target.id = source.id
-      `,
-      [JSON.stringify(rows)],
-    )
-  }
+async function restoreReserveReferences(client: PoolClient, tableName: string, rows: unknown[], restoredTables: Set<string>) {
+  if (!rows.length) return
+  const columns = (reserveDeferredForeignKeys[tableName] ?? []).filter((name) =>
+    name === 'repair_id' ? restoredTables.has('repairs') : name === 'service_request_id' ? restoredTables.has('service_requests') : true)
+  if (!columns.length) return
+  const keys = await getReservePrimaryKey(client, tableName)
+  await client.query(`update ${quoteIdentifier(tableName)} as target
+    set ${columns.map((name) => `${quoteIdentifier(name)} = source.${quoteIdentifier(name)}`).join(', ')}
+    from json_populate_recordset(null::${quoteIdentifier(tableName)}, $1::json) as source
+    where ${keys.map((key) => `target.${quoteIdentifier(key)} = source.${quoteIdentifier(key)}`).join(' and ')}`, [JSON.stringify(rows)])
 }
 
 async function applyReserveSnapshot(latestReserve: NonNullable<Awaited<ReturnType<typeof getLatestReserve>>>) {
   const rawReserve = await readFile(path.join(RESERVES_DIR, latestReserve.relativePath), 'utf8')
   const reserve = JSON.parse(rawReserve) as {
+    categoryIds?: string[]
+    clientPayload?: unknown
     database?: Record<string, unknown[]>
     manifest?: Array<{ name: string; rows: number }>
     version?: number
@@ -919,31 +920,47 @@ async function applyReserveSnapshot(latestReserve: NonNullable<Awaited<ReturnTyp
   const existingTables = new Set(existingTablesResult.rows.map((row) => row.table_name))
   const manifestTables = Array.from(new Set(reserve.manifest.map((item) => item.name)))
   const restoredTables = manifestTables.filter((tableName) => (
-    existingTables.has(tableName) && Array.isArray(reserve.database?.[tableName])
+    reserveCategories.some((category) => (category.tables as readonly string[]).includes(tableName)) && existingTables.has(tableName) && Array.isArray(reserve.database?.[tableName])
   ))
 
-  if (restoredTables.length === 0) {
+  if (restoredTables.length === 0 && !(reserve.categoryIds?.includes('client-state') && reserve.clientPayload)) {
     throw new Error('В последнем резерве нет таблиц для применения')
   }
 
   const restoredTableSet = new Set(restoredTables)
 
-  await db.query('begin')
-
+  const client = await db.connect()
   try {
+    await client.query('begin')
+    // Preserve tables referenced by data outside this snapshot, including transitive parents.
+    const dependencies = await client.query<{ parent: string; child: string }>(`select parent.relname as parent, child.relname as child
+      from pg_constraint c join pg_class parent on parent.oid = c.confrelid
+      join pg_class child on child.oid = c.conrelid where c.contype = 'f'`)
+    const preserve = new Set<string>()
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const { parent, child } of dependencies.rows) {
+        if (restoredTableSet.has(parent) && (!restoredTableSet.has(child) || preserve.has(child)) && !preserve.has(parent)) {
+          preserve.add(parent); changed = true
+        }
+      }
+    }
     for (const tableName of orderReserveTables(restoredTables, reserveDeleteOrder)) {
-      await db.query(`delete from ${quoteIdentifier(tableName)}`)
+      if (!preserve.has(tableName)) await client.query(`delete from ${quoteIdentifier(tableName)}`)
     }
-
     for (const tableName of orderReserveTables(restoredTables, reserveInsertOrder)) {
-      await insertReserveTableRows(tableName, reserve.database[tableName], restoredTableSet)
+      await insertReserveTableRows(client, tableName, reserve.database[tableName])
     }
-
-    await db.query('commit')
+    // Cyclic references are restored only after every referenced row exists.
+    for (const tableName of restoredTables) {
+      await restoreReserveReferences(client, tableName, reserve.database[tableName], restoredTableSet)
+    }
+    await client.query('commit')
   } catch (error) {
-    await db.query('rollback').catch(() => undefined)
+    await client.query('rollback').catch(() => undefined)
     throw error
-  }
+  } finally { client.release() }
 
   return {
     appliedAt: new Date().toISOString(),
@@ -951,6 +968,7 @@ async function applyReserveSnapshot(latestReserve: NonNullable<Awaited<ReturnTyp
     manifest: latestReserve.manifest,
     relativePath: latestReserve.relativePath,
     restoredTables,
+    clientPayload: reserve.categoryIds?.includes('client-state') ? reserve.clientPayload : undefined,
   }
 }
 
@@ -1550,8 +1568,9 @@ legacyApiRouter.post('/auth/login', async (req, res, next) => {
           where user_id = $1
             and expires_at > now()
             and last_seen_at > now() - ($2::text || ' minutes')::interval
+            and ($3::text is null or browser_id is distinct from $3)
         `,
-        [user.id, String(settings.sessionIdleTimeoutMinutes)],
+        [user.id, String(settings.sessionIdleTimeoutMinutes), getBrowserId(req)],
       )
 
       if (Number(activeSessions.rows[0]?.count ?? 0) >= settings.maxParallelSessions) {
@@ -3322,7 +3341,12 @@ legacyApiRouter.get('/roles', requireAdmin, async (_req, res, next) => {
 
 legacyApiRouter.post('/roles', requireAdmin, async (req, res, next) => {
   try {
-    const { name, description = '', permissions = {} } = req.body
+    const { description = '', permissions = {} } = req.body
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : ''
+    if (!name || name.length > 120) {
+      res.status(400).json({ message: 'Укажите название роли длиной до 120 символов' })
+      return
+    }
     const result = await db.query(
       `
         insert into roles (name, description, permissions)
@@ -3342,13 +3366,22 @@ legacyApiRouter.post('/roles', requireAdmin, async (req, res, next) => {
     broadcastLogsChanged('audit')
     res.status(201).json(result.rows[0])
   } catch (error) {
+    if ((error as { code?: string }).code === '23505') {
+      res.status(409).json({ message: 'Роль с таким названием уже существует' })
+      return
+    }
     next(error)
   }
 })
 
 legacyApiRouter.put('/roles/:id', requireAdmin, async (req, res, next) => {
   try {
-    const { name, description = '', permissions = {} } = req.body
+    const { description = '', permissions = {} } = req.body
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : ''
+    if (!name || name.length > 120) {
+      res.status(400).json({ message: 'Укажите название роли длиной до 120 символов' })
+      return
+    }
     const result = await db.query(
       `
         update roles
@@ -3378,6 +3411,10 @@ legacyApiRouter.put('/roles/:id', requireAdmin, async (req, res, next) => {
     broadcastLogsChanged('audit')
     res.json({ ...result.rows[0], color: mapRoleColor(result.rows[0].name) })
   } catch (error) {
+    if ((error as { code?: string }).code === '23505') {
+      res.status(409).json({ message: 'Роль с таким названием уже существует' })
+      return
+    }
     next(error)
   }
 })
@@ -3794,7 +3831,11 @@ legacyApiRouter.get('/security/sessions', requireAdmin, async (_req, res, next) 
         s.created_at as "createdAt",
         s.last_seen_at as "lastSeenAt",
         coalesce(s.user_agent, 'unknown') as "client"
-      from user_sessions s
+      from (
+        select distinct on (user_id, coalesce(browser_id, user_agent, id::text)) *
+        from user_sessions where expires_at > now()
+        order by user_id, coalesce(browser_id, user_agent, id::text), last_seen_at desc
+      ) s
       join users u on u.id = s.user_id
       where s.expires_at > now()
       order by s.last_seen_at desc
@@ -3837,7 +3878,8 @@ legacyApiRouter.delete('/security/sessions/:id', requireAdmin, async (req, res, 
       `
         delete from user_sessions s
         using users u
-        where s.id = $1
+        where (s.user_id, coalesce(s.browser_id, s.user_agent, s.id::text)) = (
+          select user_id, coalesce(browser_id, user_agent, id::text) from user_sessions where id = $1)
           and u.id = s.user_id
         returning s.user_id as "userId", u.email as "userEmail"
       `,
@@ -4990,6 +5032,17 @@ legacyApiRouter.post('/alarms/:id/close', requirePermission('Аварии', 'clo
     res.json(result)
   } catch(error) {
     if(error instanceof AlarmCaseError){res.status(error.status).json({message:error.message});return}
+    next(error)
+  }
+})
+
+legacyApiRouter.post('/daily-reports/test-data', requireAdmin, async (req, res, next) => {
+  try {
+    const date = normalizeReportDate(req.body?.endDate)
+    if (!date) { res.status(400).json({ message: 'Некорректная дата' }); return }
+    res.json(await seedDemoReports(date, req.authUser!.id))
+  } catch (error) {
+    if (error instanceof DemoReportValidationError) { res.status(400).json({ message: error.message }); return }
     next(error)
   }
 })

@@ -21,16 +21,28 @@ export const statisticsAiJobsSql = `
     on statistics_ai_jobs ((true)) where status in ('queued','running');
 `
 
-const slotMs = 3 * 60 * 60 * 1000
-export function statisticsSchedule(now = new Date()) {
-  const slot = Math.floor(now.getTime() / slotMs) * slotMs
-  return {
-    enabled: process.env.ANALYTICS_AI_SCHEDULE_ENABLED !== 'false',
-    timezone: 'Europe/Minsk',
-    hours: [0, 3, 6, 9, 12, 15, 18, 21],
-    slot: new Date(slot).toISOString(),
-    nextRunAt: new Date(slot + slotMs).toISOString(),
-  }
+export type AnalysisSchedule = { enabled: boolean; hours: number[] }
+export const defaultAnalysisSchedule: AnalysisSchedule = {
+  enabled: process.env.ANALYTICS_AI_SCHEDULE_ENABLED !== 'false',
+  hours: [0, 3, 6, 9, 12, 15, 18, 21],
+}
+export async function getAnalysisSchedule(): Promise<AnalysisSchedule> {
+  const result = await db.query(`select config->'analysisSchedule' as schedule from analytics_module_settings where id = true`)
+  return result.rows[0]?.schedule ?? defaultAnalysisSchedule
+}
+export function statisticsSchedule(now = new Date(), settings = defaultAnalysisSchedule) {
+  // Minsk is UTC+3 year-round. Slots are persisted as UTC instants.
+  const localDay = new Date(now.getTime() + 3 * 3600000).toISOString().slice(0, 10)
+  const midnight = Date.parse(`${localDay}T00:00:00+03:00`)
+  const slots = [-1, 0, 1].flatMap((day) => settings.hours.map((hour) => midnight + day * 86400000 + hour * 3600000)).sort((a, b) => a - b)
+  const slot = slots.filter((time) => time <= now.getTime()).at(-1)!
+  const next = slots.find((time) => time > now.getTime())!
+  return { ...settings, timezone: 'Europe/Minsk', slot: new Date(slot).toISOString(), nextRunAt: new Date(next).toISOString() }
+}
+
+export function isAnalysisDue(now: Date, settings: AnalysisSchedule) {
+  const schedule = statisticsSchedule(now, settings)
+  return schedule.enabled && now.getTime() - Date.parse(schedule.slot) < 60_000
 }
 
 const jobColumns = `id::text, status, trigger_type as "triggerType", analysis_id as "analysisId",
@@ -43,7 +55,7 @@ export async function getStatisticsAiStatus() {
   return {
     job: result.rows[0] ?? null,
     configured: Boolean(config.openRouterApiKey),
-    schedule: statisticsSchedule(),
+    schedule: statisticsSchedule(new Date(), await getAnalysisSchedule()),
   }
 }
 
@@ -61,7 +73,7 @@ export async function enqueueStatisticsAi(
     [
       trigger,
       userId,
-      trigger === 'scheduled' ? statisticsSchedule().slot : null,
+      trigger === 'scheduled' ? statisticsSchedule(new Date(), await getAnalysisSchedule()).slot : null,
     ],
   )
   const active =

@@ -91,7 +91,9 @@ export async function getAlarmCase(id: string, user: AuthenticatedUser) {
     ),
     db.query(
       `select id, equipment, substation, status, executor_name as "executorName", planned_date::text as date,
-      to_char(start_time,'HH24:MI') as "startTime", to_char(end_time,'HH24:MI') as "endTime", reason, impact
+      to_char(start_time,'HH24:MI') as "startTime", to_char(end_time,'HH24:MI') as "endTime", reason, impact,
+      coalesce((select jsonb_agg(jsonb_build_object('id', rc.id, 'authorName', rc.author_name, 'message', rc.message, 'createdAt', rc.created_at) order by rc.created_at desc)
+        from repair_comments rc where rc.repair_id = repairs.id), '[]'::jsonb) as comments
       from repairs where id=$1`,
       [alarm.repairId],
     ),
@@ -355,8 +357,16 @@ export async function respondToAlarm(
         if (alarm.repair_id)
           throw new AlarmCaseError('Ремонт уже связан с сообщением', 409)
         const executor = await assignee(client, input.executorId)
-        const equipment = text(input.equipment, 'Оборудование', 1, 220),
+        let equipment = text(input.equipment, 'Оборудование', 1, 220),
           substation = text(input.substation, 'Объект', 1, 220)
+        let deviceId = alarm.device_id
+        if (input.deviceId) {
+          if (typeof input.deviceId !== 'string' || !/^[\da-f-]{36}$/i.test(input.deviceId)) throw new AlarmCaseError('Выберите устройство из списка')
+          const selected = (await client.query(`select d.id, d.name, s.code from devices d join substations s on s.id = d.substation_id where d.id = $1`, [input.deviceId])).rows[0]
+          if (!selected || selected.code !== substation) throw new AlarmCaseError('Устройство не относится к выбранной подстанции')
+          deviceId = selected.id
+          equipment = selected.name
+        }
         description = text(input.note, 'Причина и состав работ', 10)
         const impact = text(input.impact, 'Влияние работ', 3, 1000)
         const day = text(input.date, 'Дата работ', 10, 10)
@@ -388,7 +398,7 @@ export async function respondToAlarm(
             [
               id,
               alarm.service_request_id,
-              alarm.device_id,
+              deviceId,
               substation,
               equipment,
               day,

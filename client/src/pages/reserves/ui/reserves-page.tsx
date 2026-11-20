@@ -190,10 +190,14 @@ export function ReservesPage() {
     setError('')
 
     try {
-      const result = await apiFetch<{ message: string }>('/reserves/apply-latest', {
+      const result = await apiFetch<{ message: string; clientPayload?: { constructorScheme?: unknown } }>('/reserves/apply-latest', {
         method: 'POST',
       })
 
+      if (result.clientPayload && 'constructorScheme' in result.clientPayload) {
+        if (result.clientPayload.constructorScheme === null) localStorage.removeItem(CONSTRUCTOR_STORAGE_KEY)
+        else localStorage.setItem(CONSTRUCTOR_STORAGE_KEY, JSON.stringify(result.clientPayload.constructorScheme))
+      }
       setMessage(result.message)
       await loadStatus()
     } catch (requestError) {

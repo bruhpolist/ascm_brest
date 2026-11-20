@@ -26,6 +26,7 @@ import {
   resolutionLabels,
   type AlarmCase,
 } from '../model/alarm-case'
+import { RepairEquipmentSelect } from './repair-equipment-select'
 import './alarm-case.css'
 
 type Action =
@@ -94,6 +95,7 @@ export function AlarmCaseDialog({
     dueAt: '',
     outcome: 'no_fault',
     inspectionConfirmed: false,
+    deviceId: '',
     equipment: '',
     substation: '',
     date: '',
@@ -167,7 +169,8 @@ export function AlarmCaseDialog({
       dueAt: '',
       outcome: 'no_fault',
       inspectionConfirmed: false,
-      equipment: data?.alarm.deviceValue ?? '',
+      deviceId: '',
+      equipment: '',
       substation: '',
       date: '',
       startTime: '',
@@ -427,10 +430,11 @@ export function AlarmCaseDialog({
                         ? resolutionLabels[alarm.resolution]
                         : 'Закрыто ранее'}
                     </h3>
-                    <p>
+                    <blockquote className="ac-staff-comment ac-staff-comment--dispatcher">
+                      <strong>Комментарий диспетчера{data.history.find((item) => item.action === 'close')?.actorName ? ` · ${data.history.find((item) => item.action === 'close')!.actorName}` : ''}</strong><p>
                       {alarm.resolutionNote ||
                         'Основание завершения в старой записи не указано.'}
-                    </p>
+                    </p></blockquote>
                     {alarm.closedAt ? (
                       <p className="ac-muted">{formatTime(alarm.closedAt)}</p>
                     ) : null}
@@ -688,36 +692,8 @@ export function AlarmCaseDialog({
                       ) : null}
                       {action === 'repair' ? (
                         <>
-                          <div className="ac-fields">
-                            <label>
-                              Оборудование
-                              <input
-                                required
-                                maxLength={220}
-                                value={form.equipment}
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    equipment: e.target.value,
-                                  })
-                                }
-                              />
-                            </label>
-                            <label>
-                              Объект / подстанция
-                              <input
-                                required
-                                maxLength={220}
-                                value={form.substation}
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    substation: e.target.value,
-                                  })
-                                }
-                              />
-                            </label>
-                          </div>
+                          <RepairEquipmentSelect substation={form.substation} deviceId={form.deviceId}
+                            onChange={(selection) => setForm({ ...form, ...selection })} />
                           <label>
                             Дата работ
                             <input
@@ -904,7 +880,7 @@ export function AlarmCaseDialog({
                           : 'Ожидается результат осмотра'}
                     </p>
                     {data.inspection.act.inspectionNote ? (
-                      <p>{data.inspection.act.inspectionNote}</p>
+                      <blockquote className="ac-staff-comment"><strong>Результат осмотра · {data.inspection.executor}</strong><p>{data.inspection.act.inspectionNote}</p></blockquote>
                     ) : null}
                     {!closed &&
                     accepted &&
@@ -946,6 +922,12 @@ export function AlarmCaseDialog({
                           : 'Работы запланированы'}
                     </p>
                     <p>{data.repair.impact}</p>
+                    {data.repair.comments?.map((comment) => (
+                      <blockquote className="ac-staff-comment" key={comment.id}><strong>Комментарий к ремонту · {comment.authorName}</strong><p>{comment.message}</p><small>{formatTime(comment.createdAt)}</small></blockquote>
+                    ))}
+                    {data.history.filter((item) => item.action === 'repair_complete').slice(0, 1).map((item) => (
+                      <blockquote className="ac-staff-comment" key={item.id}><strong>Результат ремонта · {item.actorName}</strong><p>{item.description}</p><small>{formatTime(item.occurredAt)}</small></blockquote>
+                    ))}
                     {!closed &&
                     accepted &&
                     data.permissions.respond &&

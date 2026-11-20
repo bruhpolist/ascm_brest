@@ -239,7 +239,12 @@ test(
         0,
         'Invalid plan must roll back',
       )
-      const planned = await respond(third, plan, actor)
+      const station = (await db.query("insert into substations (code,name) values ('ТП №1','Тестовая тяговая подстанция') returning id")).rows[0].id
+      const device = (await db.query("insert into devices (substation_id,inventory_number,name,type) values ($1,'REPAIR-TEST','МВ 1','Выключатель') returning id", [station])).rows[0].id
+      await rejected(() => respond(third, { ...plan, deviceId: device }, actor), 400)
+      const planned = await respond(third, { ...plan, substation: 'ТП №1', deviceId: device }, actor)
+      assert.equal(planned.repair.equipment, 'МВ 1')
+      assert.equal((await db.query('select device_id from repairs where id=$1', [planned.repair.id])).rows[0].device_id, device)
       assert.equal(
         planned.inspection,
         null,
