@@ -8,8 +8,12 @@ import { registerOpenApi } from './openapi.js'
 import { initRealtime } from './realtime.js'
 import { apiRouter } from './routes.js'
 import { registerPlatformModules, startPlatformModuleWorkers } from './modules/index.js'
+import { registerStaticClient } from './static-client.js'
+import { ensureBootstrapAdmin } from './bootstrap-admin.js'
 
 const app = express()
+app.disable('x-powered-by')
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1)
 const server = http.createServer(app)
 initRealtime(server)
 
@@ -32,20 +36,32 @@ app.get('/health/db', async (_req, res, next) => {
 registerOpenApi(app)
 registerPlatformModules(app)
 app.use('/api', apiRouter)
+app.use('/api', (_req, res) => { res.status(404).json({ message: 'API-маршрут не найден' }) })
+if (config.serveClient) registerStaticClient(app)
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error)
   res.status(500).json({ message: 'Внутренняя ошибка сервера' })
 })
 
+let stopWorkers: (() => void) | undefined
 async function bootstrap() {
-  await checkDatabaseConnection()
+  for (let attempt = 0; ; attempt++) {
+    try { await checkDatabaseConnection(); break }
+    catch (error) {
+      if (attempt >= 19) throw error
+      console.log('Ожидаем PostgreSQL…')
+      await new Promise(resolve => setTimeout(resolve, 2000))
+    }
+  }
   await runMigrations()
-  startPlatformModuleWorkers()
+  await ensureBootstrapAdmin()
+  stopWorkers = startPlatformModuleWorkers()
 
   await new Promise<void>((resolve, reject) => {
     const handleListenError = (error: NodeJS.ErrnoException) => reject(error)
     server.once('error', handleListenError)
+    // Let Node listen on both IPv6 (::1) and IPv4 (127.0.0.1) for localhost.
     server.listen(config.port, () => {
       server.off('error', handleListenError)
       console.log(`API запущен на http://localhost:${config.port}`)
@@ -54,10 +70,19 @@ async function bootstrap() {
   })
 }
 
-process.on('SIGINT', async () => {
+let stopping = false
+async function shutdown() {
+  if (stopping) return
+  stopping = true
+  const deadline = setTimeout(() => process.exit(1), 10000)
+  deadline.unref()
+  stopWorkers?.()
+  server.close()
   await db.end()
   process.exit(0)
-})
+}
+process.on('SIGINT', () => { void shutdown() })
+process.on('SIGTERM', () => { void shutdown() })
 
 bootstrap().catch((error) => {
   if ((error as NodeJS.ErrnoException)?.code === 'EADDRINUSE') {

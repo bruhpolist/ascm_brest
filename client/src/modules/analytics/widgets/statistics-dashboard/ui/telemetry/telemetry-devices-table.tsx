@@ -1,12 +1,8 @@
-import { telemetryFeeders, type TelemetryFeederStatus } from '../../model/statistics-data'
+import { displayNumber, isFeeder, type ReportTelemetry } from '../../model/report-analytics'
+import { DeviceAnalysis } from './device-analysis'
 
-const statusLabelByValue: Record<TelemetryFeederStatus, string> = {
-  critical: 'Критично',
-  normal: 'Норма',
-  warning: 'Внимание',
-}
-
-export function TelemetryDevicesTable() {
+export function TelemetryDevicesTable({ telemetry }: { telemetry?: ReportTelemetry }) {
+  const devices = telemetry?.devices.filter(isFeeder) ?? []
   return (
     <section className="telemetry-table-section">
       <header>
@@ -23,34 +19,19 @@ export function TelemetryDevicesTable() {
               <th>Мощность (МВт)</th>
               <th>Температура (°C)</th>
               <th>Частота (Гц)</th>
-              <th>Статус</th>
+              <th>Статус по отчёту</th><th>ИИ-анализ и рекомендации</th>
             </tr>
           </thead>
           <tbody>
-            {telemetryFeeders.map((feeder) => (
-              <tr key={feeder.id}>
-                <td>
-                  <span className="telemetry-feeder-id">
-                    <span className={`telemetry-status-dot telemetry-status-dot--${feeder.status}`} />
-                    {feeder.id}
-                  </span>
-                </td>
-                <td className={feeder.status === 'critical' ? 'telemetry-table-section__danger' : ''}>
-                  {feeder.current}
-                </td>
-                <td>{feeder.voltage}</td>
-                <td>{feeder.power}</td>
-                <td className={feeder.status !== 'normal' ? 'telemetry-table-section__danger' : ''}>
-                  {feeder.temperature}
-                </td>
-                <td>{feeder.frequency}</td>
-                <td>
-                  <span className={`telemetry-status-badge telemetry-status-badge--${feeder.status}`}>
-                    {statusLabelByValue[feeder.status]}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {devices.map(device => <tr key={device.inventoryNumber}>
+              <td>{device.deviceName} · {device.substationCode}<br /><small>{device.inventoryNumber}</small></td>
+              <td>{displayNumber(device.current)}</td><td>{displayNumber(device.voltage)}</td>
+              <td>{displayNumber(device.power)}</td><td>{displayNumber(device.temperature)}</td>
+              <td>{String(device.metrics.frequency ?? device.metrics['device-frequency'] ?? 'Нет данных')}</td>
+              <td>{device.deviceStatus}</td>
+              <td><details><summary>Оценка и прогноз</summary><DeviceAnalysis assessment={telemetry?.deviceAnalyses.find(item => item.inventoryNumber === device.inventoryNumber)} /></details></td>
+            </tr>)}
+            {!devices.length && <tr><td colSpan={8}>Нет отчётных данных по фидерам.</td></tr>}
           </tbody>
         </table>
       </div>

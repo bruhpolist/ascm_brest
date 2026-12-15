@@ -1,3 +1,4 @@
+import type { ReportTelemetry, DeviceAssessment } from './report-analytics'
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
@@ -81,12 +82,12 @@ export type AiStatisticsAnalysis = {
       description: string
       title: string
     }
-    periodSeries?: Partial<Record<LoadForecastPeriod | 'month', Array<{ actual: number | null; forecast: number; time: string }>>>
-    series?: Array<{ actual: number | null; forecast: number; time: string }>
+    periodSeries?: Partial<Record<LoadForecastPeriod | 'month', Array<{ actual: number | null; forecast: number | null; time: string }>>>
+    series?: Array<{ actual: number | null; forecast: number | null; time: string }>
     source?: 'ai-with-server-baseline' | 'server-baseline' | string
     substations?: SubstationForecast[]
   }
-  telemetry?: Record<string, unknown>
+  telemetry?: ReportTelemetry
   dataQuality?: Array<{
     affectedDeviceIds?: string[]
     level?: 'info' | 'warning' | 'critical' | string
@@ -390,9 +391,12 @@ export type SubstationForecast = {
   id: string
   name: string
   current: number
-  forecastHour: string
-  forecastDay: string
-  risk: 'Низкий' | 'Средний' | 'Высокий' | 'Критический'
+  forecastHour: string | number | null
+  forecastDay: string | number | null
+  forecastSource?: string
+  forecastWeek?: number | null
+  forecastMonth?: number | null
+  risk: 'Низкий' | 'Средний' | 'Высокий' | 'Критический' | 'Нет оценки'
   factors: string[]
 }
 
@@ -834,11 +838,12 @@ export type TelemetryHistoryPoint = {
 export type TelemetryEquipmentCard = {
   id: string
   name: string
-  type: 'transformer' | 'rectifier'
+  type: 'transformer' | 'rectifier' | 'other'
   status: TelemetryDeviceStatus
   location: string
   efficiency: string
   lastUpdate: string
+  assessment?: DeviceAssessment
   parameters: Array<{
     label: string
     value: string

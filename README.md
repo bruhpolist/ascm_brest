@@ -11,6 +11,16 @@
 
 ## Запуск локально
 
+Тестовые стенды Railway развёртываются из этой рабочей копии двумя командами:
+
+```sh
+npm run deploy:main
+npm run deploy:stand
+```
+
+Для каждой ветки используется свой проект и PostgreSQL. Подробности,
+первый вход и проверки: [развёртывание Railway](docs/railway-deployment.md).
+
 Требуются Node.js, npm и PostgreSQL; Docker Compose может поднять PostgreSQL и Redis.
 Клиент и сервер устанавливаются отдельно.
 
@@ -47,7 +57,7 @@ npm run client:dev
   страницы, сохраняя пользовательскую сборку.
 - **ИИ:** ручной и плановый запуск через очередь PostgreSQL, без блокирования
   интерфейса. Слоты 00/03/06/09/12/15/18/21 Europe/Minsk. Требуется
-  `OPENROUTER_API_KEY`; `ANALYTICS_AI_SCHEDULE_ENABLED=false` отключает расписание.
+  `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN`; `ANALYTICS_AI_SCHEDULE_ENABLED=false` отключает расписание.
   Ошибка провайдера не подменяется успешным отчётом.
 - **Резервы:** JSON содержит реальные записи, но текущая реализация имеет
   ограничения полноты и восстановления. Перед применением прочитайте

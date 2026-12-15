@@ -41,7 +41,7 @@ export function LoadForecastTab({ actions, analysis, analysisCompletedAt, period
       }
     }
 
-    return metric
+    return { ...metric, value: 'Нет данных', description: 'Показатель отсутствует в отчёте' }
   })
 
   return (

@@ -1,4 +1,4 @@
-import { config } from '../../config.js'
+import { isCloudflareAiConfigured } from '../../config.js'
 import { db } from '../../db.js'
 import { broadcastRealtime } from '../../realtime.js'
 import { runStatisticsAiAnalysis } from './ai-statistics.js'
@@ -54,7 +54,7 @@ export async function getStatisticsAiStatus() {
   )
   return {
     job: result.rows[0] ?? null,
-    configured: Boolean(config.openRouterApiKey),
+    configured: isCloudflareAiConfigured(),
     schedule: statisticsSchedule(new Date(), await getAnalysisSchedule()),
   }
 }
@@ -63,8 +63,8 @@ export async function enqueueStatisticsAi(
   trigger: 'manual' | 'scheduled',
   userId: string | null = null,
 ) {
-  if (!config.openRouterApiKey)
-    throw new Error('OPENROUTER_API_KEY не задан в env сервера')
+  if (!isCloudflareAiConfigured())
+    throw new Error('CLOUDFLARE_ACCOUNT_ID (или CLOUDFLARE_APP_ID) и CLOUDFLARE_API_TOKEN не заданы')
   const result = await db.query(
     `
     insert into statistics_ai_jobs (trigger_type, created_by, scheduled_slot)

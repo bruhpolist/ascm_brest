@@ -37,7 +37,7 @@ export function StatisticsOverview({ actions, analysis, analysisCompletedAt, per
 
       <div className="statistics-split-row">
         <SubstationLoadChart substations={analysis?.loadForecast?.substations} />
-        <FeedersStatusPanel equipment={analysis?.risks?.equipment} />
+        <FeedersStatusPanel analysis={analysis} />
       </div>
 
       <WarningsPanel warnings={analysis?.warnings?.upsert} />

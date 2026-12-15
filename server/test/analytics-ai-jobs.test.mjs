@@ -19,7 +19,8 @@ test(
     await admin.query(`create database "${name}"`)
     source.pathname = `/${name}`
     config.databaseUrl = source.toString()
-    config.openRouterApiKey = 'synthetic-test-key'
+    config.cloudflareAccountId = 'synthetic-account'
+    config.cloudflareApiToken = 'synthetic-test-key'
     const { db } = await import('../src/db.ts')
     try {
       const { schemaSql } = await import('../src/schema.ts')
@@ -40,6 +41,11 @@ test(
         statisticsSchedule(new Date('2026-11-03T21:00:00Z')).nextRunAt,
         '2026-11-04T00:00:00.000Z',
       )
+      config.cloudflareApiToken = ''
+      assert.equal((await getStatisticsAiStatus()).configured, false)
+      await assert.rejects(() => enqueueStatisticsAi('manual'), /CLOUDFLARE_API_TOKEN/)
+      config.cloudflareApiToken = 'synthetic-test-key'
+      assert.equal((await getStatisticsAiStatus()).configured, true)
       const first = await enqueueStatisticsAi('manual')
       assert.equal(first.job.status, 'queued')
       assert.equal((await enqueueStatisticsAi('manual')).job.id, first.job.id)
@@ -123,25 +129,20 @@ test(
       ).rows[0]
       await db.query(
         `insert into daily_report_rows (report_id, inventory_number, device_name, device_type, substation_code, substation_name,
-      temperature,voltage,current_value,power,metrics) values ($1,'synthetic-1','ЛВ 1','feeder','ТП №1','ТП №1',35,600,100,1.5,'{"custom_metric":42}')`,
+      temperature,voltage,current_value,power,metrics) values ($1,'synthetic-1','ЛВ 1','feeder','ТП №1','ТП №1',35,600,100,1.5,'{"custom_metric":42,"device-power":1.5,"device-voltage":610}')`,
         [report.id],
       )
       const fetchOriginal = globalThis.fetch
       const requests = []
       const valid = {
-        schemaVersion: 'ai-statistics-analysis.v1',
-        status: 'ok',
-        summary: {
-          headline: 'Проверены синтетические данные',
-          overallRisk: 'low',
-        },
-        warnings: { upsert: [], resolve: [] },
-        risks: { equipment: [], recommendations: [] },
-        loadForecast: {},
-        repairs: {},
+        devices: { 'synthetic-1': { assessment: 'Параметры проверены', level: 'low', riskIndex: 5, factors: [], recommendations: ['Продолжить наблюдение'], forecast: { powerDay: null, temperatureDay: null, explanation: 'Недостаточно истории' }, repairNeeded: false } },
+        stationForecast: { forecastHour: null, forecastDay: null, forecastWeek: null, forecastMonth: null, explanation: 'Недостаточно истории' },
       }
+
       try {
-        globalThis.fetch = async (_url, options) => {
+        globalThis.fetch = async (url, options) => {
+          assert.equal(url, 'https://api.cloudflare.com/client/v4/accounts/synthetic-account/ai/v1/chat/completions')
+          assert.equal(options.headers.Authorization, 'Bearer synthetic-test-key')
           requests.push(JSON.parse(options.body))
           return Response.json({
             choices: [
@@ -161,21 +162,29 @@ test(
           2,
           'Incomplete JSON must retry rather than becoming a fabricated report',
         )
-        assert.equal(requests[0].max_tokens, 16000)
-        assert.equal(requests[0].reasoning.enabled, false)
+        assert.equal(requests[0].max_completion_tokens, 8192)
+        assert.equal(requests[0].model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast')
+        assert.equal(requests[0].reasoning, undefined)
+        assert.equal(requests[0].response_format.type, 'json_schema')
+        assert.deepEqual(requests[0].response_format.json_schema.properties.devices.required, ['synthetic-1'])
         assert.equal(
-          JSON.parse(requests[0].messages[1].content).latestDevices[0].metrics
+          JSON.parse(requests[0].messages[1].content.split('\n')[1]).latestDevices[0].metrics
             .custom_metric,
           42,
         )
+        const device = JSON.parse(requests[0].messages[1].content.split('\n')[1]).latestDevices[0]
+        assert.equal(device.power, 1.5)
+        assert.equal(device.voltage, 600)
+        assert.equal(device.metrics['device-power'], undefined, 'Remove only exact duplicate standard metrics')
+        assert.equal(device.metrics['device-voltage'], 610, 'Keep conflicting metric values for quality checks')
         globalThis.fetch = async () =>
           Response.json(
-            { error: { message: 'synthetic failure' } },
+            { success: false, errors: [{ code: 3036, message: 'synthetic Cloudflare quota failure' }] },
             { status: 503 },
           )
         await assert.rejects(
           () => runStatisticsAiAnalysis('manual'),
-          /не вернул пригодный анализ/,
+          /synthetic Cloudflare quota failure/,
         )
         assert.equal(
           (

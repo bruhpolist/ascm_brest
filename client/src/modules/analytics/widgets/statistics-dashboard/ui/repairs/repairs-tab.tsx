@@ -1,3 +1,4 @@
+import { getRepairsMetrics } from '../../model/report-analytics'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -5,7 +6,7 @@ import { useAuth } from '../../../../../../features/auth/model/use-auth'
 import { connectRealtime } from '../../../../../../shared/api/http'
 import { defaultWorkspaceSettings, getWorkspaceSettings, type WorkspaceSettings } from '../../../../../../shared/api/profile-settings'
 import { confirmRepair, createRepair, deleteRepair, getRepairs, setRepairStatus, updateRepair } from '../../api/repairs'
-import { repairTasks, repairsMetrics, type AiStatisticsAnalysis, type RepairStatus, type RepairTask } from '../../model/statistics-data'
+import { type AiStatisticsAnalysis, type RepairStatus, type RepairTask } from '../../model/statistics-data'
 import { StatisticsPageHeader } from '../statistics-page-header'
 import { RepairDetailsModal } from './repair-details-modal'
 import { RepairFormModal } from './repair-form-modal'
@@ -20,7 +21,7 @@ type RepairsTabProps = {
 export function RepairsTab({ analysis }: RepairsTabProps) {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [repairs, setRepairs] = useState<RepairTask[]>(repairTasks)
+  const [repairs, setRepairs] = useState<RepairTask[]>([])
   const [editingRepair, setEditingRepair] = useState<RepairTask | null>(null)
   const [prefillRepair, setPrefillRepair] = useState<Partial<RepairTask> | null>(null)
   const [detailsRepair, setDetailsRepair] = useState<RepairTask | null>(null)
@@ -268,12 +269,12 @@ export function RepairsTab({ analysis }: RepairsTabProps) {
             Запланировать ремонт
           </button>
         )}
-        subtitle="Оптимальное расписание с учётом нагрузки и погоды"
+        subtitle="Журнал ремонтов и предложения ИИ по отчётным данным. Даты и работы требуют согласования."
         title="Планирование ремонтов"
       />
 
       <div className="repairs-metrics-grid">
-        {repairsMetrics.map((metric) => (
+        {getRepairsMetrics(isLoading || error ? undefined : repairs).map((metric) => (
           <RepairsMetricCard key={metric.id} metric={metric} />
         ))}
       </div>

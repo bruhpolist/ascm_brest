@@ -1,55 +1,5 @@
 import { useMemo } from 'react'
-import {
-  Chart as ChartJS,
-  Legend,
-  LineElement,
-  PointElement,
-  RadialLinearScale,
-  type ChartData,
-  type ChartOptions,
-  Tooltip,
-} from 'chart.js'
-import { Radar } from 'react-chartjs-2'
-import { riskDistribution, riskFactors, type AiStatisticsAnalysis, type RiskEquipment } from '../../model/statistics-data'
-
-ChartJS.register(RadialLinearScale, LineElement, PointElement, Tooltip, Legend)
-
-const radarOptions: ChartOptions<'radar'> = {
-  animation: { duration: 800, easing: 'easeOutQuart' },
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      align: 'center',
-      position: 'bottom',
-      labels: {
-        boxHeight: 10,
-        boxWidth: 10,
-        color: '#4b5563',
-        font: { family: 'Open Sans, Inter, sans-serif', size: 16 },
-        usePointStyle: true,
-      },
-    },
-    tooltip: {
-      backgroundColor: '#fff',
-      borderColor: '#d1d5db',
-      borderWidth: 1,
-      bodyColor: '#111827',
-      displayColors: false,
-      titleColor: '#111827',
-    },
-  },
-  responsive: true,
-  scales: {
-    r: {
-      angleLines: { color: '#e5e7eb' },
-      beginAtZero: true,
-      grid: { color: '#e5e7eb' },
-      max: 100,
-      pointLabels: { color: '#6b7280', font: { family: 'Open Sans, Inter, sans-serif', size: 12 } },
-      ticks: { backdropColor: 'transparent', color: '#6b7280', stepSize: 25 },
-    },
-  },
-}
+import { type AiStatisticsAnalysis, type RiskEquipment } from '../../model/statistics-data'
 
 type RisksChartsProps = {
   distribution?: NonNullable<NonNullable<AiStatisticsAnalysis['risks']>['distribution']>
@@ -73,7 +23,7 @@ function getRiskDistribution(equipment?: RiskEquipment[], distribution?: RisksCh
     }))
   }
 
-  if (!equipment?.length) return riskDistribution
+  if (!equipment?.length) return []
 
   const counts = new Map([
     ['Критический', 0],
@@ -98,7 +48,7 @@ function getRiskDistribution(equipment?: RiskEquipment[], distribution?: RisksCh
 
 function getRiskFactors(equipment?: RiskEquipment[], factors?: RisksChartsProps['factors']) {
   if (factors?.length) return factors
-  if (!equipment?.length) return riskFactors
+  if (!equipment?.length) return []
 
   const factorRules = [
     { label: 'Износ', pattern: /износ|wear|age/i },
@@ -118,7 +68,7 @@ function getRiskFactors(equipment?: RiskEquipment[], factors?: RisksChartsProps[
     return { label: rule.label, value }
   }).filter((item) => item.value > 0)
 
-  return derivedFactors.length ? derivedFactors : riskFactors
+  return derivedFactors.length ? derivedFactors : []
 }
 
 export function RisksCharts({ distribution, equipment, factors }: RisksChartsProps) {
@@ -163,7 +113,7 @@ export function RiskDistributionChart({ distribution, equipment }: Pick<RisksCha
         </div>
       </div>
       <div className="risks-chart-card__notes">
-        <p>{equipment?.length ?? 50} единиц оборудования под мониторингом</p>
+        <p>{preparedDistribution.reduce((total, item) => total + item.value, 0)} приборов с оценкой риска</p>
         <p><span>{preparedDistribution.find((item) => item.label === 'Критический')?.value ?? 0} критичных</span> требуют срочных действий</p>
       </div>
     </section>
@@ -175,29 +125,13 @@ export function RiskFactorsChart({ equipment, factors }: Pick<RisksChartsProps, 
     () => getRiskFactors(equipment, factors),
     [equipment, factors],
   )
-  const radarData = useMemo<ChartData<'radar'>>(() => ({
-    datasets: [
-      {
-        backgroundColor: 'rgba(37, 99, 235, 0.16)',
-        borderColor: '#2563eb',
-        borderWidth: 2,
-        data: preparedFactors.map((item) => item.value),
-        label: 'Индекс влияния',
-        pointBackgroundColor: '#2563eb',
-        pointBorderColor: '#fff',
-        pointHoverRadius: 5,
-        pointRadius: 3,
-      },
-    ],
-    labels: preparedFactors.map((item) => item.label),
-  }), [preparedFactors])
-
-  return (
-    <section className="risks-chart-card risks-chart-card--factors">
-      <h2>Факторы риска (по степени влияния)</h2>
-      <div className="risks-chart-card__canvas">
-        <Radar data={radarData} options={radarOptions} />
-      </div>
-    </section>
-  )
+  return <section className="risks-chart-card risks-chart-card--factors">
+    <h2>Факторы риска</h2>
+    <p>Средний индекс риска приборов, у которых выявлен соответствующий фактор; это не вероятность отказа.</p>
+    {!preparedFactors.length && <p>Факторы риска не получены.</p>}
+    {preparedFactors.map(factor => <div key={factor.label} style={{ marginBlock: 16 }}>
+      <span>{factor.label} — {factor.value}/100</span>
+      <progress aria-label={factor.label} value={factor.value} max={100} style={{ display: 'block', width: '100%', accentColor: '#2563eb' }} />
+    </div>)}
+  </section>
 }

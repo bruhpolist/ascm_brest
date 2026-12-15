@@ -14,9 +14,10 @@ function getRiskLabel(value: string | undefined) {
 }
 
 export function getStatisticsSummaryCards(analysis?: AiStatisticsAnalysis | null): StatSummaryCard[] {
-  if (!analysis?.summary) return statSummaryCards
+  if (!analysis?.summary) return statSummaryCards.map(card => ({ ...card, valueText: 'Нет данных', numericValue: undefined, unit: '', hint: 'Анализ не получен' }))
 
-  return statSummaryCards.map((card) => {
+  return statSummaryCards.map((template) => {
+    const card = { ...template, valueText: 'Нет данных', numericValue: undefined as number | undefined, unit: template.unit, hint: 'Нет данных в отчёте' }
     if (card.title === 'Текущая нагрузка' && typeof analysis.summary?.currentLoadMw === 'number') {
       return {
         ...card,

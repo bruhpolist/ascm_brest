@@ -153,7 +153,7 @@ export function StatisticsDashboard({
   }
 
   function handleExport() {
-    exportStatisticsOverview('csv')
+    exportStatisticsOverview('csv', analysis)
   }
 
   const overviewActions = (
@@ -213,7 +213,7 @@ export function StatisticsDashboard({
       />
       {aiStatus && !aiStatus.configured ? (
         <p className="statistics-ai-error">
-          ИИ-анализ не настроен: задайте OPENROUTER_API_KEY на сервере.
+          ИИ-анализ не настроен: задайте CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN на сервере.
         </p>
       ) : null}
       {aiStatus?.job?.status === 'failed' ? (
@@ -222,6 +222,7 @@ export function StatisticsDashboard({
           запустить повторно.
         </p>
       ) : null}
+      {analysis?.dataQuality?.map((item, index) => <p key={index} className={item.level === 'warning' ? 'statistics-ai-error' : 'analytics-section-description'}>{item.message}</p>)}
       {analysisError ? (
         <p className="statistics-ai-error">{analysisError}</p>
       ) : null}

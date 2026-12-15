@@ -9,7 +9,7 @@ import {
 } from 'chart.js'
 import { useMemo } from 'react'
 import { Bar } from 'react-chartjs-2'
-import { substationLoadData, type SubstationForecast } from '../model/statistics-data'
+import { type SubstationForecast } from '../model/statistics-data'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip)
 
@@ -63,7 +63,7 @@ export function SubstationLoadChart({ substations }: SubstationLoadChartProps) {
       load: Number(substation.current) || 0,
       name: substation.name,
     }))
-    : substationLoadData
+    : []
   const chartData = useMemo<ChartData<'bar'>>(() => ({
     datasets: [
       {

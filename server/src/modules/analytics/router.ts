@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express'
 import { requireAdmin, requireAuth } from '../../auth.js'
-import { getLatestStatisticsAiAnalysis } from './ai-statistics.js'
+import { getLatestStatisticsAiAnalysis, getReportAnalyticsData } from './ai-statistics.js'
 import { enqueueStatisticsAi, getStatisticsAiStatus, getAnalysisSchedule } from './ai-jobs.js'
 import { db } from '../../db.js'
 import { broadcastRealtime } from '../../realtime.js'
@@ -111,6 +111,10 @@ const handleAiStatus: RequestHandler = async (_req, res, next) => {
     next(error)
   }
 }
+
+analyticsRouter.get('/report-data', async (_req, res, next) => {
+  try { res.json(await getReportAnalyticsData()) } catch (error) { next(error) }
+})
 
 analyticsRouter.get('/ai-analysis/latest', handleGetLatestAiAnalysis)
 analyticsRouter.get('/ai-analysis/status', handleAiStatus)

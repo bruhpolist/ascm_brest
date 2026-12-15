@@ -6,5 +6,5 @@ export function registerPlatformModules(app: express.Express) {
 }
 
 export function startPlatformModuleWorkers() {
-  startAnalyticsServiceWorkers()
+  return startAnalyticsServiceWorkers()
 }

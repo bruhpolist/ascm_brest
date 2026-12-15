@@ -165,14 +165,14 @@ statistics_ai_snapshots(
 `runStatisticsAiAnalysis(triggerType, userId)`:
 
 1. Собирает контекст из daily reports, active warnings, repairs, thresholds and forecast baseline.
-2. Компактно упаковывает input для OpenRouter.
+2. Компактно упаковывает input для Cloudflare Workers AI.
 3. Требует JSON-ответ по схеме `ai-statistics-analysis.v1`.
 4. При некорректном или обрезанном ответе пробует следующий формат/провайдера в общем лимите времени. После исчерпания попыток фиксирует ошибку, а не выдумывает ИИ-отчёт.
 5. Нормализует результат: фильтрует водоканал/посторонние сущности, оставляет тяговые подстанции `ТП №1..ТП №8`.
 6. Upsert/resolve предупреждений в `warnings`.
 7. Сохраняет запуск в `statistics_ai_analyses` и snapshot в `statistics_ai_snapshots`.
 
-Важно: reasoning отключён, бюджет ответа 16000 токенов. В контексте все приборы последнего отчёта (`latestDevices`), дневные агрегаты и отклонения истории за 30 дней. JSON требует основных частей диагностики. Основная модель совпадает со stand; для бесплатной модели без явно заданных fallback добавляется `openrouter/free`.
+Важно: бюджет ответа 8192 токенов (`max_completion_tokens`). Ответ ограничен основными отклонениями (до 3 предупреждений и рисков, до 1 ремонта). В контексте все приборы последнего отчёта (`latestDevices`), дневные агрегаты и отклонения истории за 30 дней. JSON требует основных частей диагностики. Модель по умолчанию совпадает с `tender_app`: `@cf/meta/llama-3.1-8b-instruct-fp8-fast`. Две попытки (JSON mode и обычный JSON) используют одну модель и общий `CLOUDFLARE_TIMEOUT_MS`.
 
 С 03.11.2026 запуск идёт через `statistics_ai_jobs`, миграция `0011_statistics_ai_jobs`.
 POST возвращает 202 сразу; `/ai-analysis/status` и realtime обновляют UI без overlay.

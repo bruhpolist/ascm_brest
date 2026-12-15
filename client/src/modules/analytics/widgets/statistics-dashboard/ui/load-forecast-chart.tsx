@@ -12,7 +12,7 @@ import {
 } from 'chart.js'
 import { useMemo, useState } from 'react'
 import { Line } from 'react-chartjs-2'
-import { loadForecastData, type AiStatisticsAnalysis } from '../model/statistics-data'
+import { type AiStatisticsAnalysis } from '../model/statistics-data'
 
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip, Legend)
 
@@ -90,7 +90,7 @@ export function LoadForecastChart({ periodSeries, series }: LoadForecastChartPro
   const selectedSeries = periodSeries?.[activePeriod]
   const preparedSeries = selectedSeries?.length
     ? selectedSeries
-    : activePeriod === 'day' && series?.length ? series : loadForecastData
+    : activePeriod === 'day' && series?.length ? series : []
   const chartData = useMemo<ChartData<'line'>>(() => ({
     datasets: [
       {
@@ -109,9 +109,9 @@ export function LoadForecastChart({ periodSeries, series }: LoadForecastChartPro
         borderColor: '#20c997',
         borderDash: [5, 6],
         borderWidth: 2,
-        data: preparedSeries.map((item) => item.forecast ?? 0),
+        data: preparedSeries.map((item) => item.forecast ?? null),
         fill: false,
-        label: 'Прогноз',
+        label: 'Оценочный прогноз',
         pointHoverRadius: 4,
         pointRadius: 0,
         tension: 0.42,
@@ -143,6 +143,8 @@ export function LoadForecastChart({ periodSeries, series }: LoadForecastChartPro
         </div>
       </header>
 
+      {!preparedSeries.length && <p>Анализ ещё не получен.</p>}
+      {preparedSeries.length > 0 && preparedSeries.every(point => point.forecast == null) && <p>Недостаточно истории для выбранного горизонта прогноза.</p>}
       <div className="statistics-load-forecast__canvas">
         <Line data={chartData} options={chartOptions} />
       </div>

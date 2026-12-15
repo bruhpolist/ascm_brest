@@ -1,5 +1,5 @@
 import { AlertCircle, CalendarDays, Clock3 } from 'lucide-react'
-import { repairRecommendations, type RepairRecommendation } from '../../model/statistics-data'
+import { type RepairRecommendation } from '../../model/statistics-data'
 
 const recommendationTone: Record<RepairRecommendation['priority'], string> = {
   Высокий: 'orange',
@@ -11,7 +11,7 @@ type RepairRecommendationsProps = {
   recommendations?: RepairRecommendation[]
 }
 
-export function RepairRecommendations({ recommendations = repairRecommendations }: RepairRecommendationsProps) {
+export function RepairRecommendations({ recommendations = [] }: RepairRecommendationsProps) {
   return (
     <section className="repair-recommendations motion-section">
       <header>
@@ -19,6 +19,7 @@ export function RepairRecommendations({ recommendations = repairRecommendations 
         <h2>Рекомендации по планированию</h2>
       </header>
 
+      {!recommendations.length && <p>Рекомендации по ремонтам пока не получены.</p>}
       <div className="repair-recommendations__grid">
         {recommendations.map((recommendation) => (
           <article className="repair-recommendation-card" key={recommendation.id}>

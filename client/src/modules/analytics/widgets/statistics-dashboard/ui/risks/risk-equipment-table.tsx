@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { riskEquipment, type RiskEquipment, type RiskLevel } from '../../model/statistics-data'
+import { type RiskEquipment, type RiskLevel } from '../../model/statistics-data'
 
 type RiskTabId = 'all' | 'critical' | 'high'
 
@@ -26,7 +26,7 @@ type RiskEquipmentTableProps = {
   equipment?: RiskEquipment[]
 }
 
-export function RiskEquipmentTable({ equipment = riskEquipment }: RiskEquipmentTableProps) {
+export function RiskEquipmentTable({ equipment = [] }: RiskEquipmentTableProps) {
   const [activeTab, setActiveTab] = useState<RiskTabId>('all')
   const visibleEquipment = useMemo(
     () => equipment.filter((item) => filterEquipment(activeTab, item)),
@@ -67,6 +67,7 @@ export function RiskEquipmentTable({ equipment = riskEquipment }: RiskEquipmentT
             </tr>
           </thead>
           <tbody>
+            {!visibleEquipment.length && <tr><td colSpan={7}>Нет оценок оборудования для выбранного фильтра.</td></tr>}
             {visibleEquipment.map((equipment) => (
               <tr key={equipment.id}>
                 <td>

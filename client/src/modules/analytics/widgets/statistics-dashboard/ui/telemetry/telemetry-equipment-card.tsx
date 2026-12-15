@@ -1,3 +1,4 @@
+import { DeviceAnalysis } from './device-analysis'
 import type { TelemetryEquipmentCard as TelemetryEquipmentCardType } from '../../model/statistics-data'
 
 type TelemetryEquipmentCardProps = {
@@ -25,6 +26,7 @@ export function TelemetryEquipmentCard({ equipment }: TelemetryEquipmentCardProp
           </div>
         ))}
       </div>
+      <DeviceAnalysis assessment={equipment.assessment} />
     </article>
   )
 }

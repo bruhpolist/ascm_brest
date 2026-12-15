@@ -1,5 +1,4 @@
 import { TrendingUp } from 'lucide-react'
-import { loadForecastInsight } from '../../model/statistics-data'
 
 type LoadForecastInsightProps = {
   insight?: {
@@ -8,7 +7,7 @@ type LoadForecastInsightProps = {
   }
 }
 
-export function LoadForecastInsight({ insight = loadForecastInsight }: LoadForecastInsightProps) {
+export function LoadForecastInsight({ insight = { title: 'Нет прогноза', description: 'Запустите ИИ-анализ отчётных данных.' } }: LoadForecastInsightProps) {
   return (
     <div className="load-forecast-insight">
       <span className="load-forecast-insight__icon">

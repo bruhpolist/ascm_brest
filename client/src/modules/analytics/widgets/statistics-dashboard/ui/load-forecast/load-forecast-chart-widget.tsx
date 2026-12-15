@@ -14,7 +14,6 @@ import {
 import { Line } from 'react-chartjs-2'
 import {
   loadForecastPeriods,
-  loadForecastSeries,
   type AiStatisticsAnalysis,
   type LoadForecastPeriod,
 } from '../../model/statistics-data'
@@ -92,10 +91,10 @@ export function LoadForecastChartWidget({ insight, periodSeries, series: aiSerie
   const series = selectedAiSeries?.length
     ? selectedAiSeries.map((item) => ({
       actual: item.actual,
-      forecast: item.forecast ?? 0,
+      forecast: item.forecast ?? null,
       label: item.time,
     }))
-    : loadForecastSeries[activePeriod]
+    : []
 
   const chartData = useMemo<ChartData<'line'>>(
     () => ({
@@ -113,7 +112,7 @@ export function LoadForecastChartWidget({ insight, periodSeries, series: aiSerie
           tension: 0.42,
         },
         {
-          label: 'Прогноз (МВт)',
+          label: 'Оценочный прогноз (МВт)',
           data: series.map((item) => item.forecast),
           borderColor: '#22c55e',
           backgroundColor: 'rgba(34, 197, 94, 0.08)',
@@ -151,6 +150,8 @@ export function LoadForecastChartWidget({ insight, periodSeries, series: aiSerie
         </div>
       </header>
 
+      {!series.length && <p>Прогноз ещё не получен. Запустите анализ отчётных данных.</p>}
+      {series.length > 0 && series.every(point => point.forecast == null) && <p>Для выбранного горизонта недостаточно данных для прогноза.</p>}
       <div className="load-forecast-graph__canvas">
         <Line data={chartData} options={chartOptions} />
       </div>

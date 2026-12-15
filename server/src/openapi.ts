@@ -1,6 +1,7 @@
 import type { Express } from 'express'
 
 const json = (schema: unknown) => ({
+  description: 'JSON-данные',
   content: {
     'application/json': {
       schema,
@@ -9,6 +10,7 @@ const json = (schema: unknown) => ({
 })
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
+const parameter = (name: string) => ({ $ref: `#/components/parameters/${name}` })
 
 const ok = (description = 'Успешный ответ') => ({ description })
 
@@ -18,9 +20,13 @@ export const openApiDocument = {
     title: 'ASCM Brest API',
     version: '0.1.0',
     description:
-      'API автоматизированной системы контроля и мониторинга электросетевой инфраструктуры Бреста. Авторизация выполняется через httpOnly cookie.',
+      'API ASCM Brest / ExtBel Scada: аварии и история обработки, оборудование, заявки, ремонты, личный кабинет, отчётность и ExtBel Analytics с фоновыми ИИ-задачами. Авторизация выполняется через httpOnly cookie. Запросы по умолчанию отправляются в текущее окружение приложения.',
   },
   servers: [
+    {
+      url: '/',
+      description: 'Текущее окружение приложения',
+    },
     {
       url: 'http://localhost:4000',
       description: 'Локальный API-сервер',
@@ -55,6 +61,7 @@ export const openApiDocument = {
       get: {
         tags: ['Health'],
         summary: 'Проверить подключение к PostgreSQL',
+        description: 'Readiness-проверка приложения. В Railway используется после запуска сервера, применения миграций и подготовки административного доступа.',
         responses: { 200: json(ref('DatabaseHealthStatus')) },
       },
     },
@@ -251,7 +258,7 @@ export const openApiDocument = {
         tags: ['Users'],
         summary: 'Обновить пользователя',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         requestBody: json(ref('UserWriteRequest')),
         responses: { 200: json(ref('IdResponse')), 400: json(ref('ErrorResponse')), 404: json(ref('ErrorResponse')) },
       },
@@ -259,7 +266,7 @@ export const openApiDocument = {
         tags: ['Users'],
         summary: 'Удалить пользователя',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: { 204: ok('Пользователь удален'), 400: json(ref('ErrorResponse')), 404: json(ref('ErrorResponse')) },
       },
     },
@@ -268,7 +275,7 @@ export const openApiDocument = {
         tags: ['Users'],
         summary: 'Разблокировать пользователя',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: { 200: json(ref('IdResponse')), 404: json(ref('ErrorResponse')) },
       },
     },
@@ -292,7 +299,7 @@ export const openApiDocument = {
         tags: ['Roles'],
         summary: 'Обновить роль',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         requestBody: json(ref('RoleWriteRequest')),
         responses: { 200: json(ref('Role')), 404: json(ref('ErrorResponse')) },
       },
@@ -302,7 +309,7 @@ export const openApiDocument = {
         description:
           'Связанные пользователи автоматически переводятся на системную роль "Не определено". Системные роли "Администратор" и "Не определено" удалить нельзя.',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: {
           204: ok('Роль удалена'),
           400: json(ref('ErrorResponse')),
@@ -345,7 +352,7 @@ export const openApiDocument = {
         tags: ['Security'],
         summary: 'Завершить конкретную сессию',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: { 204: ok('Сессия завершена') },
       },
     },
@@ -369,7 +376,7 @@ export const openApiDocument = {
         tags: ['Repairs'],
         summary: 'Обновить ремонт',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         requestBody: json(ref('RepairWriteRequest')),
         responses: { 200: json(ref('Repair')), 400: json(ref('ErrorResponse')), 404: json(ref('ErrorResponse')) },
       },
@@ -377,7 +384,7 @@ export const openApiDocument = {
         tags: ['Repairs'],
         summary: 'Удалить ремонт',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: { 204: ok('Ремонт удален'), 404: json(ref('ErrorResponse')) },
       },
     },
@@ -386,14 +393,14 @@ export const openApiDocument = {
         tags: ['Repairs'],
         summary: 'Получить комментарии ремонта',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: { 200: json({ type: 'array', items: ref('RepairComment') }), 404: json(ref('ErrorResponse')) },
       },
       post: {
         tags: ['Repairs'],
         summary: 'Добавить комментарий к ремонту',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         requestBody: json(ref('RepairCommentCreateRequest')),
         responses: { 201: json(ref('RepairComment')), 400: json(ref('ErrorResponse')), 404: json(ref('ErrorResponse')) },
       },
@@ -411,7 +418,7 @@ export const openApiDocument = {
         tags: ['Warnings'],
         summary: 'Изменить активность предупреждения',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         requestBody: json(ref('WarningUpdateRequest')),
         responses: { 200: json(ref('Warning')), 400: json(ref('ErrorResponse')), 404: json(ref('ErrorResponse')) },
       },
@@ -421,7 +428,7 @@ export const openApiDocument = {
         tags: ['Alarms'],
         summary: 'Список аварий с пагинацией и сводкой',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('PageQueryParameter'), ref('LimitQueryParameter'), ref('AlarmStatusQueryParameter'), ref('AlarmPriorityQueryParameter')],
+        parameters: [parameter('PageQueryParameter'), parameter('LimitQueryParameter'), parameter('AlarmStatusQueryParameter'), parameter('AlarmPriorityQueryParameter')],
         responses: { 200: json(ref('AlarmListResponse')) },
       },
       post: {
@@ -435,7 +442,7 @@ export const openApiDocument = {
     '/api/alarms/{id}/case': {
       get: {
         tags:['Alarms'],summary:'Состояние, работы и история обработки аварийного сообщения',
-        security:[{cookieAuth:[]}],parameters:[ref('IdPathParameter')],
+        security:[{cookieAuth:[]}],parameters:[parameter('IdPathParameter')],
         responses:{200:json(ref('AlarmCaseResponse')),400:json(ref('ErrorResponse')),401:json(ref('ErrorResponse')),403:json(ref('ErrorResponse')),404:json(ref('ErrorResponse'))},
       },
     },
@@ -443,7 +450,7 @@ export const openApiDocument = {
       post: {
         tags:['Alarms'],summary:'Выполнить действие в контексте аварии',
         description:'Одна транзакция с блокировкой аварии. Требуется approve или close; завершение требует close. Осмотр и ремонт выбирает пользователь. Оценка состояния ручная. Работы не закрывают аварию автоматически.',
-        security:[{cookieAuth:[]}],parameters:[ref('IdPathParameter')],requestBody:json(ref('AlarmResponseAction')),
+        security:[{cookieAuth:[]}],parameters:[parameter('IdPathParameter')],requestBody:json(ref('AlarmResponseAction')),
         responses:{200:json(ref('AlarmCaseResponse')),400:json(ref('ErrorResponse')),401:json(ref('ErrorResponse')),403:json(ref('ErrorResponse')),404:json(ref('ErrorResponse')),409:json(ref('ErrorResponse'))},
       },
     },
@@ -452,7 +459,7 @@ export const openApiDocument = {
         tags: ['Alarms'],
         summary: 'Принять аварию в работу',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         responses: { 200: json(ref('IdResponse')), 404: json(ref('ErrorResponse')) },
       },
     },
@@ -461,7 +468,7 @@ export const openApiDocument = {
         tags: ['Alarms'],
         summary: 'Изменить приоритет аварии',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         requestBody: json(ref('AlarmPriorityUpdateRequest')),
         responses: { 200: json(ref('AlarmPriorityUpdateResponse')), 400: json(ref('ErrorResponse')), 404: json(ref('ErrorResponse')) },
       },
@@ -471,7 +478,7 @@ export const openApiDocument = {
         tags: ['Alarms'],
         summary: 'Закрыть аварию',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('IdPathParameter')],
+        parameters: [parameter('IdPathParameter')],
         description:'Совместимый маршрут завершения с обязательным результатом, основанием и предварительной оценкой состояния; пустой POST больше не закрывает аварию.',
         requestBody:json(ref('AlarmCloseRequest')),
         responses: { 200: json(ref('AlarmCaseResponse')),400:json(ref('ErrorResponse')),403:json(ref('ErrorResponse')),404: json(ref('ErrorResponse')),409:json(ref('ErrorResponse')) },
@@ -482,7 +489,7 @@ export const openApiDocument = {
         tags: ['Alarms'],
         summary: 'Лента системных событий по авариям',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('PageQueryParameter'), ref('LimitQueryParameter')],
+        parameters: [parameter('PageQueryParameter'), parameter('LimitQueryParameter')],
         responses: { 200: json(ref('SystemEventsResponse')) },
       },
     },
@@ -703,7 +710,7 @@ export const openApiDocument = {
         tags: ['Logs'],
         summary: 'Получить журнал авторизации или аудит действий',
         security: [{ cookieAuth: [] }],
-        parameters: [ref('PageQueryParameter'), ref('LimitQueryParameter'), ref('LogsScopeQueryParameter')],
+        parameters: [parameter('PageQueryParameter'), parameter('LimitQueryParameter'), parameter('LogsScopeQueryParameter')],
         responses: { 200: json(ref('LogsResponse')) },
       },
     },
@@ -1244,7 +1251,8 @@ export function registerOpenApi(app: Express) {
         url: '/api/docs/openapi.json',
         dom_id: '#swagger-ui',
         deepLinking: true,
-        persistAuthorization: true
+        persistAuthorization: true,
+        withCredentials: true
       })
     </script>
   </body>

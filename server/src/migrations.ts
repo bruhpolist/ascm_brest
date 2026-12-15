@@ -1,5 +1,6 @@
 import { db } from './db.js'
-import { schemaSql, seedSql } from './schema.js'
+import { schemaSql, seedSql, rolesSeedSql } from './schema.js'
+import { config } from './config.js'
 import { statisticsAiJobsSql } from './modules/analytics/ai-jobs.js'
 import { alarmCaseSql } from './modules/alarms/case-schema.js'
 
@@ -18,7 +19,7 @@ const migrations: Migration[] = [
   {
     description: 'Initial seed data',
     id: '0002_initial_seed',
-    sql: seedSql,
+    sql: config.seedDemoData ? seedSql : rolesSeedSql,
   },
   {
     id: '0011_statistics_ai_jobs',

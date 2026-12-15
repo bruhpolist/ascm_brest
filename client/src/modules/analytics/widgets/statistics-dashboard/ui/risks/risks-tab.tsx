@@ -1,4 +1,5 @@
-import { riskMetrics, type AiStatisticsAnalysis, type RiskMetric } from '../../model/statistics-data'
+import { getPreparedRiskMetrics } from '../../model/report-analytics'
+import { type AiStatisticsAnalysis } from '../../model/statistics-data'
 import { IncidentHistory } from './incident-history'
 import { RiskEquipmentTable } from './risk-equipment-table'
 import { RiskMetricCard } from './risk-metric-card'
@@ -9,20 +10,8 @@ type RisksTabProps = {
   analysis?: AiStatisticsAnalysis | null
 }
 
-function getRiskMetrics(analysis?: AiStatisticsAnalysis | null): RiskMetric[] {
-  if (!analysis?.risks?.metrics?.length) return riskMetrics
-  const metricById = new Map(analysis.risks.metrics.map((metric) => [metric.id, metric]))
-
-  return riskMetrics.map((metric) => ({
-    ...metric,
-    ...(metricById.get(metric.id) ?? {}),
-    icon: metric.icon,
-    tone: metricById.get(metric.id)?.tone ?? metric.tone,
-  }))
-}
-
 export function RisksTab({ analysis }: RisksTabProps) {
-  const preparedRiskMetrics = getRiskMetrics(analysis)
+  const preparedRiskMetrics = getPreparedRiskMetrics(analysis)
 
   return (
     <section className="risks-tab motion-section" aria-label="Риски и аварии">

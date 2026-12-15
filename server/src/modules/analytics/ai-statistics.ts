@@ -1,5 +1,10 @@
-import { config } from '../../config.js'
+import { Agent } from 'undici'
+import { config, isCloudflareAiConfigured } from '../../config.js'
 import { db } from '../../db.js'
+import { buildReportTelemetry, normalizeDeviceAssessments, reportTrend } from './equipment-analysis.js'
+
+// AbortSignal enforces the full analysis deadline; remove Undici's shorter transport defaults.
+const cloudflareDispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 })
 
 type AnalysisTrigger = 'manual' | 'scheduled'
 
@@ -55,7 +60,7 @@ type DailyReportRow = {
 
 type AnalysisInput = Awaited<ReturnType<typeof getAnalysisInput>>
 
-type OpenRouterAttempt = {
+type CloudflareAttempt = {
   compact: boolean
   model: string
   name: string
@@ -210,12 +215,12 @@ function normalizeRisks(value: unknown) {
         const risk = item as Record<string, unknown>
         return {
           factors: normalizeArray(risk.factors).map((factor) => normalizeText(factor, '', 120)).filter(Boolean),
-          failureProbability: normalizeText(risk.failureProbability, `${Math.min(35, 8 + index * 4)}%`, 20),
-          id: normalizeText(risk.id, `ai-risk-equipment-${index}`, 120),
+          failureProbability: 'Не рассчитана',
+          id: normalizeText(risk.id, `ai-risk-${normalizeText(risk.location, '', 50)}-${normalizeText(risk.name, String(index), 50)}`, 120),
           level: normalizeRiskLevel(risk.level),
           location: normalizeTractionSubstation(risk.location) || normalizeText(risk.location, 'Локация не определена', 220),
           name: normalizeText(risk.name, `Оборудование ${index + 1}`, 220),
-          plannedRepair: normalizeText(risk.plannedRepair, 'По рекомендации ИИ', 220),
+          plannedRepair: normalizeText(risk.plannedRepair, 'Не запланирован', 220),
           riskIndex: typeof risk.riskIndex === 'number' ? risk.riskIndex : Number(risk.riskIndex ?? 50),
           type: normalizeText(risk.type, 'Оборудование', 120),
         }
@@ -227,7 +232,7 @@ function normalizeRisks(value: unknown) {
 
       return {
         factors: metricTexts.slice(index, index + 2).length ? metricTexts.slice(index, index + 2) : ['Фактор определен ИИ-анализом'],
-        failureProbability: `${Math.min(35, 8 + index * 4)}%`,
+        failureProbability: 'Не рассчитана',
         id: `ai-risk-equipment-${index}`,
         level: index < 2 ? 'high' : 'medium',
         location,
@@ -280,9 +285,9 @@ function normalizeRepairs(value: unknown) {
 
         return {
           date: normalizeText(repair.date, 'Дата не определена', 40),
-          effect: 'Снижение риска после выполнения работ',
+          effect: 'Предложение ИИ. Состав работ, дату и ожидаемый эффект необходимо согласовать.',
           equipment: normalizeText(repair.equipment, `Оборудование ${index + 1}`, 160),
-          id: `ai-repair-recommendation-${index}`,
+          id: `ai-repair-${normalizeText(repair.substation, '', 50)}-${index}`,
           priority: normalizePriority(repair.priority),
           reason: normalizeText(repair.reason, 'Рекомендация ИИ-анализа', 500),
           time: normalizeText(repair.time, 'Время не определено', 80),
@@ -290,7 +295,7 @@ function normalizeRepairs(value: unknown) {
       })
       : recommendations.map((item, index) => ({
         date: 'По плану',
-        effect: 'Снижение операционного риска',
+        effect: 'Предложение требует согласования.',
         equipment: normalizeText(item, `Рекомендация ${index + 1}`, 160),
         id: `ai-repair-recommendation-${index}`,
         priority: 'Средний',
@@ -303,57 +308,37 @@ function normalizeRepairs(value: unknown) {
 function normalizeLoadForecast(value: unknown, input: AnalysisInput) {
   const forecast = value && typeof value === 'object' ? value as Record<string, unknown> : {}
   const baseline = buildBaselineLoadForecast(input)
-  const rawPeriodSeries = forecast.periodSeries && typeof forecast.periodSeries === 'object'
-    ? forecast.periodSeries as Record<string, unknown>
-    : {}
-  const periodSeries = {
-    hour: normalizeForecastSeries(rawPeriodSeries.hour, baseline.periodSeries.hour),
-    day: normalizeForecastSeries(rawPeriodSeries.day ?? forecast.series, baseline.periodSeries.day),
-    week: normalizeForecastSeries(rawPeriodSeries.week, baseline.periodSeries.week),
-    month: normalizeForecastSeries(rawPeriodSeries.month, baseline.periodSeries.month),
-  }
-  const rawSubstations = normalizeArray(forecast.substations)
-    .map((item) => item && typeof item === 'object' ? item as Record<string, unknown> : null)
-    .filter(Boolean)
-  const substations = baseline.substations.map((station) => {
-    const candidate = rawSubstations.find((item) => normalizeText(item?.name, '', 80) === station.name)
-    if (!candidate) return station
-
-    const candidateHour = Number(candidate.forecastHour)
-    const candidateDay = Number(candidate.forecastDay)
-    const baselineHour = Number(station.forecastHour)
-    const baselineDay = Number(station.forecastDay)
-    const risk = normalizeText(candidate.risk, station.risk, 30)
-
-    return {
-      ...station,
-      factors: normalizeArray(candidate.factors).map((factor) => normalizeText(factor, '', 120)).filter(Boolean).slice(0, 4).length
-        ? normalizeArray(candidate.factors).map((factor) => normalizeText(factor, '', 120)).filter(Boolean).slice(0, 4)
-        : station.factors,
-      forecastDay: String(Number.isFinite(candidateDay) && candidateDay >= baselineDay * 0.5 && candidateDay <= baselineDay * 1.5 ? roundLoad(candidateDay) : baselineDay),
-      forecastHour: String(Number.isFinite(candidateHour) && candidateHour >= baselineHour * 0.5 && candidateHour <= baselineHour * 1.5 ? roundLoad(candidateHour) : baselineHour),
-      risk: ['Низкий', 'Средний', 'Высокий', 'Критический'].includes(risk) ? risk : station.risk,
+  const rawStations = normalizeArray(forecast.substations) as Array<Record<string, unknown>>
+  const numeric = (value: unknown) => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null
+  const substations = baseline.substations.map(station => {
+    const item = rawStations.find(item => normalizeTractionSubstation(item.name) === station.name)
+    const stationDevices = input.reports[0]?.rows.filter(device => device.substationCode === station.name) ?? []
+    const trend = (days: number) => {
+      const values = stationDevices.map(device => reportTrend(input.reports, device.inventoryNumber, 'power', days))
+      return values.length && values.every(value => value != null) ? roundLoad(values.reduce<number>((total, value) => total + (value ?? 0), 0)) : null
+    }
+    const forecastHour = numeric(item?.forecastHour) ?? trend(1 / 24)
+    const forecastDay = numeric(item?.forecastDay) ?? trend(1)
+    return { ...station,
+      forecastHour, forecastDay,
+      forecastSource: item?.forecastSource === 'report-trend' || numeric(item?.forecastHour) == null || numeric(item?.forecastDay) == null ? 'report-trend' : 'ai',
+      forecastWeek: numeric(item?.forecastWeek), forecastMonth: numeric(item?.forecastMonth),
+      risk: item ? normalizeText(item.risk, 'Нет оценки', 40) : 'Нет оценки',
+      factors: normalizeArray(item?.factors).map(item => normalizeText(item, '', 160)).filter(Boolean),
     }
   })
-
+  const keys = { hour: 'forecastHour', day: 'forecastDay', week: 'forecastWeek', month: 'forecastMonth' } as const
+  const periodSeries = Object.fromEntries(Object.entries(baseline.periodSeries).map(([period, points]) => {
+    const values = substations.map(station => station[keys[period as ForecastPeriod]])
+    const total = values.length && values.every(value => value != null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null
+    // Display an explicitly labelled interpolation of AI horizon estimates, not fabricated measurements.
+    return [period, points.map((point, index) => ({ ...point, forecast: total == null ? null
+      : roundLoad(baseline.currentLoadMw + (total - baseline.currentLoadMw) * index / Math.max(1, points.length - 1)) }))]
+  })) as Record<ForecastPeriod, Array<{ actual: number | null; forecast: number | null; time: string }>>
   return {
-    ...forecast,
-    insight: forecast.insight && typeof forecast.insight === 'object'
-      ? forecast.insight
-      : {
-        description: [
-          normalizeText(forecast.overloadRisk, '', 220),
-          normalizeText(forecast.peakCurrentForecast, '', 220),
-          normalizeText(forecast.temperatureForecast, '', 220),
-        ].filter(Boolean).join('. ') || 'ИИ-анализ сформировал прогноз по последним отчетам.',
-        title: `Прогноз нагрузки: ${normalizeText(forecast.trend, 'trend', 80)}`,
-      },
-    periodSeries,
-    series: periodSeries.day,
-    source: rawSubstations.length || normalizeArray(forecast.series).length || Object.keys(rawPeriodSeries).length
-      ? 'ai-with-server-baseline'
-      : 'server-baseline',
-    substations,
+    periodSeries, series: periodSeries.day, substations,
+    source: substations.some(station => station.forecastDay != null) ? substations.some(station => station.forecastSource === 'report-trend') ? 'report-trend-with-ai-assessment' : 'ai-station-projections' : 'unavailable',
+    insight: { title: 'Оценочный прогноз нагрузки', description: 'Прогноз строится по оценкам ИИ; при отсутствии чисел используется линейный тренд минимум трёх отчётов. Линия между оценками интерполирована. Горизонты отсчитываются от даты отчёта. Погода и оперативная телеметрия не учитываются.' },
   }
 }
 
@@ -366,10 +351,12 @@ function normalizeSummary(value: unknown, warnings: AnalysisResult['warnings'], 
   const totalFeeders = summaryRows.length
   const activeFeeders = summaryRows.filter((row) => !/offline|disabled|fault|alarm/i.test(row.deviceStatus)).length
   const currentTemperatureC = average(latestRows.map((row) => row.temperature))
-  const criticalWarnings = warnings?.upsert?.filter((warning) => warning.severity === 'critical').length ?? 0
-  const warningWarnings = warnings?.upsert?.filter((warning) => warning.severity === 'warning').length ?? 0
-  const riskIndex = Math.min(100, 45 + criticalWarnings * 18 + warningWarnings * 8)
-  const overallRisk = criticalWarnings > 0 ? 'critical' : warningWarnings > 1 ? 'high' : normalizeRiskLevel(summary.overallRisk)
+  const levels = ['low', 'medium', 'high', 'critical']
+  const assessedRisk = risks.equipment.reduce((level, item) => levels.indexOf(item.level) > levels.indexOf(level) ? item.level : level, 'low')
+  const criticalWarnings = warnings?.upsert?.some(item => item.severity === 'critical')
+  const overallRisk = criticalWarnings ? 'critical' : assessedRisk
+  const indices = risks.equipment.map(item => item.riskIndex).filter(Number.isFinite)
+  const riskIndex = Math.max(overallRisk === 'critical' ? 80 : overallRisk === 'high' ? 60 : overallRisk === 'medium' ? 30 : 0, ...indices)
 
   return {
     activeFeeders,
@@ -378,27 +365,36 @@ function normalizeSummary(value: unknown, warnings: AnalysisResult['warnings'], 
     headline: normalizeText(summary.headline, risks.recommendations[0] ?? 'ИИ-анализ выявил отклонения и рекомендации', 220),
     loadTrendPercent: baseline.trendPercent,
     overallRisk,
-    riskIndex: typeof summary.riskIndex === 'number' ? summary.riskIndex : riskIndex,
+    riskIndex: Math.min(100, riskIndex),
     totalFeeders,
   }
 }
 
-function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisResult {
+export function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisResult {
   if (!raw || typeof raw !== 'object') {
     throw new Error('ИИ вернул пустой или некорректный JSON')
   }
 
   const analysis = raw as AnalysisResult
   const warnings = normalizeWarnings(analysis.warnings)
-  const risks = normalizeRisks(analysis.risks)
+  const devices = input.reports[0]?.rows ?? []
+  const telemetry = buildReportTelemetry(input.reports, analysis.telemetry?.deviceAnalyses)
+  const authoritativeRisks = telemetry.deviceAnalyses.filter(item => item.source === 'ai' && item.level !== 'low').map(item => {
+    const device = devices.find(device => device.inventoryNumber === item.inventoryNumber)!
+    return { ...item, id: device.inventoryNumber, name: device.deviceName, location: device.substationCode,
+      type: device.deviceType, plannedRepair: 'Требует согласования', riskIndex: item.riskIndex ?? 0 }
+  })
+  const risks = normalizeRisks({ ...(analysis.risks ?? {}), equipment: telemetry.deviceAnalyses.some(item => item.source === 'ai') ? authoritativeRisks : analysis.risks?.equipment })
   const riskEquipment = risks.equipment as Array<Record<string, unknown>>
+  const assessedEquipment = telemetry.deviceAnalyses.filter(item => item.source === 'ai')
+  const distributionEquipment = assessedEquipment.length ? assessedEquipment : riskEquipment
   const levelCounts = {
-    critical: riskEquipment.filter((item) => item.level === 'critical').length,
-    high: riskEquipment.filter((item) => item.level === 'high').length,
-    low: riskEquipment.filter((item) => item.level === 'low').length,
-    medium: riskEquipment.filter((item) => item.level === 'medium').length,
+    critical: distributionEquipment.filter((item) => item.level === 'critical').length,
+    high: distributionEquipment.filter((item) => item.level === 'high').length,
+    low: distributionEquipment.filter((item) => item.level === 'low').length,
+    medium: distributionEquipment.filter((item) => item.level === 'medium').length,
   }
-  if (!risks.distribution.length) {
+  {
     risks.distribution = [
       { color: '#ef4444', label: 'Критический', value: levelCounts.critical },
       { color: '#f97316', label: 'Высокий', value: levelCounts.high },
@@ -406,12 +402,14 @@ function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisResult {
       { color: '#22c55e', label: 'Низкий', value: levelCounts.low },
     ].filter((item) => item.value > 0)
   }
-  if (!risks.factors.length) {
+  {
     const factorGroups = [
       { label: 'Температура', pattern: /темп/i },
       { label: 'Перегрузка', pattern: /перегруз|нагруз/i },
       { label: 'Ток', pattern: /ток|\bа\b/i },
       { label: 'Мощность', pattern: /мощн|\bмвт\b/i },
+      { label: 'Аварийное состояние', pattern: /авар|alarm|fault/i },
+      { label: 'Недоступность', pattern: /отключ|недоступ|offline/i },
       { label: 'Износ', pattern: /износ|возраст|изоляц/i },
     ]
     risks.factors = factorGroups.map((group) => {
@@ -422,28 +420,18 @@ function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisResult {
       return { label: group.label, value }
     }).filter((item) => item.value > 0)
 
-    if (!risks.factors.length) {
-      const latestRows = input.reports[0]?.rows ?? []
-      const maxTemperature = max(latestRows.map((row) => row.temperature)) ?? 0
-      const maxCurrent = max(latestRows.map((row) => row.current)) ?? 0
-      const averageVoltage = average(latestRows.map((row) => row.voltage)) ?? 220
-      const unavailableShare = latestRows.length
-        ? latestRows.filter((row) => /offline|disabled|fault|alarm/i.test(row.deviceStatus)).length / latestRows.length
-        : 0
-      risks.factors = [
-        { label: 'Температура', value: Math.round(clamp((maxTemperature / 80) * 100, 0, 100)) },
-        { label: 'Ток', value: Math.round(clamp((maxCurrent / 300) * 100, 0, 100)) },
-        { label: 'Напряжение', value: Math.round(clamp((Math.abs(averageVoltage - 220) / 22) * 100, 0, 100)) },
-        { label: 'Недоступность', value: Math.round(clamp(unavailableShare * 100, 0, 100)) },
-      ]
-    }
   }
+
   risks.metrics = risks.metrics.map((metric) => {
     if (metric.id === 'critical-equipment') {
       return { ...metric, hint: 'По списку оборудования ИИ', value: String(levelCounts.critical) }
     }
     return metric
   })
+  risks.metrics.push(
+    { id: 'max-failure', hint: 'Нет статистической модели отказов', tone: 'orange', value: 'Не рассчитана' },
+    { id: 'incidents-30', hint: 'Журнал инцидентов не подключён', tone: 'orange', value: 'Нет данных' },
+  )
   const summary = normalizeSummary(analysis.summary, warnings, risks, input)
   risks.metrics = risks.metrics.map((metric) => metric.id === 'overall-risk'
     ? {
@@ -457,14 +445,19 @@ function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisResult {
     : metric)
 
   return {
-    dataQuality: Array.isArray(analysis.dataQuality) ? analysis.dataQuality : [],
+    dataQuality: [
+      { level: 'info', message: `Отчёт за ${input.periodEnd}; приборов ${devices.length}, оценено ИИ ${telemetry.deviceAnalyses.filter(item => item.source === 'ai').length}.` },
+      ...(input.periodEnd < formatMinskDate() ? [{ level: 'warning', message: `Данные устарели: последний отчёт ${input.periodEnd}. Это не текущее состояние оборудования.` }] : []),
+      ...(input.reports[0]?.completionStatus !== 'ready' ? [{ level: 'warning', message: 'Последний отчёт не завершён.' }] : []),
+      { level: 'info', message: 'Прогнозы ИИ являются оценочными. Погода, паспортные номиналы и журнал инцидентов не подключены; вероятность отказа не рассчитывается.' },
+    ],
     loadForecast: normalizeLoadForecast(analysis.loadForecast, input),
     repairs: normalizeRepairs(analysis.repairs),
     risks,
     schemaVersion: normalizeText(analysis.schemaVersion, 'ai-statistics-analysis.v1', 80),
     status: normalizeText(analysis.status, 'ok', 40),
     summary,
-    telemetry: analysis.telemetry && typeof analysis.telemetry === 'object' ? analysis.telemetry : {},
+    telemetry,
     warnings,
   }
 }
@@ -556,30 +549,14 @@ function extractJson(content: string) {
   }
 
   if (trimmed.includes('{')) {
-    throw new Error('OpenRouter вернул обрыв JSON без закрывающей скобки')
+    throw new Error('Cloudflare вернул обрыв JSON без закрывающей скобки')
   }
 
   if (/^(the user wants|we need|i need|first,? let|let'?s|нам нужно|пользователь хочет)/i.test(trimmed)) {
-    throw new Error('OpenRouter вернул reasoning-only ответ вместо JSON')
+    throw new Error('Cloudflare вернул reasoning-only ответ вместо JSON')
   }
 
-  throw new Error('OpenRouter не вернул JSON')
-}
-
-function compactBaselineForAi(input: AnalysisInput, tiny = false) {
-  const baseline = buildBaselineLoadForecast(input)
-  const daySeries = baseline.periodSeries.day
-  const hourSeries = baseline.periodSeries.hour
-
-  return {
-    currentLoadMw: baseline.currentLoadMw,
-    periodSeriesShape: {
-      day: daySeries.map((point) => ({ actual: point.actual, time: point.time })),
-      hour: tiny ? hourSeries.slice(0, 4).map((point) => ({ actual: point.actual, time: point.time })) : hourSeries.map((point) => ({ actual: point.actual, time: point.time })),
-    },
-    substations: baseline.substations,
-    trendPercent: baseline.trendPercent,
-  }
+  throw new Error('Cloudflare не вернул JSON')
 }
 
 function getMessageContent(content: unknown) {
@@ -717,29 +694,7 @@ function buildBaselineLoadForecast(input: AnalysisInput) {
   }
 }
 
-function normalizeForecastSeries(value: unknown, baseline: ForecastPoint[]) {
-  const provided = normalizeArray(value)
-    .map((item) => item && typeof item === 'object' ? item as Record<string, unknown> : null)
-    .filter(Boolean)
-
-  if (provided.length < 4) return baseline
-
-  return baseline.map((point, index) => {
-    const candidate = provided[index]
-    const forecast = typeof candidate?.forecast === 'number' ? candidate.forecast : Number(candidate?.forecast)
-    const isPlausible = Number.isFinite(forecast)
-      && forecast >= Math.max(0, point.forecast * 0.5)
-      && forecast <= Math.max(1, point.forecast * 1.5)
-
-    return {
-      actual: point.actual,
-      forecast: isPlausible ? roundLoad(forecast) : point.forecast,
-      time: point.time,
-    }
-  })
-}
-
-function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, tiny = false) {
+export function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, tiny = false) {
   const sourceReports = tiny ? input.reports.slice(0, 10) : input.reports
   const reports = sourceReports.map((report) => {
     const rows = report.rows
@@ -780,14 +735,39 @@ function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, tiny = fa
 
   return {
     generatedAt: input.generatedAt,
-    latestDevices: input.reports[0]?.rows ?? [],
+    latestDevices: (input.reports[0]?.rows ?? []).map((row) => ({
+      inventoryNumber: row.inventoryNumber,
+      deviceName: row.deviceName,
+      deviceType: row.deviceType,
+      deviceStatus: row.deviceStatus,
+      substationCode: row.substationCode,
+      current: row.current,
+      voltage: row.voltage,
+      temperature: row.temperature,
+      power: row.power,
+      // Standard metrics are already present above. Preserve every custom metric.
+      metrics: Object.fromEntries(Object.entries(row.metrics).filter(([key, value]) => {
+        const standard = { 'device-current': row.current, 'device-voltage': row.voltage,
+          'device-temperature': row.temperature, 'device-power': row.power }
+        return !(key in standard) || standard[key as keyof typeof standard] !== value
+      })),
+    })),
+    deviceHistory: sourceReports.map(report => ({ reportDate: report.reportDate, completionStatus: report.completionStatus,
+      devices: report.rows.map(row => ({ inventoryNumber: row.inventoryNumber, deviceStatus: row.deviceStatus,
+        current: row.current, voltage: row.voltage, temperature: row.temperature, power: row.power, metrics: row.metrics })),
+    })),
     periodEnd: input.periodEnd,
     periodStart: input.periodStart,
     repairs: input.repairs.slice(0, tiny ? 8 : 20),
     reports,
     thresholds: tiny ? [] : input.thresholds,
-    warnings: input.warnings.slice(0, tiny ? 12 : 30),
-    requiredForecastBaseline: compactBaselineForAi(input, tiny),
+    existingWarningRefs: input.warnings.filter((warning) => warning.active !== false).slice(0, tiny ? 12 : 30).map((warning) => ({
+      externalKey: warning.externalKey,
+      equipment: warning.equipment,
+      location: warning.location,
+      severity: warning.severity,
+    })),
+
   }
 }
 
@@ -916,148 +896,146 @@ function normalizeReportMetrics(metrics: unknown): Record<string, number | strin
   )
 }
 
-async function requestOpenRouterAttempt(input: AnalysisInput, attempt: OpenRouterAttempt, timeoutMs: number) {
-  const payload = attempt.compact ? compactAnalysisInput(input, 32, false) : input
-
-  const body: Record<string, unknown> = {
-    include_reasoning: false,
-    max_tokens: 16000,
-    messages: [
-      {
-        content: [
-          'Ты аналитический модуль ASCM Brest для электросетевой статистики.',
-          'КРИТИЧНО: верни только валидный минифицированный JSON. Первый символ ответа обязан быть {, последний символ обязан быть }.',
-          'Не пиши рассуждения, пояснения, Markdown, ```json, списки, комментарии или текст до/после JSON.',
-          'Все имена свойств JSON обязаны быть в двойных кавычках. Все строки обязаны быть в двойных кавычках.',
-          'Не используй одинарные кавычки, trailing comma, undefined, NaN, Infinity.',
-          'Анализируй ежедневные отчеты, пороги, текущие предупреждения и ремонты.',
-          'Домен системы: только тяговые подстанции ТП №1-ТП №8 и их устройства из daily report.',
-          'Не используй НС, РЧВ, КНС, насосы, расход воды, давление на выходе, датчики давления или другие водоканальные объекты.',
-          'Если видишь устаревшие предупреждения по НС/РЧВ/КНС/насосам, добавь их externalKey в warnings.resolve и не добавляй в warnings.upsert.',
-          'Не выдумывай фактические измерения: используй только переданные значения.',
-          'latestDevices содержит все приборы последнего отчёта, включая произвольные metrics. Проверь каждый прибор и его состояние, а не только topRows.',
-          'Если последний отчёт устарел или незавершён, явно укажи дату и ограничения. Не называй отчётные данные текущими физическими измерениями.',
-          'Фактические currentLoadMw, activeFeeders, totalFeeders, currentTemperatureC бери из последнего отчёта; не подменяй их прогнозом.',
-          'Для warnings.upsert указывай externalKey, severity critical|warning|info, title, time, description, equipment, location, actions, active.',
-          'Для repairs.proposedRepairs используй substation, equipment, repairType, date DD.MM.YYYY, time HH:mm-HH:mm, priority Критический|Высокий|Средний|Низкий, reason, impact, status planned.',
-          'Верни loadForecast.periodSeries для всех доступных периодов. Учитывай все переданные устройства, отклонения и качество исходных данных.',
-          'Для каждой точки: {time,actual,forecast}; actual копируй из requiredForecastBaseline.periodSeriesShape, forecast рассчитай по тренду отчётов и факторам риска.',
-          'Не меняй число точек и time из requiredForecastBaseline.periodSeriesShape для возвращаемых периодов. Все actual/forecast — number или null, никогда не строка.',
-          'Для loadForecast.substations верни все ТП из baseline: id,name,current,forecastHour,forecastDay,risk Низкий|Средний|Высокий|Критический,factors.',
-          'Для loadForecast.insight верни title и description с пиком, изменением в % и ключевыми факторами.',
-          'Схема: schemaVersion,status,summary{headline,overallRisk,riskIndex},warnings{upsert,resolve},risks{equipment,recommendations},repairs{recommendations,proposedRepairs},loadForecast{periodSeries,substations,insight},dataQuality.',
-          'Если данных мало, верни JSON с пустыми массивами и кратким summary.',
-        ].join('\n'),
-        role: 'system',
-      },
-      {
-        content: JSON.stringify(payload),
-        role: 'user',
-      },
-    ],
-    model: attempt.model,
-    reasoning: {
-      enabled: false,
-      exclude: true,
+async function requestCloudflareAttempt(input: AnalysisInput, attempt: CloudflareAttempt, timeoutMs: number) {
+  const devices = input.reports[0]?.rows ?? []
+  const payload = compactAnalysisInput(input, 32, false)
+  const numeric = { type: ['number', 'null'] }
+  const strings = { type: 'array', items: { type: 'string' }, maxItems: 3 }
+  const deviceSchema = { type: 'object', additionalProperties: false,
+    properties: {
+      assessment: { type: 'string', minLength: 1 }, level: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+      riskIndex: { type: 'number', minimum: 0, maximum: 100 }, factors: strings, recommendations: { ...strings, minItems: 1 },
+      forecast: { type: 'object', additionalProperties: false, properties: { powerDay: numeric, temperatureDay: numeric, explanation: { type: 'string' } }, required: ['powerDay', 'temperatureDay', 'explanation'] },
+      repairNeeded: { type: 'boolean' },
+    }, required: ['assessment', 'level', 'riskIndex', 'factors', 'recommendations', 'forecast', 'repairNeeded'],
+  }
+  const schema = { type: 'object', additionalProperties: false, properties: {
+    devices: { type: 'object', additionalProperties: false, properties: Object.fromEntries(devices.map(device => [device.inventoryNumber, deviceSchema])), required: devices.map(device => device.inventoryNumber) },
+    stationForecast: { type: 'object', additionalProperties: false,
+      properties: { forecastHour: numeric, forecastDay: numeric, forecastWeek: numeric, forecastMonth: numeric, explanation: { type: 'string' } },
+      required: ['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth', 'explanation'],
     },
-    stream: false,
-    temperature: 0.1,
-  }
-
-  if (attempt.tiny) {
-    body.temperature = 0
-  }
-
-  if (attempt.responseFormat) {
-    body.response_format = { type: 'json_object' }
-  }
-
-  const response = await fetch(`${config.openRouterBaseUrl}/chat/completions`, {
-    body: JSON.stringify(body),
-    headers: {
-      Authorization: `Bearer ${config.openRouterApiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': config.openRouterSiteUrl,
-      'X-Title': config.openRouterAppName,
-    },
-    method: 'POST',
-    signal: AbortSignal.timeout(timeoutMs),
-  })
-
-  const data = (await response.json().catch(() => null)) as {
-    choices?: Array<{
-      finish_reason?: string
-      message?: {
-        content?: unknown
-        refusal?: string
-      }
-    }>
-    error?: { message?: string }
-  } | null
-
-  if (!response.ok) {
-    throw new Error(data?.error?.message ?? `OpenRouter вернул HTTP ${response.status}`)
-  }
-
+  }, required: ['devices', 'stationForecast'] }
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.cloudflareAccountId)}/ai/v1/chat/completions`, {
+    method: 'POST', headers: { Authorization: `Bearer ${config.cloudflareApiToken}`, 'Content-Type': 'application/json' },
+    dispatcher: cloudflareDispatcher,
+    signal: AbortSignal.timeout(timeoutMs), body: JSON.stringify({
+      model: attempt.model, max_completion_tokens: 8192, temperature: 0.1, stream: false,
+      ...(attempt.responseFormat ? { response_format: { type: 'json_schema', json_schema: schema } } : {}),
+      messages: [
+        { role: 'system', content: [
+          'Analyze traction substation equipment from daily reports. Return only JSON matching the provided schema. All human-readable text MUST be Russian.',
+          'Evaluate EVERY inventory number, including healthy equipment. Use latestDevices, deviceHistory and configured thresholds. Do not copy previous warnings or invent measurements, thresholds, failure probabilities or nominal capacities.',
+          'Offline equipment can be a planned reserve, so offline alone is not proof of failure. Alarm/fault must be reflected as critical. Explain observed deviations and missing data.',
+          'For each device: assessment (short sentence), level, riskIndex (0..29 low, 30..59 medium, 60..79 high, 80..100 critical; heuristic severity, NOT failure probability), factors (up to 3), recommendations (1-3), forecast (powerDay,temperatureDay,explanation), repairNeeded.',
+          'Predict power and temperature for 24 hours only if history supports it; otherwise use null and explain why. Future values are estimates, never facts. Do not predict a failure probability.',
+          'stationForecast estimates the SUM of power for ONLY the supplied latestDevices (this is part of a substation). Return forecastHour,forecastDay,forecastWeek,forecastMonth or null if unsupported, plus explanation. No weather or real-time measurements are available.',
+          'Dates refer to periodEnd, not today. Keep text concise, <=100 characters per explanation. JSON schema:', JSON.stringify(schema),
+        ].join('\n') },
+        { role: 'user', content: `Исходные данные для анализа:\n${JSON.stringify(payload)}\nВерни devices с ОБЯЗАТЕЛЬНЫМИ ключами: ${devices.map(device => device.inventoryNumber).join(', ')}. Оцени каждый прибор, включая исправные. Также верни stationForecast. Никаких других разделов.` },
+      ],
+    }),
+  } as RequestInit & { dispatcher: Agent })
+  const data = await response.json().catch(() => null) as { success?: boolean; errors?: Array<{ message?: string }>; error?: { message?: string }; choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }> } | null
+  if (!response.ok || data?.success === false) throw new Error(data?.error?.message || data?.errors?.map(item => item.message).join('; ') || `Cloudflare HTTP ${response.status}`)
   const choice = data?.choices?.[0]
   if (choice?.finish_reason === 'length') throw new Error('ИИ-сервис обрезал ответ по лимиту токенов')
-  if (choice?.message?.refusal) throw new Error('ИИ-сервис отказался формировать анализ')
-  const content = getMessageContent(choice?.message?.content).trim()
-  if (!content) {
-    const finishReason = choice?.finish_reason ? ` finish_reason=${choice.finish_reason}.` : ''
-    const refusal = choice?.message?.refusal ? ` refusal=${choice.message.refusal}` : ''
-    throw new Error(`OpenRouter вернул пустой ответ.${finishReason}${refusal}`)
-  }
-
-  try {
-    const raw = extractJson(content) as AnalysisResult
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !raw.summary
-      || typeof raw.summary.headline !== 'string' || !raw.summary.headline.trim()
-      || !raw.warnings || !raw.risks || !raw.loadForecast) {
-      throw new Error('В ответе отсутствуют обязательные части диагностики')
-    }
-    const analysis = normalizeAnalysis(raw, input)
-    analysis.dataQuality = [
-      ...(analysis.dataQuality ?? []),
-      {
-        level: 'info',
-        message: `OpenRouter model: ${attempt.model}; attempt: ${attempt.name}`,
-      },
-    ]
-    return analysis
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Некорректный JSON'
-    throw new Error(`Некорректный ответ OpenRouter: ${message}`)
-  }
+  const parsed = extractJson(getMessageContent(choice?.message?.content)) as { devices?: Record<string, unknown>; stationForecast?: Record<string, unknown> }
+  if (!parsed?.devices || typeof parsed.devices !== 'object' || Array.isArray(parsed.devices) || !parsed.stationForecast) throw new Error('ИИ не вернула оценки приборов и прогноз')
+  const rawAssessments = Object.entries(parsed.devices).map(([inventoryNumber, value]) => ({ ...(value && typeof value === 'object' ? value : {}), inventoryNumber }))
+  const assessments = normalizeDeviceAssessments(rawAssessments, devices)
+  if (assessments.some(item => item.source !== 'ai')) throw new Error('ИИ не оценила все приборы группы')
+  if (assessments.some(item => !item.recommendations.length)) throw new Error('ИИ не дала рекомендации каждому прибору')
+  const elevated = assessments.filter(item => item.level !== 'low')
+  const station = devices[0]?.substationCode
+  return normalizeAnalysis({
+    summary: { headline: `Анализ ${station}` },
+    telemetry: { deviceAnalyses: assessments },
+    risks: { recommendations: elevated.flatMap(item => item.recommendations.map(text => `${devices.find(device => device.inventoryNumber === item.inventoryNumber)!.deviceName} (${station}): ${text}`)) },
+    warnings: { upsert: elevated.map(item => {
+      const device = devices.find(device => device.inventoryNumber === item.inventoryNumber)!
+      return { externalKey: `ai-device-${device.inventoryNumber}`, equipment: device.deviceName, location: station,
+        severity: item.level === 'critical' ? 'critical' : 'warning', title: item.assessment,
+        description: item.factors.join('; ') || item.assessment, actions: item.recommendations, active: true }
+    }), resolve: assessments.filter(item => item.level === 'low').map(item => ({ externalKey: `ai-device-${item.inventoryNumber}`, reason: 'По новому анализу отклонений не выявлено' })) },
+    repairs: { proposedRepairs: rawAssessments.filter(item => 'repairNeeded' in item && item.repairNeeded === true).map(item => {
+      const device = devices.find(device => device.inventoryNumber === item.inventoryNumber)
+      const assessment = assessments.find(assessment => assessment.inventoryNumber === item.inventoryNumber)
+      return device && assessment ? { substation: station, equipment: device.deviceName, repairType: 'Осмотр и диагностика', date: '', time: '', priority: assessment.level === 'critical' ? 'Срочно' : 'Высокий', reason: assessment.recommendations.join('; '), impact: 'Требует согласования диспетчером', status: 'proposed' } : null
+    }).filter(Boolean) },
+    loadForecast: { substations: [{ name: station, ...parsed.stationForecast, factors: [normalizeText(parsed.stationForecast.explanation, 'Оценка по истории отчётов', 200)], risk: elevated.some(item => item.level === 'critical') ? 'Критический' : elevated.length ? 'Высокий' : 'Низкий' }] },
+  }, input)
 }
 
-async function requestOpenRouterAnalysis(input: AnalysisInput) {
-  if (!config.openRouterApiKey) {
-    throw new Error('OPENROUTER_API_KEY не задан в env сервера')
+export async function requestCloudflareAnalysis(input: AnalysisInput) {
+  if (!isCloudflareAiConfigured()) {
+    throw new Error('CLOUDFLARE_ACCOUNT_ID (или CLOUDFLARE_APP_ID) и CLOUDFLARE_API_TOKEN не заданы')
   }
 
-  const automaticFallback = !config.openRouterFallbackModels.length && config.openRouterModel.endsWith(':free')
-    && new URL(config.openRouterBaseUrl).hostname === 'openrouter.ai' ? ['openrouter/free'] : []
-  const models = Array.from(new Set([config.openRouterModel, ...config.openRouterFallbackModels, ...automaticFallback])).slice(0, 3)
-  const attempts: OpenRouterAttempt[] = models.flatMap((model) => [
+  const model = config.cloudflareModel
+  const attempts: CloudflareAttempt[] = [
     { compact: true, model, name: `${model}:compact-json-mode`, responseFormat: true },
     { compact: true, model, name: `${model}:compact-plain`, responseFormat: false },
-  ])
+  ]
   const errors: string[] = []
-  const deadline = Date.now() + config.openRouterTimeoutMs
+  const deadline = Date.now() + config.cloudflareTimeoutMs
 
   for (const attempt of attempts) {
     try {
       const remaining = deadline - Date.now()
       if (remaining <= 0) break
-      // Reserve time for fallback providers within a single overall deadline.
-      return await requestOpenRouterAttempt(input, attempt, Math.min(90_000, remaining))
+      // Keep both format attempts within a single overall deadline.
+      return await requestCloudflareAttempt(input, attempt, remaining)
     } catch (error) {
-      errors.push(`${attempt.name}: ${error instanceof Error ? error.message : 'неизвестная ошибка'}`)
+      const message = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+        ? 'Cloudflare не ответил за отведённое время'
+        : error instanceof Error ? error.message : 'неизвестная ошибка'
+      errors.push(`${attempt.name}: ${message}`)
     }
   }
 
   throw new Error(`ИИ-сервис не вернул пригодный анализ: ${errors.join(' | ')}`)
+}
+
+export async function requestStationAnalyses(input: AnalysisInput) {
+  const stations = Array.from(new Set(input.reports[0]?.rows.map(row => row.substationCode) ?? []))
+  // Small groups keep model output bounded and allow validating coverage of every inventory number.
+  const batches = stations.flatMap(station => {
+    const devices = input.reports[0].rows.filter(row => row.substationCode === station)
+    return Array.from({ length: Math.ceil(devices.length / 6) }, (_, index) => ({ station, devices: devices.slice(index * 6, index * 6 + 6) }))
+  })
+  const results: AnalysisResult[] = []
+  for (let offset = 0; offset < batches.length; offset += 2) {
+    const group = await Promise.all(batches.slice(offset, offset + 2).map(async ({ station, devices }) => {
+      const ids = new Set(devices.map(device => device.inventoryNumber))
+      const stationInput = { ...input,
+        reports: input.reports.map(report => ({ ...report, rows: report.rows.filter(row => ids.has(row.inventoryNumber)) })),
+        warnings: input.warnings.filter(item => normalizeTractionSubstation(item.location) === station),
+        repairs: input.repairs.filter(item => normalizeTractionSubstation(item.substation) === station),
+      }
+      try { return await requestCloudflareAnalysis(stationInput) }
+      catch (error) { throw new Error(`${station} (${devices.map(device => device.inventoryNumber).join(', ')}): ${error instanceof Error ? error.message : 'Ошибка анализа'}`) }
+    }))
+    results.push(...group)
+  }
+  const forecastKeys = ['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth']
+  const forecastStations = stations.map(station => {
+    const parts = results.flatMap(result => normalizeArray(result.loadForecast?.substations) as Array<Record<string, unknown>>).filter(item => item.name === station)
+    return { name: station, forecastSource: parts.some(item => item.forecastSource === 'report-trend') ? 'report-trend' : 'ai', ...Object.fromEntries(forecastKeys.map(key => [key, parts.length && parts.every(item => typeof item[key] === 'number') ? parts.reduce((total, item) => total + Number(item[key]), 0) : null])),
+      risk: parts.some(item => item.risk === 'Критический') ? 'Критический' : parts.some(item => item.risk === 'Высокий') ? 'Высокий' : parts.some(item => item.risk === 'Средний') ? 'Средний' : parts.length ? 'Низкий' : 'Нет оценки',
+      factors: Array.from(new Set(parts.flatMap(item => normalizeArray(item.factors)))),
+    }
+  })
+  const warnings = results.flatMap(result => result.warnings?.upsert ?? [])
+  return normalizeAnalysis({
+    summary: { headline: `Анализ ${stations.length} подстанций и ${input.reports[0]?.rows.length ?? 0} приборов` },
+    telemetry: { deviceAnalyses: results.flatMap(result => normalizeArray(result.telemetry?.deviceAnalyses)) },
+    risks: { equipment: results.flatMap(result => normalizeArray(result.risks?.equipment)),
+      recommendations: Array.from(new Set(results.flatMap(result => normalizeArray(result.risks?.recommendations)))) },
+    warnings: { upsert: Array.from(new Map(warnings.map(warning => [warning.externalKey, warning])).values()), resolve: results.flatMap(result => result.warnings?.resolve ?? []) },
+    repairs: { proposedRepairs: results.flatMap(result => normalizeArray(result.repairs?.proposedRepairs)), recommendations: results.flatMap(result => normalizeArray(result.repairs?.recommendations)) },
+    loadForecast: { substations: forecastStations },
+  }, input)
 }
 
 async function applyAnalysis(analysis: AnalysisResult) {
@@ -1190,12 +1168,12 @@ export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, user
       values ($1::date, $2::date, 'running', $3, $4, $5::jsonb, $6::uuid)
       returning id
     `,
-    [input.periodStart, input.periodEnd, config.openRouterModel, triggerType, JSON.stringify(input), userId],
+    [input.periodStart, input.periodEnd, config.cloudflareModel, triggerType, JSON.stringify(input), userId],
   )
   const analysisId = analysisRow.rows[0].id
 
   try {
-    const analysis = await requestOpenRouterAnalysis(input)
+    const analysis = await requestStationAnalyses(input)
     await applyAnalysis(analysis)
     await saveStatisticsAiSnapshot(analysisId, input, analysis)
 
@@ -1230,6 +1208,11 @@ export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, user
 
     throw Object.assign(new Error(message), { analysis: result.rows[0] })
   }
+}
+
+export async function getReportAnalyticsData() {
+  const input = await getAnalysisInput()
+  return buildReportTelemetry(input.reports, [])
 }
 
 export async function getLatestStatisticsAiAnalysis() {

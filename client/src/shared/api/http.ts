@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
+const configuredApi = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api')
+const API_URL = new URL(configuredApi, window.location.origin).href.replace(/\/$/, '')
 const WS_URL = API_URL.replace(/^http/, 'ws').replace(/\/api$/, '/ws')
 
 type ApiFetchOptions = RequestInit & {

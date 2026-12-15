@@ -1,3 +1,6 @@
+import { ReportWidget } from './telemetry/report-widget'
+import { getPreparedRiskMetrics } from '../model/report-analytics'
+import { RepairMetricWidget } from './repairs/repair-metric-widget'
 import type { CSSProperties, ReactNode } from 'react'
 import { AnalyticsWidgetGrid, AnalyticsWidgetSurface } from '../../../ui/analytics-widget-grid'
 import { widgetLayout } from '../../../model/builder-layout'
@@ -7,8 +10,6 @@ import { FeedersStatusPanel } from './feeders-status-panel'
 import { LoadForecastChart } from './load-forecast-chart'
 import { RepairsTab } from './repairs/repairs-tab'
 import { RepairRecommendations } from './repairs/repair-recommendations'
-import { RepairsList } from './repairs/repairs-list'
-import { RepairsMetricCard } from './repairs/repairs-metric-card'
 import { IncidentHistory } from './risks/incident-history'
 import { RiskEquipmentTable } from './risks/risk-equipment-table'
 import { RiskMetricCard } from './risks/risk-metric-card'
@@ -18,23 +19,9 @@ import { RisksTab } from './risks/risks-tab'
 import { StatisticsPageHeader } from './statistics-page-header'
 import { getStatisticsSummaryCards, StatisticsSummaryCard, StatisticsSummaryGrid } from './statistics-summary-grid'
 import { SubstationLoadChart } from './substation-load-chart'
-import { TelemetryDevicesTable } from './telemetry/telemetry-devices-table'
-import { TelemetryEquipmentCard } from './telemetry/telemetry-equipment-card'
 import { TelemetryTab } from './telemetry/telemetry-tab'
-import { TelemetryHistoryChart } from './telemetry/telemetry-history-chart'
-import { TelemetryMetricCard } from './telemetry/telemetry-metric-card'
 import { WarningsPanel } from './warnings-panel'
 import { WeatherCard } from './weather-card'
-import {
-  repairTasks,
-  repairsMetrics,
-  riskMetrics,
-  telemetryEquipmentCards,
-  telemetryMetrics,
-  type RepairStatus,
-  type RepairTask,
-  type RiskMetric,
-} from '../model/statistics-data'
 
 type AnalyticsConfiguredPageProps = {
   actions?: ReactNode
@@ -82,34 +69,6 @@ const riskMetricIndex: Partial<Record<AnalyticsWidgetId, number>> = {
   'risk-incidents': 3,
 }
 
-function getPreparedRiskMetrics(analysis?: AiStatisticsAnalysis | null): RiskMetric[] {
-  if (!analysis?.risks?.metrics?.length) return riskMetrics
-  const metricById = new Map(analysis.risks.metrics.map((metric) => [metric.id, metric]))
-
-  return riskMetrics.map((metric) => ({
-    ...metric,
-    ...(metricById.get(metric.id) ?? {}),
-    icon: metric.icon,
-    tone: metricById.get(metric.id)?.tone ?? metric.tone,
-  }))
-}
-
-function renderReadonlyRepairList() {
-  const noop = () => undefined
-  const noopStatus = (_repair: RepairTask, _status: RepairStatus) => undefined
-
-  return (
-    <RepairsList
-      onConfirm={noop}
-      onDelete={noop}
-      onEdit={noop}
-      onOpenDetails={noop}
-      onSetStatus={noopStatus}
-      repairs={repairTasks}
-    />
-  )
-}
-
 export function renderAnalyticsConfiguredWidget(widgetId: AnalyticsWidgetId, analysis?: AiStatisticsAnalysis | null) {
   const summaryIndex = summaryWidgetIndex[widgetId]
   if (summaryIndex != null) {
@@ -119,15 +78,11 @@ export function renderAnalyticsConfiguredWidget(widgetId: AnalyticsWidgetId, ana
 
   const telemetryIndex = telemetryMetricIndex[widgetId]
   if (telemetryIndex != null) {
-    const metric = telemetryMetrics[telemetryIndex]
-    return metric ? <TelemetryMetricCard metric={metric} /> : null
+    return <ReportWidget analysis={analysis} metricIndex={telemetryIndex} />
   }
 
   const repairsIndex = repairsMetricIndex[widgetId]
-  if (repairsIndex != null) {
-    const metric = repairsMetrics[repairsIndex]
-    return metric ? <RepairsMetricCard metric={metric} /> : null
-  }
+  if (repairsIndex != null) return <RepairMetricWidget index={repairsIndex} />
 
   const riskIndex = riskMetricIndex[widgetId]
   if (riskIndex != null) {
@@ -142,7 +97,7 @@ export function renderAnalyticsConfiguredWidget(widgetId: AnalyticsWidgetId, ana
   if (widgetId === 'substation-load') {
     return <SubstationLoadChart substations={analysis?.loadForecast?.substations} />
   }
-  if (widgetId === 'feeder-status') return <FeedersStatusPanel equipment={analysis?.risks?.equipment} />
+  if (widgetId === 'feeder-status') return <FeedersStatusPanel analysis={analysis} />
   if (widgetId === 'risk-matrix') return <RisksTab analysis={analysis} />
   if (widgetId === 'risk-charts') {
     return (
@@ -164,34 +119,12 @@ export function renderAnalyticsConfiguredWidget(widgetId: AnalyticsWidgetId, ana
   if (widgetId === 'incident-history') return <IncidentHistory />
   if (widgetId === 'repairs') return <RepairsTab analysis={analysis} />
   if (widgetId === 'repairs-recommendations') return <RepairRecommendations recommendations={analysis?.repairs?.recommendations?.length ? analysis.repairs.recommendations : undefined} />
-  if (widgetId === 'repairs-list') return renderReadonlyRepairList()
-  if (widgetId === 'telemetry') return <TelemetryTab />
-  if (widgetId === 'telemetry-history') return <TelemetryHistoryChart />
-  if (widgetId === 'telemetry-feeders') return <TelemetryDevicesTable />
-  if (widgetId === 'telemetry-transformers') {
-    return (
-      <section className="telemetry-equipment-section">
-        <div className="telemetry-equipment-section__column">
-          <h2>Трансформаторы</h2>
-          {telemetryEquipmentCards.filter((equipment) => equipment.type === 'transformer').map((equipment) => (
-            <TelemetryEquipmentCard equipment={equipment} key={equipment.id} />
-          ))}
-        </div>
-      </section>
-    )
-  }
-  if (widgetId === 'telemetry-rectifiers') {
-    return (
-      <section className="telemetry-equipment-section">
-        <div className="telemetry-equipment-section__column">
-          <h2>Выпрямители</h2>
-          {telemetryEquipmentCards.filter((equipment) => equipment.type === 'rectifier').map((equipment) => (
-            <TelemetryEquipmentCard equipment={equipment} key={equipment.id} />
-          ))}
-        </div>
-      </section>
-    )
-  }
+  if (widgetId === 'repairs-list') return <RepairsTab analysis={analysis} />
+  if (widgetId === 'telemetry') return <TelemetryTab analysis={analysis} />
+  if (widgetId === 'telemetry-history') return <ReportWidget analysis={analysis} kind="history" />
+  if (widgetId === 'telemetry-feeders') return <ReportWidget analysis={analysis} kind="feeders" />
+  if (widgetId === 'telemetry-transformers') return <ReportWidget analysis={analysis} kind="transformer" />
+  if (widgetId === 'telemetry-rectifiers') return <ReportWidget analysis={analysis} kind="rectifier" />
   if (widgetId === 'weather') return <WeatherCard />
   if (widgetId === 'warnings') return <WarningsPanel warnings={analysis?.warnings?.upsert} />
   return null

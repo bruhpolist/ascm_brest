@@ -10,3 +10,12 @@ dist
 *.log
 .env
 *.local
+
+# Railway state and generated first-login credentials
+.railway/
+.env.railway*
+
+# Local analysis payloads and database reserves
+artifacts/
+server/reserves/
+.DS_Store

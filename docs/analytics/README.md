@@ -109,7 +109,7 @@ node --import ./server/node_modules/tsx/dist/loader.mjs client/test/analytics-bu
 - `index.ts` - главный backend entrypoint модуля: manifest, регистрация роутов и запуск воркеров.
 - `router.ts` - HTTP API `/api/analytics/*` и legacy alias `/api/statistics/*`.
 - `config.ts` - серверные типы настроек и нормализация входной конфигурации.
-- `ai-statistics.ts` - сбор отчётных данных, вызов OpenRouter, проверка ответа и сохранение snapshot. Ошибка провайдера больше не подменяется локальным ИИ-отчётом.
+- `ai-statistics.ts` - сбор отчётных данных, вызов Cloudflare Workers AI, проверка ответа и сохранение snapshot. Ошибка провайдера больше не подменяется локальным ИИ-отчётом.
 - `ai-jobs.ts` - очередь PostgreSQL, блокировка между воркерами, восстановление прерванных заданий.
 - `ai-scheduler.ts` - фоновый запуск каждые 3 часа: 00/03/06/09/12/15/18/21 Europe/Minsk.
 
@@ -175,8 +175,11 @@ Analytics использует:
 
 ## Переменные окружения AI
 
-- `OPENROUTER_API_KEY` - ключ OpenRouter.
-- `OPENROUTER_MODEL` - основная модель.
-- `OPENROUTER_FALLBACK_MODELS` - запасные модели через запятую.
-- `OPENROUTER_TIMEOUT_MS` - timeout запроса.
-- `OPENROUTER_SITE_URL` и `OPENROUTER_APP_NAME` - заголовки OpenRouter.
+- `CLOUDFLARE_ACCOUNT_ID` — ID аккаунта Cloudflare; поддерживается алиас `CLOUDFLARE_APP_ID`.
+- `CLOUDFLARE_API_TOKEN` — токен с доступом к Workers AI.
+- `CLOUDFLARE_MODEL` — модель; по умолчанию `@cf/meta/llama-3.1-8b-instruct-fp8-fast`, как в `tender_app`.
+- `CLOUDFLARE_TIMEOUT_MS` — общий бюджет попыток (по умолчанию 600000 мс).
+
+В локальной разработке сервер также читает ID и токен из `client/.env.local`, без префикса `VITE_`. Серверные переменные имеют приоритет. Запросы к Cloudflare выполняются только сервером. В production задайте переменные в окружении сервера.
+
+Таймаут Cloudflare по умолчанию — 10 минут на бюджет запроса группы, без прежнего ограничения 90 секунд на попытку. Транспорт не прерывает ожидание через стандартные 5 минут Node.js. Если Cloudflare сам вернёт ошибку таймаута раньше, приложение сохранит ошибку; увеличение клиентского ожидания не продлевает лимиты провайдера.

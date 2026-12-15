@@ -16,6 +16,7 @@
 
 - [Памятка для следующих сессий](project/agent-notes.md)
 - [Запуск проекта](../README.md)
+- [Два тестовых стенда Railway: команды, первый вход и проверки](railway-deployment.md)
 - [Обзор возможностей и архитектуры](project/overview.md)
 - [Клиент](client.md)
 - [Требования к данным при интеграции](integration/required-data.md)
