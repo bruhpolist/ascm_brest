@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import {
   Chart as ChartJS,
+  Filler,
   Legend,
   LineElement,
   PointElement,
@@ -10,8 +11,9 @@ import {
   Tooltip,
 } from 'chart.js'
 import { Radar } from 'react-chartjs-2'
+import { type AiStatisticsAnalysis, type RiskEquipment } from '../../model/statistics-data'
 
-ChartJS.register(RadialLinearScale, LineElement, PointElement, Tooltip, Legend)
+ChartJS.register(RadialLinearScale, LineElement, PointElement, Tooltip, Legend, Filler)
 
 const radarOptions: ChartOptions<'radar'> = {
   animation: { duration: 800, easing: 'easeOutQuart' },
@@ -35,13 +37,16 @@ const radarOptions: ChartOptions<'radar'> = {
       bodyColor: '#111827',
       displayColors: false,
       titleColor: '#111827',
+      callbacks: {
+        label: ({ raw }) => raw === 0 ? 'Фактор не выявлен' : `Индекс влияния: ${raw}/100`,
+      },
     },
   },
   responsive: true,
   scales: {
     r: {
       angleLines: { color: '#e5e7eb' },
-      beginAtZero: true,
+      min: 0,
       grid: { color: '#e5e7eb' },
       max: 100,
       pointLabels: { color: '#6b7280', font: { family: 'Open Sans, Inter, sans-serif', size: 12 } },
@@ -50,7 +55,6 @@ const radarOptions: ChartOptions<'radar'> = {
   },
 }
 
-import { type AiStatisticsAnalysis, type RiskEquipment } from '../../model/statistics-data'
 
 type RisksChartsProps = {
   distribution?: NonNullable<NonNullable<AiStatisticsAnalysis['risks']>['distribution']>
@@ -171,27 +175,34 @@ export function RiskDistributionChart({ distribution, equipment }: Pick<RisksCha
   )
 }
 
+const standardRiskAxes = [
+  'Температура', 'Мощность', 'Ток', 'Перегрузка', 'Аварийное состояние', 'Недоступность', 'Износ',
+]
+
 export function RiskFactorsChart({ equipment, factors }: Pick<RisksChartsProps, 'equipment' | 'factors'>) {
   const preparedFactors = useMemo(
     () => getRiskFactors(equipment, factors),
     [equipment, factors],
   )
-  const radarData = useMemo<ChartData<'radar'>>(() => ({
-    datasets: [
-      {
+  const radarData = useMemo<ChartData<'radar'>>(() => {
+    const values = new Map(preparedFactors.map(({ label, value }) => [label, value]))
+    const labels = [...new Set([...standardRiskAxes, ...values.keys()])]
+    return {
+      labels,
+      datasets: [{
         backgroundColor: 'rgba(37, 99, 235, 0.16)',
         borderColor: '#2563eb',
         borderWidth: 2,
-        data: preparedFactors.map((item) => item.value),
+        data: labels.map(label => values.get(label) ?? 0),
+        fill: 'origin',
         label: 'Индекс влияния',
         pointBackgroundColor: '#2563eb',
         pointBorderColor: '#fff',
         pointHoverRadius: 5,
         pointRadius: 3,
-      },
-    ],
-    labels: preparedFactors.map((item) => item.label),
-  }), [preparedFactors])
+      }],
+    }
+  }, [preparedFactors])
 
   return (
     <section className="risks-chart-card risks-chart-card--factors">
