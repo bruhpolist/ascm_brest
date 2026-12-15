@@ -12,13 +12,24 @@ export function generateMetricValues(cards: Array<{ id: string; values: { min: s
   }))
 }
 
+const defaultDemoCards = [
+  { id: 'device-temperature', values: { min: '20', max: '90' } },
+  { id: 'device-voltage', values: { min: '520', max: '680' } },
+  { id: 'device-current', values: { min: '0', max: '900' } },
+  { id: 'device-power', values: { min: '0', max: '3.2' } },
+]
+
 export async function seedDemoReports(endDate: string, userId: string) {
   const client = await db.connect()
   try {
     await client.query('begin')
     const configuration = await client.query(`select payload from configuration_data_sections where id = 'statistics_device_metric_thresholds'`)
-    const cards = configuration.rows[0]?.payload?.cards
-    if (!Array.isArray(cards) || !cards.length) throw new DemoReportValidationError('Сначала сохраните пороговые значения устройств')
+    const configuredCards = configuration.rows[0]?.payload?.cards
+    const savedCards = Array.isArray(configuredCards) ? configuredCards : []
+    const cards = [
+      ...savedCards,
+      ...defaultDemoCards.filter(card => !savedCards.some(saved => saved.id === card.id)),
+    ]
     generateMetricValues(cards)
     const devices = await client.query(`select d.*, s.code as substation_code, s.name as substation_name
       from devices d join substations s on s.id = d.substation_id where s.code like 'ТП №%' order by d.inventory_number`)

@@ -55,6 +55,10 @@ export function useReportTelemetry(analysis?: AiStatisticsAnalysis | null) {
   const matches = source?.reportDate === analysis?.telemetry?.reportDate
   return { telemetry: source ? { ...source, deviceAnalyses: matches ? analysis?.telemetry?.deviceAnalyses ?? [] : [] } : undefined, error }
 }
+export function invalidateReportData() {
+  expiresAt = 0
+}
+
 export function useLoadForecast(analysis?: AiStatisticsAnalysis | null) {
   const { telemetry } = useReportTelemetry(analysis)
   return {

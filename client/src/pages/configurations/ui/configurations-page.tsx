@@ -1,3 +1,4 @@
+import { invalidateReportData } from '../../../modules/analytics/widgets/statistics-dashboard/model/report-analytics'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../../features/auth/model/use-auth'
 import { apiFetch } from '../../../shared/api/http'
@@ -611,6 +612,7 @@ export function ConfigurationsPage() {
     setSavingReport(true); setError(''); setMessage('')
     try {
       const result = await apiFetch<{ created: number; skipped: number; incidents: number }>('/daily-reports/test-data', { method: 'POST', json: { endDate: dailyStatistics.reportDate } })
+      invalidateReportData()
       const report = await fetchDailyReport(dailyStatistics.reportDate)
       setDailyStatistics(mergeDailyStatistics(devices, report, thresholdCards))
       setMessage(`Создано отчетов: ${result.created}. Уже существовали: ${result.skipped}. Тестовых инцидентов: ${result.incidents}. Период: 14 дней до выбранной даты включительно.`)

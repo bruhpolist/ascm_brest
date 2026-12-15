@@ -653,12 +653,15 @@ function buildBaselineLoadForecast(input: AnalysisInput) {
   const hourLabel = (date: Date) => `${formatChartTime(date, true)} ${formatChartTime(date)}`
   const shortHistory = (hours: number): ForecastPoint[] => {
     if (!latestReport) return []
-    if (!latestReport.hourlyLoad?.length) return [dailyPoint(anchor)]
-    return Array.from({ length: hours + 1 }, (_, index) => {
+    const observations = Array.from({ length: hours + 1 }, (_, index) => {
       const date = addMinskMinutes(anchor, (index - hours) * 60)
+      if (index === hours && !latestReport.hourlyLoad?.length) return dailyPoint(date)
       const hour = Number(formatMinskTime(date).split(':')[0])
       return { time: hourLabel(date), actual: reports.get(formatMinskDate(date))?.hourlyLoad?.[hour] ?? null, forecast: null }
     })
+    const first = observations.findIndex(point => point.actual != null)
+    return first < 0 ? [] : observations.slice(first)
+
   }
   const dailyHistory = (days: number) => latestReport
     ? Array.from({ length: days }, (_, index) => dailyPoint(addMinskMinutes(anchor, (index - days + 1) * 1440)))
@@ -1281,7 +1284,7 @@ export async function getReportAnalyticsData() {
     ...buildReportTelemetry(input.reports, []),
     incidents: input.incidents,
     loadForecast: normalizeLoadForecast(undefined, input),
-    demoHourly: Boolean(input.reports[0]?.hourlyLoad?.length),
+    demoHourly: input.reports.slice(0, 2).some(report => Boolean(report.hourlyLoad?.length)),
   }
 }
 

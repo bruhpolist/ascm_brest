@@ -91,11 +91,6 @@ test('reports, schedule permissions and browser sessions through the API', { ski
     settings.pages.push(custom); settings.visibleTabs.push(custom.tabId)
     assert.equal((await request('/analytics/settings', 'PUT', settings)).status, 200)
     assert.deepEqual((await request('/analytics/settings')).body.pages.at(-1), custom)
-    const saved = await request('/configuration-data', 'PUT', { sections: [{
-      id: 'statistics_device_metric_thresholds', title: 'Устройства', description: 'Тест',
-      payload: { cards: ['temperature', 'voltage', 'current', 'power'].map((id) => ({ id: `device-${id}`, values: { min: '10', average: '30', max: '80', critical: '95' } })) },
-    }] })
-    assert.equal(saved.status, 200)
     const result = await request('/daily-reports/test-data', 'POST', { endDate: '2026-11-19' })
     assert.equal(result.status, 200, JSON.stringify(result.body))
     assert.equal(result.body.created, 14)
@@ -118,6 +113,11 @@ test('reports, schedule permissions and browser sessions through the API', { ski
     assert.equal((await request('/analytics/report-data')).body.demoHourly, true)
     assert.equal((await db.query('select count(distinct report_date)::int as count from daily_reports')).rows[0].count, 14)
     assert.ok((await db.query('select count(distinct temperature)::int as count from daily_report_rows')).rows[0].count > 10)
+    const saved = await request('/configuration-data', 'PUT', { sections: [{
+      id: 'statistics_device_metric_thresholds', title: 'Устройства', description: 'Тест',
+      payload: { cards: ['temperature', 'voltage', 'current', 'power'].map((id) => ({ id: `device-${id}`, values: { min: '10', average: '30', max: '80', critical: '95' } })) },
+    }] })
+    assert.equal(saved.status, 200)
     // Exercise the alarm -> repair -> service-request cycle and preserve non-selected analytics links.
     const alarm = (await db.query('select id from alarms limit 1')).rows[0].id
     const repair = (await db.query('select id from repairs limit 1')).rows[0].id
