@@ -100,6 +100,10 @@ export function LoadForecastChart({ analysis }: ForecastChartProps) {
         borderWidth: 2,
         data: preparedSeries.map((item) => item.actual ?? null),
         fill: true,
+        spanGaps: true,
+        segment: {
+          borderDash: ({ p0, p1 }) => p0.skip || p1.skip ? [5, 5] : undefined,
+        },
         label: 'Отчётные данные',
         pointHoverRadius: 4,
         pointRadius: 2,

@@ -107,6 +107,10 @@ export function LoadForecastChartWidget({ analysis }: ForecastChartProps) {
           backgroundColor: 'rgba(37, 99, 235, 0.18)',
           borderWidth: 2,
           fill: true,
+          spanGaps: true,
+          segment: {
+            borderDash: ({ p0, p1 }) => p0.skip || p1.skip ? [5, 5] : undefined,
+          },
           pointHoverRadius: 4,
           pointRadius: 2,
           tension: 0,
