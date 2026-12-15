@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Pagination } from '../../../../../shared/ui/pagination'
 import { displayNumber, isFeeder, useReportTelemetry } from '../model/report-analytics'
 import { ExternalLink, ThermometerSun, Wrench } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -8,14 +10,20 @@ type FeedersStatusPanelProps = {
 }
 
 export function FeedersStatusPanel({ analysis }: FeedersStatusPanelProps) {
+  const [page, setPage] = useState(1)
   const navigate = useNavigate()
   const { telemetry } = useReportTelemetry(analysis)
   const preparedFeeders = (telemetry?.devices ?? []).filter(isFeeder).map(device => {
     const assessment = telemetry?.deviceAnalyses.find(item => item.inventoryNumber === device.inventoryNumber)
-    const status: FeederStatus = assessment?.level === 'critical' || /alarm|fault/i.test(device.deviceStatus) ? 'critical' : assessment?.level === 'high' || assessment?.level === 'medium' ? 'warning' : 'normal'
+    const status: FeederStatus = assessment?.level === 'critical' || /alarm|fault|авари/i.test(device.deviceStatus) ? 'critical' : assessment?.level === 'high' || assessment?.level === 'medium' || /warning|offline|disabled|предупреж|недоступ/i.test(device.deviceStatus) ? 'warning' : 'normal'
     return { current: device.current, temperature: device.temperature, id: device.deviceName,
       substation: device.substationCode, status }
   })
+  const problems = preparedFeeders.filter(feeder => feeder.status !== 'normal')
+  const rows = problems.length ? problems : preparedFeeders
+  const pageSize = 3
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
+  const currentPage = Math.min(page, pages)
   type DisplayFeeder = typeof preparedFeeders[number]
   function openDevice(feeder: DisplayFeeder) {
     const reference = [feeder.substation, feeder.id].filter(Boolean).join('/')
@@ -41,12 +49,12 @@ export function FeedersStatusPanel({ analysis }: FeedersStatusPanelProps) {
   }
 
   return (
-    <section className="statistics-panel statistics-half-panel">
+    <section className="statistics-panel statistics-half-panel statistics-feeders-panel">
       <h2>Состояние фидеров</h2>
 
       <div className="feeders-list">
         {!preparedFeeders.length && <p>Нет отчётных данных по фидерам.</p>}
-        {preparedFeeders.map((feeder) => (
+        {rows.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((feeder) => (
           <div className="feeders-list__row" key={`${feeder.substation}-${feeder.id}`}>
             <div className="feeders-list__name">
               <span className={`feeders-list__dot feeders-list__dot--${feeder.status}`} />
@@ -77,6 +85,7 @@ export function FeedersStatusPanel({ analysis }: FeedersStatusPanelProps) {
           </div>
         ))}
       </div>
+      <Pagination ariaLabel="Страницы списка фидеров" currentPage={currentPage} onPageChange={setPage} pages={pages} totalCount={rows.length} />
     </section>
   )
 }

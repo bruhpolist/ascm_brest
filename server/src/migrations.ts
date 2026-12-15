@@ -46,6 +46,11 @@ const migrations: Migration[] = [
         and jsonb_typeof(config->'visibleTabs') = 'array'
         and not (config->'visibleTabs' ? 'transport');`,
   },
+  {
+    id: '0015_demo_hourly_load',
+    description: 'Store generated hourly load separately from daily report readings',
+    sql: 'alter table daily_reports add column if not exists demo_hourly_load jsonb',
+  },
 ]
 
 export async function runMigrations() {

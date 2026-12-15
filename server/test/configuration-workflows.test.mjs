@@ -99,11 +99,23 @@ test('reports, schedule permissions and browser sessions through the API', { ski
     const result = await request('/daily-reports/test-data', 'POST', { endDate: '2026-11-19' })
     assert.equal(result.status, 200, JSON.stringify(result.body))
     assert.equal(result.body.created, 14)
+    assert.ok(result.body.incidents > 0)
+    const analytics = await request('/analytics/report-data')
+    assert.equal(analytics.status, 200, JSON.stringify(analytics.body))
+    assert.ok(analytics.body.incidents.some(incident => incident.demo))
+    assert.equal(analytics.body.demoHourly, true)
+    const day = analytics.body.loadForecast.periodSeries.day
+    assert.ok(new Set(day.flatMap(point => point.actual == null ? [] : [point.actual])).size > 5)
+    assert.ok(day.at(-1).forecast > 0)
+    assert.equal(day.at(-1).actual, null)
     const report = (await request('/daily-reports/2026-11-19')).body
     assert.ok(report.rows.length > 0)
+    // Older demo reports have daily rows but no stored hourly points.
+    await db.query("update daily_reports set demo_hourly_load = null where report_date = '2026-11-19'")
     const repeat = await request('/daily-reports/test-data', 'POST', { endDate: '2026-11-19' })
-    assert.equal(repeat.body.created, 0); assert.equal(repeat.body.skipped, 14)
+    assert.equal(repeat.body.created, 0); assert.equal(repeat.body.skipped, 14); assert.equal(repeat.body.incidents, 0)
     assert.deepEqual((await request('/daily-reports/2026-11-19')).body, report)
+    assert.equal((await request('/analytics/report-data')).body.demoHourly, true)
     assert.equal((await db.query('select count(distinct report_date)::int as count from daily_reports')).rows[0].count, 14)
     assert.ok((await db.query('select count(distinct temperature)::int as count from daily_report_rows')).rows[0].count > 10)
     // Exercise the alarm -> repair -> service-request cycle and preserve non-selected analytics links.

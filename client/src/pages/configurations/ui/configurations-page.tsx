@@ -610,10 +610,10 @@ export function ConfigurationsPage() {
   async function fillTestHistory() {
     setSavingReport(true); setError(''); setMessage('')
     try {
-      const result = await apiFetch<{ created: number; skipped: number }>('/daily-reports/test-data', { method: 'POST', json: { endDate: dailyStatistics.reportDate } })
+      const result = await apiFetch<{ created: number; skipped: number; incidents: number }>('/daily-reports/test-data', { method: 'POST', json: { endDate: dailyStatistics.reportDate } })
       const report = await fetchDailyReport(dailyStatistics.reportDate)
       setDailyStatistics(mergeDailyStatistics(devices, report, thresholdCards))
-      setMessage(`Создано отчетов: ${result.created}. Уже существовали: ${result.skipped}. Период: 14 дней до выбранной даты включительно.`)
+      setMessage(`Создано отчетов: ${result.created}. Уже существовали: ${result.skipped}. Тестовых инцидентов: ${result.incidents}. Период: 14 дней до выбранной даты включительно.`)
     } catch (error) { setError(error instanceof Error ? error.message : 'Не удалось заполнить историю') }
     finally { setSavingReport(false) }
   }

@@ -31,7 +31,7 @@ export function StatisticsOverview({ actions, analysis, analysisCompletedAt, per
       <StatisticsSummaryGrid analysis={analysis} />
 
       <div className="statistics-forecast-row">
-        <LoadForecastChart periodSeries={analysis?.loadForecast?.periodSeries} series={analysis?.loadForecast?.series} />
+        <LoadForecastChart analysis={analysis} />
         <WeatherCard />
       </div>
 

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Pagination } from '../../../shared/ui/pagination'
 import type { ManagedDevice } from '../model/devices'
 import { DeviceStatusBadge } from './device-status-badge'
 
@@ -24,24 +25,35 @@ function sortValue(device: ManagedDevice, key: Column) {
   return text
 }
 export function DevicesTable({ devices }: { devices: ManagedDevice[] }) {
+  const [page, setPage] = useState(1)
   const [sort, setSort] = useState<{ key: Column; asc: boolean }>({ key: 'station', asc: true })
   const rows = useMemo(() => [...devices].sort((a, b) => sortValue(a, sort.key).localeCompare(sortValue(b, sort.key), 'ru', { numeric: true }) * (sort.asc ? 1 : -1)), [devices, sort])
+  const pageSize = 10
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
+  const currentPage = Math.min(page, pages)
   return (
-    <div className="w-full overflow-x-auto rounded-[10px] border border-[#e5e7eb] bg-white">
-      <table className="devices-management-table">
-        <thead><tr>{columns.map(([key, label]) => (
-          <th key={key} aria-sort={sort.key === key ? sort.asc ? 'ascending' : 'descending' : 'none'}>
-            <div className="devices-management-table__heading"><span>{label}</span>
-            <button aria-label={`Сортировать: ${label}`} type="button" onClick={() => setSort({ key, asc: sort.key === key ? !sort.asc : true })}>
-              {sort.key === key ? sort.asc ? <ArrowUp size={16} aria-hidden="true" /> : <ArrowDown size={16} aria-hidden="true" /> : <ArrowUpDown size={16} aria-hidden="true" />}
-            </button></div>
-          </th>
-        ))}</tr></thead>
-        <tbody>{rows.map((device) => <tr key={device.id}>{columns.map(([key]) => (
-          <td key={key}>{key === 'availability' ? <DeviceStatusBadge availability={device.availability} /> : value(device, key)}</td>
-        ))}</tr>)}</tbody>
-      </table>
-      {!rows.length ? <p className="p-4 text-sm text-gray-500">Устройства не найдены</p> : null}
+    <div>
+      <div className="w-full overflow-x-auto rounded-[10px] border border-[#e5e7eb] bg-white">
+        <table className="devices-management-table">
+          <colgroup>{columns.map(([key]) => <col key={key} className={`devices-col-${key}`} />)}</colgroup>
+          <thead><tr>{columns.map(([key, label]) => (
+            <th key={key} aria-sort={sort.key === key ? sort.asc ? 'ascending' : 'descending' : 'none'}>
+              <div className="devices-management-table__heading"><span>{label}</span>
+              <button aria-label={`Сортировать: ${label}`} type="button" onClick={() => {
+                setSort({ key, asc: sort.key === key ? !sort.asc : true })
+                setPage(1)
+              }}>
+                {sort.key === key ? sort.asc ? <ArrowUp size={16} aria-hidden="true" /> : <ArrowDown size={16} aria-hidden="true" /> : <ArrowUpDown size={16} aria-hidden="true" />}
+              </button></div>
+            </th>
+          ))}</tr></thead>
+          <tbody>{rows.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((device) => <tr key={device.id}>{columns.map(([key]) => (
+            <td key={key}>{key === 'availability' ? <DeviceStatusBadge availability={device.availability} /> : value(device, key)}</td>
+          ))}</tr>)}</tbody>
+        </table>
+        {!rows.length ? <p className="p-4 text-sm text-gray-500">Устройства не найдены</p> : null}
+      </div>
+      <Pagination ariaLabel="Страницы списка устройств" currentPage={currentPage} onPageChange={setPage} pages={pages} totalCount={rows.length} />
     </div>
   )
 }

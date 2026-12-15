@@ -12,12 +12,20 @@ export type DeviceAssessment = {
   factors: string[]; recommendations: string[]; source: 'ai' | 'unavailable'
   forecast: { powerDay: number | null; temperatureDay: number | null; explanation: string; source?: string }
 }
+export type ReportIncident = {
+  id: string; equipment: string; substation: string | null; title: string; date: string
+  severity: string; status: string; demo: boolean
+}
 export type ReportTelemetry = {
+  loadForecast?: AiStatisticsAnalysis['loadForecast']
+  incidents?: ReportIncident[]
+  demoHourly?: boolean
   reportDate: string | null; completionStatus: string | null; devices: ReportDevice[]; deviceAnalyses: DeviceAssessment[]
   history: Array<{ reportDate: string; devices: Array<Pick<ReportDevice, 'inventoryNumber' | 'current' | 'voltage' | 'temperature' | 'power' | 'metrics'>> }>
 }
 let pending: Promise<ReportTelemetry> | undefined
 let expiresAt = 0
+let invalidatedAt = 0
 function loadReport() {
   if (!pending || Date.now() > expiresAt) {
     expiresAt = Date.now() + 10_000
@@ -32,13 +40,30 @@ export function useReportTelemetry(analysis?: AiStatisticsAnalysis | null) {
     let mounted = true
     const refresh = () => { void loadReport().then(data => { if (mounted) { setReport(data); setError('') } }).catch(() => { if (mounted) setError('Не удалось загрузить отчётные данные') }) }
     refresh()
-    const disconnect = connectRealtime(event => { if (event.type === 'statistics-ai-analysis:changed') { expiresAt = 0; refresh() } })
+    const disconnect = connectRealtime(event => {
+      if (event.type !== 'statistics-ai-analysis:changed' && event.type !== 'alarms:changed') return
+      const now = Date.now()
+      if (now - invalidatedAt > 100) {
+        expiresAt = 0
+        invalidatedAt = now
+      }
+      refresh()
+    })
     return () => { mounted = false; disconnect() }
   }, [])
   const source = report ?? analysis?.telemetry
   const matches = source?.reportDate === analysis?.telemetry?.reportDate
   return { telemetry: source ? { ...source, deviceAnalyses: matches ? analysis?.telemetry?.deviceAnalyses ?? [] : [] } : undefined, error }
 }
+export function useLoadForecast(analysis?: AiStatisticsAnalysis | null) {
+  const { telemetry } = useReportTelemetry(analysis)
+  return {
+    forecast: telemetry?.reportDate && telemetry.reportDate !== analysis?.telemetry?.reportDate
+      ? telemetry.loadForecast : analysis?.loadForecast ?? telemetry?.loadForecast,
+    demoHourly: telemetry?.demoHourly,
+  }
+}
+
 export const displayNumber = (value: number | null | undefined, unit = '') => value == null || !Number.isFinite(value) ? 'Нет данных' : `${Number(value.toFixed(2))}${unit}`
 export const isFeeder = (device: ReportDevice) => /^ЛВ\s*\d/i.test(device.deviceName)
 export function getReportMetrics(telemetry?: ReportTelemetry): TelemetryMetric[] {
@@ -65,9 +90,9 @@ export function getEquipmentCards(telemetry?: ReportTelemetry): TelemetryEquipme
     ],
   }))
 }
-export function getPreparedRiskMetrics(analysis?: AiStatisticsAnalysis | null): RiskMetric[] {
+export function getPreparedRiskMetrics(analysis?: AiStatisticsAnalysis | null, incidents?: ReportIncident[]): RiskMetric[] {
   const byId = new Map(analysis?.risks?.metrics?.map(metric => [metric.id, metric]))
-  return riskMetrics.map(metric => ({ ...metric, value: 'Нет данных', hint: 'Анализ не получен', ...(byId.get(metric.id) ?? {}), icon: metric.icon }))
+  return riskMetrics.map(metric => ({ ...metric, value: 'Нет данных', hint: 'Анализ не получен', ...(byId.get(metric.id) ?? {}), ...(metric.id === 'incidents-30' && incidents ? { value: String(incidents.length), hint: 'По журналу за 30 дней до даты отчёта' } : {}), icon: metric.icon }))
 }
 export function getRepairsMetrics(repairs?: RepairTask[]) {
   return repairsMetrics.map((metric, index) => ({ ...metric,

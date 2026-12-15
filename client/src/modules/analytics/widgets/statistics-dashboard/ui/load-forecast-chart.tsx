@@ -1,3 +1,4 @@
+import { useLoadForecast } from '../model/report-analytics'
 import {
   CategoryScale,
   Chart as ChartJS,
@@ -16,10 +17,7 @@ import { type AiStatisticsAnalysis } from '../model/statistics-data'
 
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip, Legend)
 
-type LoadForecastChartProps = {
-  periodSeries?: NonNullable<AiStatisticsAnalysis['loadForecast']>['periodSeries']
-  series?: NonNullable<AiStatisticsAnalysis['loadForecast']>['series']
-}
+type ForecastChartProps = { analysis?: AiStatisticsAnalysis | null }
 
 type OverviewPeriod = 'day' | 'week' | 'month'
 
@@ -30,6 +28,7 @@ const overviewPeriods: Array<{ id: OverviewPeriod; label: string; title: string 
 ]
 
 const chartOptions: ChartOptions<'line'> = {
+  interaction: { mode: 'index', intersect: false },
   responsive: true,
   maintainAspectRatio: false,
   animation: {
@@ -84,7 +83,9 @@ const chartOptions: ChartOptions<'line'> = {
   },
 }
 
-export function LoadForecastChart({ periodSeries, series }: LoadForecastChartProps) {
+export function LoadForecastChart({ analysis }: ForecastChartProps) {
+  const { forecast, demoHourly } = useLoadForecast(analysis)
+  const { periodSeries, series, periodSources } = forecast ?? {}
   const [activePeriod, setActivePeriod] = useState<OverviewPeriod>('day')
   const selectedPeriod = overviewPeriods.find((period) => period.id === activePeriod) ?? overviewPeriods[0]
   const selectedSeries = periodSeries?.[activePeriod]
@@ -99,10 +100,10 @@ export function LoadForecastChart({ periodSeries, series }: LoadForecastChartPro
         borderWidth: 2,
         data: preparedSeries.map((item) => item.actual ?? null),
         fill: true,
-        label: 'Факт по последнему отчёту',
+        label: 'Отчётные данные',
         pointHoverRadius: 4,
-        pointRadius: 0,
-        tension: 0.42,
+        pointRadius: 2,
+        tension: 0,
       },
       {
         backgroundColor: 'rgba(32, 201, 151, 0.08)',
@@ -111,21 +112,21 @@ export function LoadForecastChart({ periodSeries, series }: LoadForecastChartPro
         borderWidth: 2,
         data: preparedSeries.map((item) => item.forecast ?? null),
         fill: false,
-        label: 'Оценочный прогноз',
+        label: periodSources?.[activePeriod] === 'ai' ? 'Прогноз ИИ' : 'Оценочный прогноз',
         pointHoverRadius: 4,
-        pointRadius: 0,
-        tension: 0.42,
+        pointRadius: 2,
+        tension: 0,
       },
     ],
     labels: preparedSeries.map((item) => item.time),
-  }), [preparedSeries])
+  }), [preparedSeries, periodSources, activePeriod])
 
   return (
     <section className="statistics-panel statistics-load-forecast">
       <header className="statistics-panel__header">
         <div>
           <h2>{selectedPeriod.title}</h2>
-          <p>Факт — сумма нагрузок устройств из последнего ежедневного отчёта</p>
+          <p>{demoHourly && activePeriod === 'day' ? 'Почасовые данные — тестовые, МВт' : 'Нагрузка по отчётам, МВт'}</p>
         </div>
 
         <div className="statistics-periods" aria-label="Период графика">
@@ -144,7 +145,6 @@ export function LoadForecastChart({ periodSeries, series }: LoadForecastChartPro
       </header>
 
       {!preparedSeries.length && <p>Анализ ещё не получен.</p>}
-      {preparedSeries.length > 0 && preparedSeries.every(point => point.forecast == null) && <p>Недостаточно истории для выбранного горизонта прогноза.</p>}
       <div className="statistics-load-forecast__canvas">
         <Line data={chartData} options={chartOptions} />
       </div>

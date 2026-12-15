@@ -1,4 +1,4 @@
-import { getPreparedRiskMetrics } from '../../model/report-analytics'
+import { getPreparedRiskMetrics, useReportTelemetry } from '../../model/report-analytics'
 import { type AiStatisticsAnalysis } from '../../model/statistics-data'
 import { IncidentHistory } from './incident-history'
 import { RiskEquipmentTable } from './risk-equipment-table'
@@ -11,7 +11,8 @@ type RisksTabProps = {
 }
 
 export function RisksTab({ analysis }: RisksTabProps) {
-  const preparedRiskMetrics = getPreparedRiskMetrics(analysis)
+  const { telemetry } = useReportTelemetry(analysis)
+  const preparedRiskMetrics = getPreparedRiskMetrics(analysis, telemetry?.incidents)
 
   return (
     <section className="risks-tab motion-section" aria-label="Риски и аварии">

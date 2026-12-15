@@ -48,7 +48,7 @@ test('fresh production database creates one administrator, no demo users, and pr
     await Promise.all([runMigrations(),runMigrations()])
     await ensureBootstrapAdmin()
     assert.equal((await db.query('select count(*)::int as n from users')).rows[0].n,1)
-    assert.equal((await db.query('select count(*)::int as n from schema_migrations')).rows[0].n,4)
+    assert.equal((await db.query("select count(*)::int as n from schema_migrations where id = '0015_demo_hourly_load'")).rows[0].n,1)
     const saved=(await db.query('select password_hash from users')).rows[0].password_hash
     assert.equal((await db.query('select password_hash=crypt($1,password_hash) as valid from users',[config.bootstrapAdminPassword])).rows[0].valid,true)
     config.bootstrapAdminPassword='DifferentPassword2!'

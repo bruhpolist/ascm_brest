@@ -5040,7 +5040,9 @@ legacyApiRouter.post('/daily-reports/test-data', requireAdmin, async (req, res, 
   try {
     const date = normalizeReportDate(req.body?.endDate)
     if (!date) { res.status(400).json({ message: 'Некорректная дата' }); return }
-    res.json(await seedDemoReports(date, req.authUser!.id))
+    const result = await seedDemoReports(date, req.authUser!.id)
+    broadcastRealtime({ type: 'statistics-ai-analysis:changed' })
+    res.json(result)
   } catch (error) {
     if (error instanceof DemoReportValidationError) { res.status(400).json({ message: error.message }); return }
     next(error)
@@ -5128,6 +5130,8 @@ legacyApiRouter.put('/daily-reports/:date', requirePermission('Конфигур�
         values ($1::date, $2, 'manual', $3, $3)
         on conflict (report_date) do update
         set completion_status = excluded.completion_status,
+            source = excluded.source,
+            demo_hourly_load = null,
             updated_by = excluded.updated_by,
             updated_at = now()
         returning id

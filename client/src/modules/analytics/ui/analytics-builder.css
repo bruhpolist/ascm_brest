@@ -743,7 +743,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .analytics-widget-surface
-  :is(.incident-history-section__list, .feeders-list, .repairs-list) {
+  :is(.incident-history-section__list, .repairs-list) {
   overflow: visible;
   max-height: none;
 }

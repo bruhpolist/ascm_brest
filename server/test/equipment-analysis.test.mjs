@@ -48,6 +48,8 @@ test('station calls retain every device history, cap concurrency, and reconcile 
     assert.equal(result.risks.equipment[0].failureProbability, 'Не рассчитана')
     assert.equal(result.risks.distribution.reduce((sum, item) => sum + item.value, 0), 3)
     assert.equal(result.loadForecast.periodSeries.day.at(-1).forecast, 9)
+    assert.equal(result.loadForecast.periodSeries.day.at(-1).actual, null)
+    assert.equal(result.loadForecast.periodSources.day, 'ai')
     assert(result.loadForecast.periodSeries.week.every(point => point.forecast === null))
     assert.equal(result.risks.metrics.find(m => m.id === 'critical-equipment').value, '1')
   } finally { globalThis.fetch = originalFetch; config.cloudflareAccountId = account; config.cloudflareApiToken = token }

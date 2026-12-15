@@ -5225,6 +5225,22 @@ a {
   padding-top: 16px;
 }
 
+.statistics-feeders-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 384px;
+}
+
+.statistics-feeders-panel .feeders-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.statistics-feeders-panel .app-pagination {
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
 .feeders-list {
   display: flex;
   flex-direction: column;
@@ -12911,7 +12927,14 @@ a {
 
 .devices-management-table { width: 100%; min-width: 1040px; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
 .devices-management-table th, .devices-management-table td { padding: 10px 8px; text-align: start; border-bottom: 1px solid #e5e7eb; overflow-wrap: anywhere; }
-.devices-management-table th { background: #f1f5f9; font-weight: 500; vertical-align: top; }
+.devices-management-table th { background: #f1f5f9; font-weight: 500; vertical-align: middle; white-space: nowrap; }
+.devices-management-table .devices-col-station { width: 21%; }
+.devices-management-table .devices-col-device { width: 11%; }
+.devices-management-table .devices-col-ipAddress { width: 11%; }
+.devices-management-table .devices-col-port { width: 7%; }
+.devices-management-table .devices-col-protocol { width: 13%; }
+.devices-management-table .devices-col-availability { width: 18%; }
+.devices-management-table .devices-col-lastActivity { width: 19%; }
 .devices-management-table__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .devices-management-table th button { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; }
 .devices-management-table th button:hover { background: #e2e8f0; }

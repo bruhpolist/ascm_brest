@@ -1,5 +1,5 @@
 import { ReportWidget } from './telemetry/report-widget'
-import { getPreparedRiskMetrics } from '../model/report-analytics'
+import { getPreparedRiskMetrics, useReportTelemetry } from '../model/report-analytics'
 import { RepairMetricWidget } from './repairs/repair-metric-widget'
 import type { CSSProperties, ReactNode } from 'react'
 import { AnalyticsWidgetGrid, AnalyticsWidgetSurface } from '../../../ui/analytics-widget-grid'
@@ -69,6 +69,12 @@ const riskMetricIndex: Partial<Record<AnalyticsWidgetId, number>> = {
   'risk-incidents': 3,
 }
 
+function ConfiguredRiskMetric({ analysis, index }: { analysis?: AiStatisticsAnalysis | null; index: number }) {
+  const { telemetry } = useReportTelemetry(analysis)
+  const metric = getPreparedRiskMetrics(analysis, telemetry?.incidents)[index]
+  return metric ? <RiskMetricCard metric={metric} /> : null
+}
+
 export function renderAnalyticsConfiguredWidget(widgetId: AnalyticsWidgetId, analysis?: AiStatisticsAnalysis | null) {
   const summaryIndex = summaryWidgetIndex[widgetId]
   if (summaryIndex != null) {
@@ -85,14 +91,11 @@ export function renderAnalyticsConfiguredWidget(widgetId: AnalyticsWidgetId, ana
   if (repairsIndex != null) return <RepairMetricWidget index={repairsIndex} />
 
   const riskIndex = riskMetricIndex[widgetId]
-  if (riskIndex != null) {
-    const metric = getPreparedRiskMetrics(analysis)[riskIndex]
-    return metric ? <RiskMetricCard metric={metric} /> : null
-  }
+  if (riskIndex != null) return <ConfiguredRiskMetric analysis={analysis} index={riskIndex} />
 
   if (widgetId === 'summary') return <StatisticsSummaryGrid analysis={analysis} />
   if (widgetId === 'load-forecast') {
-    return <LoadForecastChart periodSeries={analysis?.loadForecast?.periodSeries} series={analysis?.loadForecast?.series} />
+    return <LoadForecastChart analysis={analysis} />
   }
   if (widgetId === 'substation-load') {
     return <SubstationLoadChart substations={analysis?.loadForecast?.substations} />

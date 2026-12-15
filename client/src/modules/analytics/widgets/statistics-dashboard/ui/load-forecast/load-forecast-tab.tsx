@@ -60,11 +60,7 @@ export function LoadForecastTab({ actions, analysis, analysisCompletedAt, period
         ))}
       </div>
 
-      <LoadForecastChartWidget
-        insight={analysis?.loadForecast?.insight}
-        periodSeries={analysis?.loadForecast?.periodSeries}
-        series={analysis?.loadForecast?.series}
-      />
+      <LoadForecastChartWidget analysis={analysis} />
       <LoadForecastFactorsSection />
       <SubstationForecastSection
         substations={analysis?.loadForecast?.substations?.length ? analysis.loadForecast.substations : undefined}

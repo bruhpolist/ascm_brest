@@ -1,3 +1,4 @@
+import { useLoadForecast } from '../../model/report-analytics'
 import { useMemo, useState } from 'react'
 import {
   CategoryScale,
@@ -22,6 +23,7 @@ import { LoadForecastInsight } from './load-forecast-insight'
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip, Legend)
 
 const chartOptions: ChartOptions<'line'> = {
+  interaction: { mode: 'index', intersect: false },
   responsive: true,
   maintainAspectRatio: false,
   animation: {
@@ -77,13 +79,11 @@ const chartOptions: ChartOptions<'line'> = {
   },
 }
 
-type LoadForecastChartWidgetProps = {
-  insight?: AiStatisticsAnalysis['loadForecast'] extends infer LoadForecast ? LoadForecast extends { insight?: infer Insight } ? Insight : never : never
-  periodSeries?: NonNullable<AiStatisticsAnalysis['loadForecast']>['periodSeries']
-  series?: NonNullable<AiStatisticsAnalysis['loadForecast']>['series']
-}
+type ForecastChartProps = { analysis?: AiStatisticsAnalysis | null }
 
-export function LoadForecastChartWidget({ insight, periodSeries, series: aiSeries }: LoadForecastChartWidgetProps) {
+export function LoadForecastChartWidget({ analysis }: ForecastChartProps) {
+  const { forecast, demoHourly } = useLoadForecast(analysis)
+  const { insight, periodSeries, series: aiSeries, periodSources } = forecast ?? {}
   const [activePeriod, setActivePeriod] = useState<LoadForecastPeriod>('hour')
   const selectedAiSeries = periodSeries?.[activePeriod]?.length
     ? periodSeries[activePeriod]
@@ -101,18 +101,18 @@ export function LoadForecastChartWidget({ insight, periodSeries, series: aiSerie
       labels: series.map((item) => item.label),
       datasets: [
         {
-          label: 'Факт по последнему отчёту (МВт)',
+          label: 'Отчётные данные (МВт)',
           data: series.map((item) => item.actual ?? null),
           borderColor: '#2563eb',
           backgroundColor: 'rgba(37, 99, 235, 0.18)',
           borderWidth: 2,
           fill: true,
           pointHoverRadius: 4,
-          pointRadius: 0,
-          tension: 0.42,
+          pointRadius: 2,
+          tension: 0,
         },
         {
-          label: 'Оценочный прогноз (МВт)',
+          label: periodSources?.[activePeriod] === 'ai' ? 'Прогноз ИИ (МВт)' : 'Оценочный прогноз (МВт)',
           data: series.map((item) => item.forecast),
           borderColor: '#22c55e',
           backgroundColor: 'rgba(34, 197, 94, 0.08)',
@@ -120,12 +120,12 @@ export function LoadForecastChartWidget({ insight, periodSeries, series: aiSerie
           borderWidth: 2,
           fill: false,
           pointHoverRadius: 4,
-          pointRadius: 0,
-          tension: 0.42,
+          pointRadius: 2,
+          tension: 0,
         },
       ],
     }),
-    [series],
+    [series, periodSources, activePeriod],
   )
 
   return (
@@ -151,13 +151,12 @@ export function LoadForecastChartWidget({ insight, periodSeries, series: aiSerie
       </header>
 
       {!series.length && <p>Прогноз ещё не получен. Запустите анализ отчётных данных.</p>}
-      {series.length > 0 && series.every(point => point.forecast == null) && <p>Для выбранного горизонта недостаточно данных для прогноза.</p>}
       <div className="load-forecast-graph__canvas">
         <Line data={chartData} options={chartOptions} />
       </div>
 
       <p className="load-forecast-graph__source">
-        Фактическая линия — сумма нагрузок всех устройств из последнего ежедневного отчёта; она не является телеметрией.
+        {demoHourly ? 'Почасовые данные — тестовые.' : 'Дневные значения взяты из отчётов.'}
       </p>
 
       <LoadForecastInsight insight={insight} />

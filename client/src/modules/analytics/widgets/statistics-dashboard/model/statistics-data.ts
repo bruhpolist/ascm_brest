@@ -82,6 +82,7 @@ export type AiStatisticsAnalysis = {
       description: string
       title: string
     }
+    periodSources?: Partial<Record<LoadForecastPeriod | 'month', string>>
     periodSeries?: Partial<Record<LoadForecastPeriod | 'month', Array<{ actual: number | null; forecast: number | null; time: string }>>>
     series?: Array<{ actual: number | null; forecast: number | null; time: string }>
     source?: 'ai-with-server-baseline' | 'server-baseline' | string

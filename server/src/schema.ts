@@ -510,6 +510,8 @@ create table if not exists daily_reports (
   constraint daily_reports_completion_status_check check (completion_status in ('draft', 'in-progress', 'ready'))
 );
 
+alter table daily_reports add column if not exists demo_hourly_load jsonb;
+
 create table if not exists daily_report_rows (
   id uuid primary key default gen_random_uuid(),
   report_id uuid not null references daily_reports(id) on delete cascade,

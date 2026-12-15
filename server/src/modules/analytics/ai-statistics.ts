@@ -37,7 +37,7 @@ type AnalysisResult = {
 
 type ForecastPoint = {
   actual: number | null
-  forecast: number
+  forecast: number | null
   time: string
 }
 
@@ -308,6 +308,7 @@ function normalizeRepairs(value: unknown) {
 function normalizeLoadForecast(value: unknown, input: AnalysisInput) {
   const forecast = value && typeof value === 'object' ? value as Record<string, unknown> : {}
   const baseline = buildBaselineLoadForecast(input)
+  const keys = { hour: 'forecastHour', day: 'forecastDay', week: 'forecastWeek', month: 'forecastMonth' } as const
   const rawStations = normalizeArray(forecast.substations) as Array<Record<string, unknown>>
   const numeric = (value: unknown) => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null
   const substations = baseline.substations.map(station => {
@@ -317,28 +318,43 @@ function normalizeLoadForecast(value: unknown, input: AnalysisInput) {
       const values = stationDevices.map(device => reportTrend(input.reports, device.inventoryNumber, 'power', days))
       return values.length && values.every(value => value != null) ? roundLoad(values.reduce<number>((total, value) => total + (value ?? 0), 0)) : null
     }
-    const forecastHour = numeric(item?.forecastHour) ?? trend(1 / 24)
-    const forecastDay = numeric(item?.forecastDay) ?? trend(1)
-    return { ...station,
-      forecastHour, forecastDay,
-      forecastSource: item?.forecastSource === 'report-trend' || numeric(item?.forecastHour) == null || numeric(item?.forecastDay) == null ? 'report-trend' : 'ai',
-      forecastWeek: numeric(item?.forecastWeek), forecastMonth: numeric(item?.forecastMonth),
+    const suppliedSources = item?.periodSources as Partial<Record<ForecastPeriod, string>> | undefined
+    const daysAhead = { hour: 1 / 24, day: 1, week: 7, month: 30 }
+    const estimates = (Object.entries(keys) as Array<[ForecastPeriod, typeof keys[ForecastPeriod]]>).map(([period, key]) => {
+      const provided = numeric(item?.[key])
+      const previousSource = suppliedSources?.[period] ?? item?.forecastSource
+      const fromAi = provided != null && previousSource !== 'report-trend'
+      return { key, period, value: fromAi ? provided : trend(daysAhead[period]), source: fromAi ? 'ai' : 'report-trend' }
+    })
+    const forecasts = Object.fromEntries(estimates.map(({ key, value }) => [key, value])) as Record<typeof keys[ForecastPeriod], number | null>
+    const periodSources = Object.fromEntries(estimates.map(({ period, source }) => [period, source])) as Record<ForecastPeriod, string>
+    return { ...station, ...forecasts, periodSources,
+      forecastSource: periodSources.day,
       risk: item ? normalizeText(item.risk, 'Нет оценки', 40) : 'Нет оценки',
       factors: normalizeArray(item?.factors).map(item => normalizeText(item, '', 160)).filter(Boolean),
     }
   })
-  const keys = { hour: 'forecastHour', day: 'forecastDay', week: 'forecastWeek', month: 'forecastMonth' } as const
-  const periodSeries = Object.fromEntries(Object.entries(baseline.periodSeries).map(([period, points]) => {
+  const periodSources: Partial<Record<ForecastPeriod, string>> = {}
+  const periodSeries = Object.fromEntries(Object.entries(baseline.periodSeries).map(([period, { history, future }]) => {
     const values = substations.map(station => station[keys[period as ForecastPeriod]])
-    const total = values.length && values.every(value => value != null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null
-    // Display an explicitly labelled interpolation of AI horizon estimates, not fabricated measurements.
-    return [period, points.map((point, index) => ({ ...point, forecast: total == null ? null
-      : roundLoad(baseline.currentLoadMw + (total - baseline.currentLoadMw) * index / Math.max(1, points.length - 1)) }))]
-  })) as Record<ForecastPeriod, Array<{ actual: number | null; forecast: number | null; time: string }>>
+    const total = values.length && values.every(value => value != null)
+      ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null
+    if (total == null) return [period, history]
+    const anchor = history.at(-1)
+    if (anchor?.actual == null) return [period, history]
+    periodSources[period as ForecastPeriod] = substations.every(station => station.periodSources[period as ForecastPeriod] === 'ai') ? 'ai' : 'report-trend'
+    const current = anchor.actual
+    return [period, [
+      ...history.slice(0, -1), { ...anchor, forecast: current },
+      ...future.map((time, index) => ({
+        time, actual: null, forecast: roundLoad(current + (total - current) * (index + 1) / future.length),
+      })),
+    ]]
+  })) as Record<ForecastPeriod, ForecastPoint[]>
   return {
-    periodSeries, series: periodSeries.day, substations,
+    periodSeries, periodSources, series: periodSeries.day, substations,
     source: substations.some(station => station.forecastDay != null) ? substations.some(station => station.forecastSource === 'report-trend') ? 'report-trend-with-ai-assessment' : 'ai-station-projections' : 'unavailable',
-    insight: { title: 'Оценочный прогноз нагрузки', description: 'Прогноз строится по оценкам ИИ; при отсутствии чисел используется линейный тренд минимум трёх отчётов. Линия между оценками интерполирована. Горизонты отсчитываются от даты отчёта. Погода и оперативная телеметрия не учитываются.' },
+    insight: { title: 'Оценочный прогноз нагрузки', description: 'Прогноз строится по оценкам ИИ; при отсутствии чисел используется линейный тренд минимум трёх отчётов. Пунктир соединяет последний отчёт с оценкой на конец горизонта.' },
   }
 }
 
@@ -430,7 +446,7 @@ export function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisR
   })
   risks.metrics.push(
     { id: 'max-failure', hint: 'Нет статистической модели отказов', tone: 'orange', value: 'Не рассчитана' },
-    { id: 'incidents-30', hint: 'Журнал инцидентов не подключён', tone: 'orange', value: 'Нет данных' },
+    { id: 'incidents-30', hint: 'По журналу за 30 дней до даты отчёта', tone: 'orange', value: String(input.incidents?.length ?? 0) },
   )
   const summary = normalizeSummary(analysis.summary, warnings, risks, input)
   risks.metrics = risks.metrics.map((metric) => metric.id === 'overall-risk'
@@ -449,7 +465,6 @@ export function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisR
       { level: 'info', message: `Отчёт за ${input.periodEnd}; приборов ${devices.length}, оценено ИИ ${telemetry.deviceAnalyses.filter(item => item.source === 'ai').length}.` },
       ...(input.periodEnd < formatMinskDate() ? [{ level: 'warning', message: `Данные устарели: последний отчёт ${input.periodEnd}. Это не текущее состояние оборудования.` }] : []),
       ...(input.reports[0]?.completionStatus !== 'ready' ? [{ level: 'warning', message: 'Последний отчёт не завершён.' }] : []),
-      { level: 'info', message: 'Прогнозы ИИ являются оценочными. Погода, паспортные номиналы и журнал инцидентов не подключены; вероятность отказа не рассчитывается.' },
     ],
     loadForecast: normalizeLoadForecast(analysis.loadForecast, input),
     repairs: normalizeRepairs(analysis.repairs),
@@ -628,31 +643,37 @@ function buildBaselineLoadForecast(input: AnalysisInput) {
   const previousLoad = getReportTotalPower(input.reports[1])
   const rawTrend = previousLoad > 0 ? ((latestLoad - previousLoad) / previousLoad) * 100 : 0
   const trendPercent = Number(clamp(rawTrend, -30, 30).toFixed(2))
-  const now = new Date(input.generatedAt)
-  const safeCurrentLoad = latestLoad > 0 ? latestLoad : 0
-  const trendMultiplier = 1 + trendPercent / 100
-
-  const makeFutureSeries = (offsets: number[], unitMinutes: number, factors: number[], withDate = false): ForecastPoint[] => (
-    offsets.map((offset, index) => {
-      const factor = factors[index] ?? 1
-      return {
-        actual: safeCurrentLoad,
-        forecast: roundLoad(safeCurrentLoad * factor * (index === 0 ? 1 : trendMultiplier)),
-        time: formatChartTime(addMinskMinutes(now, offset * unitMinutes), withDate),
-      }
+  const anchor = new Date(`${input.periodEnd}T${latestReport?.hourlyLoad?.length ? '23' : '20'}:00:00+03:00`)
+  const reports = new Map(input.reports.map(report => [report.reportDate, report]))
+  const dailyPoint = (date: Date): ForecastPoint => {
+    const report = reports.get(formatMinskDate(date))
+    const powers = report?.rows.map(row => row.power) ?? []
+    return { time: formatChartTime(date, true), actual: powers.some(value => value != null) ? sum(powers) : null, forecast: null }
+  }
+  const hourLabel = (date: Date) => `${formatChartTime(date, true)} ${formatChartTime(date)}`
+  const shortHistory = (hours: number): ForecastPoint[] => {
+    if (!latestReport) return []
+    if (!latestReport.hourlyLoad?.length) return [dailyPoint(anchor)]
+    return Array.from({ length: hours + 1 }, (_, index) => {
+      const date = addMinskMinutes(anchor, (index - hours) * 60)
+      const hour = Number(formatMinskTime(date).split(':')[0])
+      return { time: hourLabel(date), actual: reports.get(formatMinskDate(date))?.hourlyLoad?.[hour] ?? null, forecast: null }
     })
+  }
+  const dailyHistory = (days: number) => latestReport
+    ? Array.from({ length: days }, (_, index) => dailyPoint(addMinskMinutes(anchor, (index - days + 1) * 1440)))
+    : []
+  const futureLabels = (count: number, step: number, withDate = false) => Array.from(
+    { length: count }, (_, index) => {
+      const date = addMinskMinutes(anchor, (index + 1) * step)
+      return withDate ? formatChartTime(date, true) : hourLabel(date)
+    },
   )
-
-  const periodSeries: Record<ForecastPeriod, ForecastPoint[]> = {
-    hour: makeFutureSeries([0, 10, 20, 30, 40, 50, 60], 1, [1, 1.006, 1.012, 1.018, 1.025, 1.032, 1.04]),
-    day: makeFutureSeries([0, 3, 6, 9, 12, 15, 18, 21, 24], 60, [1, 0.94, 0.9, 0.98, 1.04, 1.08, 1.14, 1.08, 1.02]),
-    week: makeFutureSeries([0, 1, 2, 3, 4, 5, 6, 7], 24 * 60, [1, 1.01, 1.025, 1.015, 1.04, 0.94, 0.9, 1.02], true),
-    month: makeFutureSeries(
-      Array.from({ length: 31 }, (_item, index) => index),
-      24 * 60,
-      Array.from({ length: 31 }, (_item, index) => [1, 1.01, 1.025, 1.015, 1.04, 0.94, 0.9][index % 7]),
-      true,
-    ),
+  const periodSeries = {
+    hour: { history: shortHistory(1), future: futureLabels(6, 10) },
+    day: { history: shortHistory(24), future: futureLabels(8, 180) },
+    week: { history: dailyHistory(7), future: futureLabels(7, 1440, true) },
+    month: { history: dailyHistory(30), future: futureLabels(30, 1440, true) },
   }
 
   const substationLoads = new Map<string, number>()
@@ -660,36 +681,12 @@ function buildBaselineLoadForecast(input: AnalysisInput) {
     substationLoads.set(row.substationCode, roundLoad((substationLoads.get(row.substationCode) ?? 0) + (row.power ?? 0)))
   }
 
-  const riskLabel = (forecast: number, current: number) => {
-    const growth = current > 0 ? (forecast - current) / current : 0
-    if (growth >= 0.2) return 'Критический'
-    if (growth >= 0.1) return 'Высокий'
-    if (growth >= 0.04) return 'Средний'
-    return 'Низкий'
-  }
-
-  const substations = Array.from(substationLoads.entries()).map(([name, current], index) => {
-    const forecastHour = roundLoad(current * (1.02 + index * 0.002) * trendMultiplier)
-    const forecastDay = roundLoad(current * (1.08 + index * 0.004) * trendMultiplier)
-    return {
-      current,
-      factors: [
-        `Тренд отчётов ${trendPercent >= 0 ? '+' : ''}${trendPercent}%`,
-        'Суточный профиль нагрузки',
-      ],
-      forecastDay: String(forecastDay),
-      forecastHour: String(forecastHour),
-      id: `forecast-${name.replace(/\s+/g, '-').toLowerCase()}`,
-      name,
-      risk: riskLabel(forecastDay, current),
-    }
-  })
-
   return {
-    currentLoadMw: safeCurrentLoad,
+    currentLoadMw: roundLoad(latestLoad),
     periodSeries,
-    series: periodSeries.day,
-    substations,
+    substations: Array.from(substationLoads, ([name, current]) => ({
+      current, id: `forecast-${name.replace(/\s+/g, '-').toLowerCase()}`, name,
+    })),
     trendPercent,
   }
 }
@@ -752,10 +749,12 @@ export function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, ti
         return !(key in standard) || standard[key as keyof typeof standard] !== value
       })),
     })),
-    deviceHistory: sourceReports.map(report => ({ reportDate: report.reportDate, completionStatus: report.completionStatus,
+    deviceHistory: sourceReports.map(report => ({ reportDate: report.reportDate, completionStatus: report.completionStatus, source: report.source,
       devices: report.rows.map(row => ({ inventoryNumber: row.inventoryNumber, deviceStatus: row.deviceStatus,
         current: row.current, voltage: row.voltage, temperature: row.temperature, power: row.power, metrics: row.metrics })),
     })),
+    incidents: input.incidents?.slice(0, 20),
+    weather: input.weather,
     periodEnd: input.periodEnd,
     periodStart: input.periodStart,
     repairs: input.repairs.slice(0, tiny ? 8 : 20),
@@ -772,6 +771,52 @@ export function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, ti
 }
 
 
+async function getAnalyticsIncidents(periodEnd: string) {
+  const result = await db.query<{
+    id: string; equipment: string; substation: string | null; title: string; date: string
+    severity: string; status: string; demo: boolean
+  }>(`
+    select a.id, coalesce(d.name, a.device_label, 'Не указано') as equipment, s.code as substation,
+      a.title, a.occurred_at as date, a.priority as severity, a.status,
+      a.external_key like 'demo-report-incident:%' as demo
+    from alarms a
+    left join devices d on d.id = a.device_id
+    left join substations s on s.id = d.substation_id
+    where a.occurred_at >= (($1::date - 29)::timestamp at time zone 'Europe/Minsk')
+      and a.occurred_at < (($1::date + 1)::timestamp at time zone 'Europe/Minsk')
+    order by a.occurred_at desc, a.id
+  `, [periodEnd])
+  return result.rows
+}
+
+async function getAnalysisWeather(periodEnd: string) {
+  const today = Date.parse(formatMinskDate())
+  const ageDays = (today - Date.parse(periodEnd)) / 86400000
+  if (ageDays < 0 || ageDays > 29) return undefined
+
+  const params = new URLSearchParams({
+    latitude: '52.0976', longitude: '23.7341', timezone: 'Europe/Minsk',
+    wind_speed_unit: 'ms',
+    daily: 'temperature_2m_min,temperature_2m_max,precipitation_sum,wind_speed_10m_max',
+    past_days: String(ageDays), forecast_days: '7',
+  })
+  try {
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: AbortSignal.timeout(8000) })
+    if (!response.ok) return undefined
+    const { daily } = await response.json() as { daily?: {
+      time?: string[]; temperature_2m_min?: number[]; temperature_2m_max?: number[]
+      precipitation_sum?: number[]; wind_speed_10m_max?: number[]
+    } }
+    return daily?.time?.slice(0, 8).map((date, index) => ({
+      date, source: 'Open-Meteo, Брест',
+      minC: daily.temperature_2m_min?.[index], maxC: daily.temperature_2m_max?.[index],
+      precipitationMm: daily.precipitation_sum?.[index], maxWindMs: daily.wind_speed_10m_max?.[index],
+    }))
+  } catch {
+    return undefined
+  }
+}
+
 async function getAnalysisInput(referenceDate?: string | Date) {
   const referenceDateValue = referenceDate ? formatMinskDate(new Date(referenceDate)) : undefined
   const reportsResult = await db.query<{
@@ -782,6 +827,8 @@ async function getAnalysisInput(referenceDate?: string | Date) {
     deviceStatus: string
     deviceType: string
     inventoryNumber: string
+    hourlyLoad: number[] | null
+    source: string
     metrics: Record<string, unknown> | null
     power: string | null
     reportDate: string
@@ -793,6 +840,8 @@ async function getAnalysisInput(referenceDate?: string | Date) {
     select
       dr.report_date::text as "reportDate",
       dr.completion_status as "completionStatus",
+      dr.source,
+      case when dr.source = 'demo' then dr.demo_hourly_load end as "hourlyLoad",
       drr.device_id::text as "deviceId",
       drr.inventory_number as "inventoryNumber",
       drr.device_name as "deviceName",
@@ -807,16 +856,23 @@ async function getAnalysisInput(referenceDate?: string | Date) {
       drr.metrics as metrics
     from daily_reports dr
     join daily_report_rows drr on drr.report_id = dr.id
-    where dr.report_date >= coalesce($1::date, current_date) - interval '29 days'
-      and ($1::date is null or dr.report_date <= $1::date)
+    where dr.report_date between coalesce($1::date, (
+      select max(latest.report_date) from daily_reports latest
+      where latest.completion_status = 'ready'
+        and latest.report_date <= (now() at time zone 'Europe/Minsk')::date
+        and exists (select 1 from daily_report_rows where report_id = latest.id)
+    )) - 29 and coalesce($1::date, (now() at time zone 'Europe/Minsk')::date)
+      and dr.completion_status = 'ready'
     order by dr.report_date desc, drr.substation_code, drr.inventory_number
   `, [referenceDateValue ?? null])
 
-  const reportsByDate = new Map<string, { completionStatus: string; reportDate: string; rows: DailyReportRow[] }>()
+  const reportsByDate = new Map<string, { completionStatus: string; hourlyLoad?: number[]; source: string; reportDate: string; rows: DailyReportRow[] }>()
 
   for (const row of reportsResult.rows) {
     const report = reportsByDate.get(row.reportDate) ?? {
       completionStatus: row.completionStatus,
+      hourlyLoad: row.hourlyLoad ?? undefined,
+      source: row.source,
       reportDate: row.reportDate,
       rows: [],
     }
@@ -870,6 +926,8 @@ async function getAnalysisInput(referenceDate?: string | Date) {
     generatedAt: referenceDateValue ? `${referenceDateValue}T20:00:00+03:00` : new Date().toISOString(),
     periodEnd,
     periodStart,
+    incidents: await getAnalyticsIncidents(periodEnd),
+    weather: undefined as Awaited<ReturnType<typeof getAnalysisWeather>>,
     repairs: repairsResult.rows,
     reports,
     thresholds: thresholdsResult.rows,
@@ -925,11 +983,12 @@ async function requestCloudflareAttempt(input: AnalysisInput, attempt: Cloudflar
       messages: [
         { role: 'system', content: [
           'Analyze traction substation equipment from daily reports. Return only JSON matching the provided schema. All human-readable text MUST be Russian.',
+          'Use relevant dated incidents and Brest weather as context when supplied. Reports marked demo and demo incidents are synthetic and are not evidence of real-world failure. Use a nominal rating only when a report metric is explicitly labelled as nominal and its unit matches. Match custom metric IDs to their configuration card titles. Configured threshold ranges are not equipment ratings.',
           'Evaluate EVERY inventory number, including healthy equipment. Use latestDevices, deviceHistory and configured thresholds. Do not copy previous warnings or invent measurements, thresholds, failure probabilities or nominal capacities.',
           'Offline equipment can be a planned reserve, so offline alone is not proof of failure. Alarm/fault must be reflected as critical. Explain observed deviations and missing data.',
           'For each device: assessment (short sentence), level, riskIndex (0..29 low, 30..59 medium, 60..79 high, 80..100 critical; heuristic severity, NOT failure probability), factors (up to 3), recommendations (1-3), forecast (powerDay,temperatureDay,explanation), repairNeeded.',
           'Predict power and temperature for 24 hours only if history supports it; otherwise use null and explain why. Future values are estimates, never facts. Do not predict a failure probability.',
-          'stationForecast estimates the SUM of power for ONLY the supplied latestDevices (this is part of a substation). Return forecastHour,forecastDay,forecastWeek,forecastMonth or null if unsupported, plus explanation. No weather or real-time measurements are available.',
+          'stationForecast estimates the SUM of power for ONLY the supplied latestDevices (this is part of a substation). Return forecastHour,forecastDay,forecastWeek,forecastMonth or null if unsupported, plus explanation.',
           'Dates refer to periodEnd, not today. Keep text concise, <=100 characters per explanation. JSON schema:', JSON.stringify(schema),
         ].join('\n') },
         { role: 'user', content: `Исходные данные для анализа:\n${JSON.stringify(payload)}\nВерни devices с ОБЯЗАТЕЛЬНЫМИ ключами: ${devices.map(device => device.inventoryNumber).join(', ')}. Оцени каждый прибор, включая исправные. Также верни stationForecast. Никаких других разделов.` },
@@ -1010,6 +1069,7 @@ export async function requestStationAnalyses(input: AnalysisInput) {
       const ids = new Set(devices.map(device => device.inventoryNumber))
       const stationInput = { ...input,
         reports: input.reports.map(report => ({ ...report, rows: report.rows.filter(row => ids.has(row.inventoryNumber)) })),
+        incidents: input.incidents?.filter(item => item.substation === station),
         warnings: input.warnings.filter(item => normalizeTractionSubstation(item.location) === station),
         repairs: input.repairs.filter(item => normalizeTractionSubstation(item.substation) === station),
       }
@@ -1021,7 +1081,10 @@ export async function requestStationAnalyses(input: AnalysisInput) {
   const forecastKeys = ['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth']
   const forecastStations = stations.map(station => {
     const parts = results.flatMap(result => normalizeArray(result.loadForecast?.substations) as Array<Record<string, unknown>>).filter(item => item.name === station)
-    return { name: station, forecastSource: parts.some(item => item.forecastSource === 'report-trend') ? 'report-trend' : 'ai', ...Object.fromEntries(forecastKeys.map(key => [key, parts.length && parts.every(item => typeof item[key] === 'number') ? parts.reduce((total, item) => total + Number(item[key]), 0) : null])),
+    const periodSources = Object.fromEntries(['hour', 'day', 'week', 'month'].map(period => [
+      period, parts.every(item => (item.periodSources as Record<string, string> | undefined)?.[period] === 'ai') ? 'ai' : 'report-trend',
+    ]))
+    return { name: station, periodSources, forecastSource: parts.some(item => item.forecastSource === 'report-trend') ? 'report-trend' : 'ai', ...Object.fromEntries(forecastKeys.map(key => [key, parts.length && parts.every(item => typeof item[key] === 'number') ? parts.reduce((total, item) => total + Number(item[key]), 0) : null])),
       risk: parts.some(item => item.risk === 'Критический') ? 'Критический' : parts.some(item => item.risk === 'Высокий') ? 'Высокий' : parts.some(item => item.risk === 'Средний') ? 'Средний' : parts.length ? 'Низкий' : 'Нет оценки',
       factors: Array.from(new Set(parts.flatMap(item => normalizeArray(item.factors)))),
     }
@@ -1162,6 +1225,8 @@ export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, user
   const input = await getAnalysisInput()
   if (!input.reports.length) throw new Error('Нет строк ежедневных отчётов за последние 30 дней. Заполните отчёт для анализа.')
 
+  input.weather = await getAnalysisWeather(input.periodEnd)
+
   const analysisRow = await db.query<{ id: string }>(
     `
       insert into statistics_ai_analyses (period_start, period_end, status, model, trigger_type, request_payload, created_by)
@@ -1212,7 +1277,12 @@ export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, user
 
 export async function getReportAnalyticsData() {
   const input = await getAnalysisInput()
-  return buildReportTelemetry(input.reports, [])
+  return {
+    ...buildReportTelemetry(input.reports, []),
+    incidents: input.incidents,
+    loadForecast: normalizeLoadForecast(undefined, input),
+    demoHourly: Boolean(input.reports[0]?.hourlyLoad?.length),
+  }
 }
 
 export async function getLatestStatisticsAiAnalysis() {
