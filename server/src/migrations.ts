@@ -1,6 +1,7 @@
 import { db } from './db.js'
 import { schemaSql, seedSql, rolesSeedSql } from './schema.js'
 import { config } from './config.js'
+import { statisticsAiPartsSql } from './modules/analytics/analysis-parts.js'
 import { statisticsAiJobsSql } from './modules/analytics/ai-jobs.js'
 import { alarmCaseSql } from './modules/alarms/case-schema.js'
 
@@ -51,6 +52,7 @@ const migrations: Migration[] = [
     description: 'Store generated hourly load separately from daily report readings',
     sql: 'alter table daily_reports add column if not exists demo_hourly_load jsonb',
   },
+  { id: '0016_statistics_ai_parts', description: 'Persist completed analysis parts for quota-safe resume', sql: statisticsAiPartsSql },
 ]
 
 export async function runMigrations() {

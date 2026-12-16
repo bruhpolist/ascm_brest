@@ -26,6 +26,8 @@ test(
     try {
       const { schemaSql } = await import('../src/schema.ts')
       await db.query(schemaSql)
+      const { statisticsAiPartsSql } = await import('../src/modules/analytics/analysis-parts.ts')
+      await db.query(statisticsAiPartsSql)
       const {
         statisticsAiJobsSql,
         statisticsSchedule,
@@ -178,6 +180,10 @@ test(
         assert.equal(device.voltage, 600)
         assert.equal(device.metrics['device-power'], undefined, 'Remove only exact duplicate standard metrics')
         assert.equal(device.metrics['device-voltage'], 610, 'Keep conflicting metric values for quality checks')
+        const beforeResume = requests.length
+        await runStatisticsAiAnalysis('manual')
+        assert.equal(requests.length, beforeResume, 'Unchanged completed parts must be reused from PostgreSQL')
+        await db.query("update daily_report_rows set temperature = 36 where inventory_number = 'synthetic-1'")
         globalThis.fetch = async () =>
           Response.json(
             { success: false, errors: [{ code: 3036, message: 'synthetic Cloudflare quota failure' }] },
@@ -193,7 +199,7 @@ test(
               `select count(*)::int as n from statistics_ai_snapshots`,
             )
           ).rows[0].n,
-          1,
+          2,
           'Provider failure must not save fallback snapshots',
         )
       } finally {

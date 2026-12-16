@@ -1,4 +1,6 @@
 import { Agent } from 'undici'
+import { detailedRecentReports, summarizeReportHistory, reportThresholdFindings } from './analysis-history.js'
+import { analysisPartKey, postgresAnalysisPartStore, type AnalysisPartStore } from './analysis-parts.js'
 import { config, isCloudflareAiConfigured, isOpenRouterAiConfigured } from '../../config.js'
 import { db } from '../../db.js'
 import { buildReportTelemetry, normalizeDeviceAssessments, reportTrend } from './equipment-analysis.js'
@@ -21,6 +23,8 @@ type AnalysisWarning = {
 }
 
 type AnalysisResult = {
+  modelsUsed?: string[]
+  processing?: Record<string, unknown>
   dataQuality?: unknown[]
   loadForecast?: Record<string, unknown>
   repairs?: Record<string, unknown>
@@ -61,6 +65,9 @@ type DailyReportRow = {
 type AnalysisInput = Awaited<ReturnType<typeof getAnalysisInput>>
 
 type AnalysisRouting = { skipCloudflare: boolean; models: Set<string> }
+class AiOutputTooLarge extends Error {}
+type CachedAnalysisPart = { kind: 'result'; analysis: AnalysisResult; models: string[] } | { kind: 'split' }
+
 class AiProviderError extends Error {
   constructor(message: string, readonly status: number, readonly code?: number) { super(message) }
   get canRetryFormat() { return this.status === 400 && this.code !== 4006 }
@@ -467,6 +474,8 @@ export function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisR
     : metric)
 
   return {
+    modelsUsed: analysis.modelsUsed,
+    processing: analysis.processing,
     dataQuality: [
       { level: 'info', message: `Отчёт за ${input.periodEnd}; приборов ${devices.length}, оценено ИИ ${telemetry.deviceAnalyses.filter(item => item.source === 'ai').length}.` },
       ...(input.periodEnd < formatMinskDate() ? [{ level: 'warning', message: `Данные устарели: последний отчёт ${input.periodEnd}. Это не текущее состояние оборудования.` }] : []),
@@ -701,43 +710,13 @@ function buildBaselineLoadForecast(input: AnalysisInput) {
 }
 
 export function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, tiny = false) {
-  const sourceReports = tiny ? input.reports.slice(0, 10) : input.reports
-  const reports = sourceReports.map((report) => {
-    const rows = report.rows
-    const anomalies = [...rows]
-      .sort((left, right) => (
-        Math.max(right.temperature ?? 0, (right.current ?? 0) / 10, (right.power ?? 0) * 20)
-        - Math.max(left.temperature ?? 0, (left.current ?? 0) / 10, (left.power ?? 0) * 20)
-      ))
-      .slice(0, Math.max(3, Math.ceil(maxAnomalies / Math.max(1, input.reports.length))))
-      .map((row) => ({
-        current: row.current,
-        deviceId: row.deviceId,
-        equipment: row.deviceName,
-        inventoryNumber: row.inventoryNumber,
-        location: row.substationCode,
-        power: row.power,
-        temperature: row.temperature,
-        voltage: row.voltage,
-      }))
-
-    return {
-      completionStatus: report.completionStatus,
-      metrics: {
-        averageCurrent: average(rows.map((row) => row.current)),
-        averagePower: average(rows.map((row) => row.power)),
-        averageTemperature: average(rows.map((row) => row.temperature)),
-        averageVoltage: average(rows.map((row) => row.voltage)),
-        maxCurrent: max(rows.map((row) => row.current)),
-        maxPower: max(rows.map((row) => row.power)),
-        maxTemperature: max(rows.map((row) => row.temperature)),
-        totalPower: sum(rows.map((row) => row.power)),
-      },
-      reportDate: report.reportDate,
-      rowsCount: rows.length,
-      topRows: anomalies,
-    }
-  })
+  // Preserve all observations locally; only the most recent three calendar days are verbose in the prompt.
+  const sourceReports = detailedRecentReports(input.reports, input.periodEnd)
+  const reports = input.reports.map(report => ({ reportDate: report.reportDate, source: report.source,
+    rowsCount: report.rows.length, totalPower: report.rows.some(row => row.power != null) ? sum(report.rows.map(row => row.power)) : null,
+    maxTemperature: report.rows.some(row => row.temperature != null) ? max(report.rows.map(row => row.temperature)) : null }))
+  void maxAnomalies
+  void tiny
 
   return {
     generatedAt: input.generatedAt,
@@ -762,14 +741,17 @@ export function compactAnalysisInput(input: AnalysisInput, maxAnomalies = 20, ti
       devices: report.rows.map(row => ({ inventoryNumber: row.inventoryNumber, deviceStatus: row.deviceStatus,
         current: row.current, voltage: row.voltage, temperature: row.temperature, power: row.power, metrics: row.metrics })),
     })),
-    incidents: input.incidents?.slice(0, 20),
+    historySummary: summarizeReportHistory(input.reports, input.periodEnd),
+    weekSummary: summarizeReportHistory(input.reports.filter(report => Date.parse(report.reportDate) >= Date.parse(input.periodEnd) - 6 * 86400000), input.periodEnd, true),
+    thresholdFindings: reportThresholdFindings(input.reports, input.thresholds),
+    incidents: input.incidents,
     weather: input.weather,
     periodEnd: input.periodEnd,
     periodStart: input.periodStart,
-    repairs: input.repairs.slice(0, tiny ? 8 : 20),
+    repairs: input.repairs,
     reports,
-    thresholds: tiny ? [] : input.thresholds,
-    existingWarningRefs: input.warnings.filter((warning) => warning.active !== false).slice(0, tiny ? 12 : 30).map((warning) => ({
+    thresholds: input.thresholds,
+    existingWarningRefs: input.warnings.filter((warning) => warning.active !== false).map((warning) => ({
       externalKey: warning.externalKey,
       equipment: warning.equipment,
       location: warning.location,
@@ -914,18 +896,17 @@ async function getAnalysisInput(referenceDate?: string | Date) {
   const warningsResult = await db.query(`
     select external_key as "externalKey", severity, title, event_time as "time", description, equipment, location, actions, active
     from warnings
-    order by active desc, updated_at desc
-    limit 50
+    where active = true
+    order by updated_at desc
   `)
 
   const repairsResult = await db.query(`
     select substation, equipment, repair_type as "repairType", planned_date::text as date, start_time::text as "startTime",
       end_time::text as "endTime", priority, reason, impact, status
     from repairs
-    where planned_date >= current_date - interval '30 days'
+    where planned_date between $1::date - 29 and $1::date + 30 or status = 'in-progress'
     order by planned_date desc, start_time desc
-    limit 50
-  `)
+  `, [Array.from(reportsByDate.keys())[0] ?? referenceDateValue ?? formatMinskDate()])
 
   const reports = Array.from(reportsByDate.values())
   const periodEnd = reports[0]?.reportDate ?? formatMinskDate()
@@ -967,19 +948,19 @@ async function requestEquipmentAnalysisAttempt(input: AnalysisInput, attempt: Eq
   const devices = input.reports[0]?.rows ?? []
   const payload = compactAnalysisInput(input, 32, false)
   const numeric = { type: ['number', 'null'] }
-  const strings = { type: 'array', items: { type: 'string' }, maxItems: 3 }
+  const strings = { type: 'array', items: { type: 'string', maxLength: 120 }, maxItems: 3 }
   const deviceSchema = { type: 'object', additionalProperties: false,
     properties: {
-      assessment: { type: 'string', minLength: 1 }, level: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
-      riskIndex: { type: 'number', minimum: 0, maximum: 100 }, factors: strings, recommendations: { ...strings, minItems: 1 },
-      forecast: { type: 'object', additionalProperties: false, properties: { powerDay: numeric, temperatureDay: numeric, explanation: { type: 'string' } }, required: ['powerDay', 'temperatureDay', 'explanation'] },
+      assessment: { type: 'string', minLength: 1, maxLength: 160 }, level: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+      riskIndex: { type: 'number', minimum: 0, maximum: 100 }, factors: strings, recommendations: { ...strings, minItems: 1, maxItems: 2 },
+      forecast: { type: 'object', additionalProperties: false, properties: { powerDay: numeric, temperatureDay: numeric, explanation: { type: 'string', minLength: 1, maxLength: 160 } }, required: ['powerDay', 'temperatureDay', 'explanation'] },
       repairNeeded: { type: 'boolean' },
     }, required: ['assessment', 'level', 'riskIndex', 'factors', 'recommendations', 'forecast', 'repairNeeded'],
   }
   const schema = { type: 'object', additionalProperties: false, properties: {
     devices: { type: 'object', additionalProperties: false, properties: Object.fromEntries(devices.map(device => [device.inventoryNumber, deviceSchema])), required: devices.map(device => device.inventoryNumber) },
     stationForecast: { type: 'object', additionalProperties: false,
-      properties: { forecastHour: numeric, forecastDay: numeric, forecastWeek: numeric, forecastMonth: numeric, explanation: { type: 'string' } },
+      properties: { forecastHour: numeric, forecastDay: numeric, forecastWeek: numeric, forecastMonth: numeric, explanation: { type: 'string', minLength: 1, maxLength: 160 } },
       required: ['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth', 'explanation'],
     },
   }, required: ['devices', 'stationForecast'] }
@@ -990,18 +971,19 @@ async function requestEquipmentAnalysisAttempt(input: AnalysisInput, attempt: Eq
     method: 'POST', headers: { Authorization: `Bearer ${openrouter ? config.openrouterApiKey : config.cloudflareApiToken}`, 'Content-Type': 'application/json' },
     dispatcher: cloudflareDispatcher,
     signal: AbortSignal.timeout(timeoutMs), body: JSON.stringify({
-      model: attempt.model, ...(openrouter ? { max_tokens: 8192, provider: { max_price: { prompt: 0, completion: 0 } } } : { max_completion_tokens: 8192 }), temperature: 0.1, stream: false,
+      model: attempt.model, ...(openrouter ? { max_tokens: 8192, reasoning: { enabled: false }, provider: { max_price: { prompt: 0, completion: 0 } } } : { max_completion_tokens: 8192 }), temperature: 0.1, stream: false,
       ...(attempt.responseFormat ? { response_format: { type: 'json_schema', json_schema: openrouter ? { name: 'equipment_analysis', strict: true, schema } : schema } } : {}),
       messages: [
         { role: 'system', content: [
           'Analyze traction substation equipment from daily reports. Return only JSON matching the provided schema. All human-readable text MUST be Russian.',
           'Use relevant dated incidents and Brest weather as context when supplied. Reports marked demo and demo incidents are synthetic and are not evidence of real-world failure. Use a nominal rating only when a report metric is explicitly labelled as nominal and its unit matches. Match custom metric IDs to their configuration card titles. Configured threshold ranges are not equipment ratings.',
-          'Evaluate EVERY inventory number, including healthy equipment. Use latestDevices, deviceHistory and configured thresholds. Do not copy previous warnings or invent measurements, thresholds, failure probabilities or nominal capacities.',
+          'Evaluate EVERY inventory number, including healthy equipment. Detailed deviceHistory covers the latest 3 calendar days; use weekSummary and historySummary for longer dated trends, peaks, status changes, missing values and all custom metrics. A summary constant means all recorded values were identical. In thresholdFindings, checkedMetrics without a finding were within range for all known observations; a null latest means no measurement. Use server thresholdFindings and configured thresholds. Do not copy previous warnings or invent measurements, thresholds, failure probabilities or nominal capacities.',
           'Offline equipment can be a planned reserve, so offline alone is not proof of failure. Alarm/fault must be reflected as critical. Explain observed deviations and missing data.',
-          'For each device: assessment (short sentence), level, riskIndex (0..29 low, 30..59 medium, 60..79 high, 80..100 critical; heuristic severity, NOT failure probability), factors (up to 3), recommendations (1-3), forecast (powerDay,temperatureDay,explanation), repairNeeded.',
+          'For each device: assessment (short sentence), level, riskIndex (0..29 low, 30..59 medium, 60..79 high, 80..100 critical; heuristic severity, NOT failure probability), factors (up to 3), recommendations (1-2 concise actions), forecast (powerDay,temperatureDay,explanation), repairNeeded.',
           'Predict power and temperature for 24 hours only if history supports it; otherwise use null and explain why. Future values are estimates, never facts. Do not predict a failure probability.',
           'stationForecast estimates the SUM of power for ONLY the supplied latestDevices (this is part of a substation). Return forecastHour,forecastDay,forecastWeek,forecastMonth or null if unsupported, plus explanation.',
-          'Dates refer to periodEnd, not today. Keep text concise, <=100 characters per explanation. JSON schema:', JSON.stringify(schema),
+          'Dates refer to periodEnd, not today. Keep text concise, <=120 characters per recommendation. No reasoning prose, only the final JSON.',
+          ...(attempt.responseFormat ? [] : ['JSON schema:', JSON.stringify(schema)]),
         ].join('\n') },
         { role: 'user', content: `Исходные данные для анализа:\n${JSON.stringify(payload)}\nВерни devices с ОБЯЗАТЕЛЬНЫМИ ключами: ${devices.map(device => device.inventoryNumber).join(', ')}. Оцени каждый прибор, включая исправные. Также верни stationForecast. Никаких других разделов.` },
       ],
@@ -1010,17 +992,33 @@ async function requestEquipmentAnalysisAttempt(input: AnalysisInput, attempt: Eq
   const data = await response.json().catch(() => null) as { model?: string; success?: boolean; errors?: Array<{ message?: string; code?: number }>; error?: { message?: string; code?: number }; choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }> } | null
   if (!response.ok || data?.success === false || data?.error) throw new AiProviderError(data?.error?.message || data?.errors?.map(item => item.message).join('; ') || `${provider} HTTP ${response.status}`, response.status, data?.error?.code ?? data?.errors?.[0]?.code)
   const choice = data?.choices?.[0]
-  if (choice?.finish_reason === 'length') throw new Error('ИИ-сервис обрезал ответ по лимиту токенов')
+  if (choice?.finish_reason === 'length') throw new AiOutputTooLarge(`ИИ-сервис обрезал ответ по лимиту токенов (${provider}:${data?.model || attempt.model})`)
   const parsed = extractJson(getMessageContent(choice?.message?.content)) as { devices?: Record<string, unknown>; stationForecast?: Record<string, unknown> }
   if (!parsed?.devices || typeof parsed.devices !== 'object' || Array.isArray(parsed.devices) || !parsed.stationForecast) throw new Error('ИИ не вернула оценки приборов и прогноз')
   const rawAssessments = Object.entries(parsed.devices).map(([inventoryNumber, value]) => ({ ...(value && typeof value === 'object' ? value : {}), inventoryNumber }))
   const assessments = normalizeDeviceAssessments(rawAssessments, devices)
   if (assessments.some(item => item.source !== 'ai')) throw new Error('ИИ не оценила все приборы группы')
   if (assessments.some(item => !item.recommendations.length)) throw new Error('ИИ не дала рекомендации каждому прибору')
-  routing?.models.add(`${provider}:${data?.model || attempt.model}`)
+  const keys = new Set(devices.map(device => device.inventoryNumber))
+  if (Object.keys(parsed.devices).some(key => !keys.has(key))) throw new Error('ИИ вернула неизвестный прибор')
+  for (const raw of Object.values(parsed.devices)) {
+    const item = raw as Record<string, unknown>
+    const forecast = item.forecast as Record<string, unknown> | undefined
+    if (!['low', 'medium', 'high', 'critical'].includes(String(item.level)) || typeof item.riskIndex !== 'number' || !Number.isFinite(item.riskIndex)
+      || !Array.isArray(item.factors) || typeof item.repairNeeded !== 'boolean' || !forecast || typeof forecast.explanation !== 'string' || !forecast.explanation.trim()
+      || !['powerDay', 'temperatureDay'].every(key => forecast[key] === null || typeof forecast[key] === 'number' && Number.isFinite(forecast[key]))) {
+      throw new Error('ИИ вернула неполную оценку прибора')
+    }
+  }
+  if (typeof parsed.stationForecast.explanation !== 'string' || !parsed.stationForecast.explanation.trim()
+    || !['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth'].every(key => parsed.stationForecast![key] === null || typeof parsed.stationForecast![key] === 'number' && Number.isFinite(parsed.stationForecast![key]))) {
+    throw new Error('ИИ вернула неполный прогноз подстанции')
+  }
+  const usedModel = `${provider}:${data?.model || attempt.model}`
+  routing?.models.add(usedModel)
   const elevated = assessments.filter(item => item.level !== 'low')
   const station = devices[0]?.substationCode
-  return normalizeAnalysis({
+  return { ...normalizeAnalysis({
     summary: { headline: `Анализ ${station}` },
     telemetry: { deviceAnalyses: assessments },
     risks: { recommendations: elevated.flatMap(item => item.recommendations.map(text => `${devices.find(device => device.inventoryNumber === item.inventoryNumber)!.deviceName} (${station}): ${text}`)) },
@@ -1036,7 +1034,7 @@ async function requestEquipmentAnalysisAttempt(input: AnalysisInput, attempt: Eq
       return device && assessment ? { substation: station, equipment: device.deviceName, repairType: 'Осмотр и диагностика', date: '', time: '', priority: assessment.level === 'critical' ? 'Срочно' : 'Высокий', reason: assessment.recommendations.join('; '), impact: 'Требует согласования диспетчером', status: 'proposed' } : null
     }).filter(Boolean) },
     loadForecast: { substations: [{ name: station, ...parsed.stationForecast, factors: [normalizeText(parsed.stationForecast.explanation, 'Оценка по истории отчётов', 200)], risk: elevated.some(item => item.level === 'critical') ? 'Критический' : elevated.length ? 'Высокий' : 'Низкий' }] },
-  }, input)
+  }, input), modelsUsed: [usedModel] }
 }
 
 export async function requestCloudflareAnalysis(input: AnalysisInput, routing?: AnalysisRouting) {
@@ -1059,6 +1057,7 @@ export async function requestCloudflareAnalysis(input: AnalysisInput, routing?: 
       // Keep both format attempts within a single overall deadline.
       return await requestEquipmentAnalysisAttempt(input, attempt, remaining, 'cloudflare', routing)
     } catch (error) {
+      if (error instanceof AiOutputTooLarge) throw error
       const message = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
         ? 'Cloudflare не ответил за отведённое время'
         : error instanceof Error ? error.message : 'неизвестная ошибка'
@@ -1076,6 +1075,7 @@ async function requestAnalysisWithFallback(input: AnalysisInput, routing: Analys
   if (!routing.skipCloudflare && isCloudflareAiConfigured()) {
     try { return await requestCloudflareAnalysis(input, routing) }
     catch (error) {
+      if (error instanceof AiOutputTooLarge) throw error
       cloudflareError = error instanceof Error ? error.message : 'Ошибка Cloudflare'
       // Once a provider fails, keep the remaining batches of this run on the reserve.
       routing.skipCloudflare = true
@@ -1093,6 +1093,7 @@ async function requestAnalysisWithFallback(input: AnalysisInput, routing: Analys
     try {
       return await requestEquipmentAnalysisAttempt(input, { compact: true, model: config.openrouterModel, name: 'OpenRouter', responseFormat }, remaining, 'openrouter', routing)
     } catch (error) {
+      if (error instanceof AiOutputTooLarge) throw error
       errors.push(`OpenRouter: ${error instanceof Error ? error.message : 'Ошибка анализа'}`)
       if (error instanceof AiProviderError && !error.canRetryFormat) break
       if (error instanceof Error && ['TimeoutError', 'AbortError', 'TypeError'].includes(error.name)) break
@@ -1101,28 +1102,69 @@ async function requestAnalysisWithFallback(input: AnalysisInput, routing: Analys
   throw new Error(errors.join(' | ') || 'OpenRouter не ответил за отведённое время')
 }
 
-export async function requestStationAnalyses(input: AnalysisInput) {
+export async function requestStationAnalyses(input: AnalysisInput, store?: AnalysisPartStore<CachedAnalysisPart>) {
   const routing: AnalysisRouting = { skipCloudflare: !isCloudflareAiConfigured(), models: new Set() }
   const stations = Array.from(new Set(input.reports[0]?.rows.map(row => row.substationCode) ?? []))
-  // Small groups keep model output bounded and allow validating coverage of every inventory number.
   const batches = stations.flatMap(station => {
     const devices = input.reports[0].rows.filter(row => row.substationCode === station)
-    return Array.from({ length: Math.ceil(devices.length / 6) }, (_, index) => ({ station, devices: devices.slice(index * 6, index * 6 + 6) }))
+    return Array.from({ length: Math.ceil(devices.length / 6) }, (_, index) => devices.slice(index * 6, index * 6 + 6))
   })
+  let reusedParts = 0, generatedParts = 0, splitBatches = 0
+  async function processBatch(devices: DailyReportRow[]): Promise<AnalysisResult[]> {
+    const station = devices[0].substationCode
+    const ids = new Set(devices.map(device => device.inventoryNumber))
+    const stationInput = { ...input,
+      reports: input.reports.map(report => ({ ...report, rows: report.rows.filter(row => ids.has(row.inventoryNumber)) })),
+      incidents: input.incidents?.filter(item => !item.substation || item.substation === station),
+      warnings: input.warnings.filter(item => normalizeTractionSubstation(item.location) === station && !item.externalKey?.startsWith('ai-device-')),
+      repairs: input.repairs.filter(item => normalizeTractionSubstation(item.substation) === station),
+    }
+    const key = analysisPartKey({ version: 'equipment-parts.v2', input: stationInput,
+      providers: [isCloudflareAiConfigured() ? config.cloudflareModel : null, isOpenRouterAiConfigured() ? config.openrouterModel : null] })
+    const cached = await store?.load(key)
+    if (cached?.kind === 'result') {
+      const assessments = normalizeDeviceAssessments(cached.analysis.telemetry?.deviceAnalyses, devices)
+      if (assessments.every(item => item.source === 'ai' && item.recommendations.length)) {
+        cached.models.forEach(model => routing.models.add(model)); reusedParts++
+        return [cached.analysis]
+      }
+    }
+    const split = async () => {
+      splitBatches++
+      const middle = Math.ceil(devices.length / 2)
+      // Sequential children keep the global maximum of two in-flight model requests.
+      const left = await processBatch(devices.slice(0, middle))
+      const right = await processBatch(devices.slice(middle))
+      return [...left, ...right]
+    }
+    if (cached?.kind === 'split' && devices.length > 1) return split()
+    try {
+      const analysis = await requestAnalysisWithFallback(stationInput, routing)
+      await store?.save(key, { kind: 'result', analysis, models: analysis.modelsUsed ?? [] })
+      generatedParts++
+      return [analysis]
+    } catch (error) {
+      if (error instanceof AiOutputTooLarge && devices.length > 1) {
+        await store?.save(key, { kind: 'split' })
+        return split()
+      }
+      throw new Error(`${station} (${devices.map(device => device.inventoryNumber).join(', ')}): ${error instanceof Error ? error.message : 'Ошибка анализа'}`)
+    }
+  }
   const results: AnalysisResult[] = []
   for (let offset = 0; offset < batches.length; offset += 2) {
-    const group = await Promise.all(batches.slice(offset, offset + 2).map(async ({ station, devices }) => {
-      const ids = new Set(devices.map(device => device.inventoryNumber))
-      const stationInput = { ...input,
-        reports: input.reports.map(report => ({ ...report, rows: report.rows.filter(row => ids.has(row.inventoryNumber)) })),
-        incidents: input.incidents?.filter(item => item.substation === station),
-        warnings: input.warnings.filter(item => normalizeTractionSubstation(item.location) === station),
-        repairs: input.repairs.filter(item => normalizeTractionSubstation(item.substation) === station),
-      }
-      try { return await requestAnalysisWithFallback(stationInput, routing) }
-      catch (error) { throw new Error(`${station} (${devices.map(device => device.inventoryNumber).join(', ')}): ${error instanceof Error ? error.message : 'Ошибка анализа'}`) }
-    }))
-    results.push(...group)
+    // Wait for both parts before failing so successful work is durably saved first.
+    const group = await Promise.allSettled(batches.slice(offset, offset + 2).map(processBatch))
+    for (const part of group) if (part.status === 'fulfilled') results.push(...part.value)
+    const failures = group.filter((part): part is PromiseRejectedResult => part.status === 'rejected')
+    if (failures.length) throw new Error(failures.map(part => String(part.reason?.message ?? part.reason)).join(' | ')
+      + (store ? '. Готовые части сохранены; повторный запуск использует их при неизменных исходных данных.' : ''))
+  }
+  const assessedIds = results.flatMap(result => normalizeArray(result.telemetry?.deviceAnalyses) as Array<{ inventoryNumber: string; source?: string }>)
+    .filter(item => item.source === 'ai').map(item => item.inventoryNumber)
+  const expectedIds = input.reports[0]?.rows.map(row => row.inventoryNumber) ?? []
+  if (assessedIds.length !== expectedIds.length || new Set(assessedIds).size !== expectedIds.length || expectedIds.some(id => !assessedIds.includes(id))) {
+    throw new Error('Анализ неполон: отсутствуют или повторяются оценки приборов')
   }
   const forecastKeys = ['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth']
   const forecastStations = stations.map(station => {
@@ -1145,7 +1187,10 @@ export async function requestStationAnalyses(input: AnalysisInput) {
     repairs: { proposedRepairs: results.flatMap(result => normalizeArray(result.repairs?.proposedRepairs)), recommendations: results.flatMap(result => normalizeArray(result.repairs?.recommendations)) },
     loadForecast: { substations: forecastStations },
   }, input)
-  return { ...analysis, modelsUsed: Array.from(routing.models) }
+  return { ...analysis, modelsUsed: Array.from(routing.models),
+    processing: { version: 'equipment-parts.v2', detailedHistoryDays: 3, totalHistoryReports: input.reports.length, reusedParts, generatedParts, splitBatches,
+      coverage: { devices: expectedIds.length, assessed: assessedIds.length, sections: ['overview', 'telemetry', 'risks', 'loadForecast', 'repairs', 'warnings'] } },
+  }
 }
 
 async function applyAnalysis(analysis: AnalysisResult) {
@@ -1285,7 +1330,7 @@ export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, user
   const analysisId = analysisRow.rows[0].id
 
   try {
-    const analysis = await requestStationAnalyses(input)
+    const analysis = await requestStationAnalyses(input, postgresAnalysisPartStore<CachedAnalysisPart>())
     await applyAnalysis(analysis)
     await saveStatisticsAiSnapshot(analysisId, input, analysis)
 
@@ -1368,6 +1413,8 @@ export async function getLatestStatisticsAiAnalysis() {
   const snapshotPayload = row.snapshotId
     ? {
       dataQuality: row.dataQuality,
+      modelsUsed: row.responsePayload?.modelsUsed,
+      processing: row.responsePayload?.processing,
       loadForecast: row.loadForecast,
       repairs: row.repairs,
       risks: row.risks,
