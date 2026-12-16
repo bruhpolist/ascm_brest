@@ -55,31 +55,44 @@ export function connectRealtime(onMessage: (event: RealtimeEvent) => void) {
   let socket: WebSocket | null = null
   let reconnectTimer: number | undefined
   let isClosed = false
+  let reconnectDelay = 1500
 
   function connect() {
-    socket = new WebSocket(WS_URL)
+    if (isClosed) return
+    const connection = new WebSocket(WS_URL)
+    socket = connection
 
-    socket.addEventListener('message', (event) => {
+    connection.addEventListener('open', () => {
+      reconnectDelay = 1500
+      // Closing while CONNECTING aborts the handshake and produces browser errors.
+      // A subscription removed during the handshake closes cleanly once it opens.
+      if (isClosed) connection.close(1000)
+    })
+    connection.addEventListener('message', (event) => {
+      if (isClosed) return
       try {
         onMessage(JSON.parse(event.data) as RealtimeEvent)
       } catch {
         // Ignore malformed realtime messages.
       }
     })
-
-    socket.addEventListener('close', () => {
+    connection.addEventListener('close', () => {
+      if (socket === connection) socket = null
       if (!isClosed) {
-        reconnectTimer = window.setTimeout(connect, 1500)
+        reconnectTimer = window.setTimeout(connect, reconnectDelay)
+        reconnectDelay = Math.min(reconnectDelay * 2, 30_000)
       }
     })
   }
 
-  connect()
+  // React StrictMode can subscribe/unsubscribe in the same turn; do not start
+  // a connection for an effect that has already been cleaned up.
+  reconnectTimer = window.setTimeout(connect, 0)
 
   return () => {
     isClosed = true
     window.clearTimeout(reconnectTimer)
-    socket?.close()
+    if (socket?.readyState === WebSocket.OPEN) socket.close(1000)
   }
 }
 
