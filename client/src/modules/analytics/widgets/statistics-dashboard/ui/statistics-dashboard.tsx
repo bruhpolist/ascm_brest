@@ -1,4 +1,4 @@
-import { Brain, Download, RotateCw, LayoutTemplate } from 'lucide-react'
+import { Brain, Download, RotateCw, LayoutTemplate, CalendarClock } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../../../features/auth/model/use-auth'
@@ -222,7 +222,12 @@ export function StatisticsDashboard({
           запустить повторно.
         </p>
       ) : null}
-      {analysis?.dataQuality?.map((item, index) => <p key={index} className={item.level === 'warning' ? 'statistics-ai-error' : 'analytics-section-description'}>{item.message}</p>)}
+      {analysis?.dataQuality?.map((item, index) => item.code === 'source-report-age' ? (
+        <div key={index} className="statistics-source-age" role="status">
+          <CalendarClock size={20} aria-hidden="true" />
+          <div><strong>{isAnalyzing ? 'Выполняется новый анализ. Показан предыдущий результат.' : aiStatus?.job?.status === 'failed' ? 'Показан предыдущий успешный анализ.' : 'ИИ-анализ завершён. Используются отчётные показания.'}</strong><p>{item.message}</p></div>
+        </div>
+      ) : <p key={index} className={item.level === 'warning' ? 'statistics-ai-error' : 'analytics-section-description'}>{item.message}</p>)}
       {analysisError ? (
         <p className="statistics-ai-error">{analysisError}</p>
       ) : null}

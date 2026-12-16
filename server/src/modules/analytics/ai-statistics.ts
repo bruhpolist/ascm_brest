@@ -478,7 +478,7 @@ export function normalizeAnalysis(raw: unknown, input: AnalysisInput): AnalysisR
     processing: analysis.processing,
     dataQuality: [
       { level: 'info', message: `Отчёт за ${input.periodEnd}; приборов ${devices.length}, оценено ИИ ${telemetry.deviceAnalyses.filter(item => item.source === 'ai').length}.` },
-      ...(input.periodEnd < formatMinskDate() ? [{ level: 'warning', message: `Данные устарели: последний отчёт ${input.periodEnd}. Это не текущее состояние оборудования.` }] : []),
+      ...(input.periodEnd < formatMinskDate() ? [{ level: 'warning', code: 'source-report-age', message: `Последний готовый отчёт — ${input.periodEnd}. ИИ анализирует эти показания. Чтобы обновить исходные данные, завершите новый ежедневный отчёт.` }] : []),
       ...(input.reports[0]?.completionStatus !== 'ready' ? [{ level: 'warning', message: 'Последний отчёт не завершён.' }] : []),
     ],
     loadForecast: normalizeLoadForecast(analysis.loadForecast, input),

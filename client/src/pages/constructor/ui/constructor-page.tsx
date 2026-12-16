@@ -1,3 +1,5 @@
+import './constructor.css'
+import { readSchemeLibrary, storeLibraryDocument } from '../model/scheme-library'
 import { isAutoSizedLabel } from '../../../shared/lib/scheme-labels'
 import { useSchemeFonts } from '../../../shared/lib/use-scheme-fonts'
 import { renderElement, getElementSize, getDefaultScheme, prepareSchemeDocument, resolveSchemeSignals, hasSwitchState, isSchemeDocument, readStoredScheme, stationSchemeKey, busColorMap, elementSize, type Point, type SchemeElementKind, type VoltageBusColor, type ElementState, type SchemeElement, type SchemeLine, type ConstructorSchemeDocument } from '../../../shared/ui/scheme-elements'
@@ -5,6 +7,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, t
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowDownUp,
+  ArrowLeft,
+  X,
+  Scan,
   ArrowRight,
   CornerDownRight,
   Download,
@@ -92,7 +97,7 @@ const CONSTRUCTOR_STORAGE_KEY = 'ascm:constructor:scheme:v1'
 const tools: Tool[] = [
   { kind: 'arrow_up', label: 'Стрелка вверх', description: 'Направление потока вверх', icon: ArrowDownUp },
   { kind: 'arrow_down', label: 'Стрелка вниз', description: 'Направление потока вниз', icon: ArrowDownUp },
-  { kind: 'direction_indicator', label: 'Указатель направления', description: 'Треугольный указатель из макета', icon: CornerDownRight },
+  { kind: 'direction_indicator', label: 'Указатель направления', description: 'Направление потока', icon: CornerDownRight },
   { kind: 'negative_separator', label: 'Разъединитель −600 В', description: 'Включён / отключён', icon: Zap },
   {
     kind: 'oil_switch',
@@ -121,7 +126,7 @@ const tools: Tool[] = [
   {
     kind: 'section_separator',
     label: 'Секционный разъединитель',
-    description: 'section_separator',
+    description: 'Связь между секциями',
     icon: Rows3,
   },
   {
@@ -133,7 +138,7 @@ const tools: Tool[] = [
   {
     kind: 'transistor',
     label: 'Транзистор',
-    description: 'transistor из SVG',
+    description: 'Электронный ключ',
     icon: Square,
   },
   {
@@ -151,7 +156,7 @@ const tools: Tool[] = [
   {
     kind: 'double_y_indicator',
     label: 'Индикатор Y',
-    description: 'Component 16',
+    description: 'Измерительный индикатор',
     icon: Grid3X3,
   },
   {
@@ -559,7 +564,7 @@ function createSchemeElement(
   }
 }
 
-function createSchemeDocument(elements: SchemeElement[], lines: SchemeLine[], substationNumber = 1, canvas?: ConstructorSchemeDocument['canvas'], sections?: ConstructorSchemeDocument['sections']): ConstructorSchemeDocument {
+function createSchemeDocument(elements: SchemeElement[], lines: SchemeLine[], substationNumber = 1, canvas?: ConstructorSchemeDocument['canvas'], sections?: ConstructorSchemeDocument['sections'], identity?: Pick<ConstructorSchemeDocument, 'schemeId' | 'name'>): ConstructorSchemeDocument {
   return prepareSchemeDocument({
     elements,
     geometryRevision: 2,
@@ -569,6 +574,7 @@ function createSchemeDocument(elements: SchemeElement[], lines: SchemeLine[], su
     lines,
     substationNumber,
     name: `Тяговая подстанция №${substationNumber}`,
+    ...identity,
     version: 1,
   })
 }
@@ -617,6 +623,15 @@ export function ConstructorPage() {
   useSchemeFonts()
   const [initialDocument] = useState(() => readStoredScheme(CONSTRUCTOR_STORAGE_KEY) ?? readStoredScheme(stationSchemeKey(1)) ?? getDefaultScheme(1))
   const initialBounds = initialDocument?.canvas
+  const [library, setLibrary] = useState(readSchemeLibrary)
+  const [activeSchemeId, setActiveSchemeId] = useState(initialDocument?.schemeId ?? `tp-${initialDocument?.substationNumber ?? 1}`)
+  const [schemeName, setSchemeName] = useState(initialDocument?.name ?? 'Тяговая подстанция №1')
+  const [isCreating, setIsCreating] = useState(false)
+  const [newSchemeName, setNewSchemeName] = useState('')
+  const [newSchemeStation, setNewSchemeStation] = useState(initialDocument?.substationNumber ?? 1)
+  const [newSchemeBasis, setNewSchemeBasis] = useState('empty')
+  const [creationError, setCreationError] = useState('')
+  const newNameRef = useRef<HTMLInputElement | null>(null)
   const [substationNumber, setSubstationNumber] = useState(initialDocument?.substationNumber ?? 1)
   const [previousDocument, setPreviousDocument] = useState<ConstructorSchemeDocument | null>(null)
   const [schemeSections, setSchemeSections] = useState(initialDocument?.sections)
@@ -627,9 +642,9 @@ export function ConstructorPage() {
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [isExpanded, setIsExpanded] = useState(false)
   const [isFullscreenClosing, setIsFullscreenClosing] = useState(false)
-  const [isToolbarHidden, setIsToolbarHidden] = useState(false)
+  const [isToolbarHidden, setIsToolbarHidden] = useState(() => window.innerWidth < 1000)
   const [isTopToolsHidden, setIsTopToolsHidden] = useState(false)
-  const [isPropertiesHidden, setIsPropertiesHidden] = useState(false)
+  const [isPropertiesHidden, setIsPropertiesHidden] = useState(true)
   const [activePaletteTab, setActivePaletteTab] = useState<PaletteTab>('auxiliary')
   const [placementTool, setPlacementTool] = useState<PlacementTool | null>(null)
   const [placementPoint, setPlacementPoint] = useState<Point | null>(null)
@@ -639,6 +654,11 @@ export function ConstructorPage() {
   const nextElementId = useRef(getNextNumericId(initialDocument?.elements ?? initialElements))
   const nextLineId = useRef(getNextNumericId(initialDocument?.lines ?? initialLines))
   const importInputRef = useRef<HTMLInputElement | null>(null)
+
+  const selectObject = (selection: Selected) => {
+    setSelected(selection)
+    if (selection) setIsPropertiesHidden(false)
+  }
 
   const selectedElement = useMemo(
     () =>
@@ -662,7 +682,7 @@ export function ConstructorPage() {
     () => [
       {
         id: 'auxiliary',
-        label: 'Вспомогательные элементы',
+        label: 'Обозначения',
         tools: tools.filter((tool) => !topToolKinds.includes(tool.kind) && !textToolKinds.includes(tool.kind)),
       },
       {
@@ -698,13 +718,15 @@ export function ConstructorPage() {
 
   const applySchemeDocument = (input: ConstructorSchemeDocument, message: string) => {
     const document = prepareSchemeDocument(input)
+    setSchemeName(document.name)
+    setActiveSchemeId(document.schemeId ?? `tp-${document.substationNumber ?? 1}`)
     setSchemeSections(document.sections)
     setSubstationNumber(document.substationNumber ?? 1)
     setCanvasBounds(document.canvas)
     fitCanvas(document.canvas)
     setElements(document.elements)
     setLines(document.lines)
-    setSelected(document.elements[0] ? { type: 'element', id: document.elements[0].id } : null)
+    setSelected(null)
     setPlacementTool(null)
     setPlacementPoint(null)
     setDragState(null)
@@ -713,28 +735,56 @@ export function ConstructorPage() {
     setSchemeMessage(message)
   }
 
-  const selectSubstation = (number: number) => {
-    setPreviousDocument(null)
-    localStorage.setItem(stationSchemeKey(substationNumber), JSON.stringify(createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)))
-    const saved = readStoredScheme(stationSchemeKey(number)) ?? getDefaultScheme(number)
-    applySchemeDocument(saved && isSchemeDocument(saved) ? saved : { ...createSchemeDocument(number === 1 ? initialElements : [], number === 1 ? initialLines : [], number) }, 'Схема подстанции выбрана')
+  const currentDocument = (): ConstructorSchemeDocument => createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections, {
+    name: schemeName,
+    ...(activeSchemeId.startsWith('custom-') ? { schemeId: activeSchemeId } : {}),
+  })
+  const persistDocument = (document: ConstructorSchemeDocument) => {
+    if (document.schemeId) setLibrary(storeLibraryDocument(document))
+    else localStorage.setItem(stationSchemeKey(document.substationNumber ?? 1), JSON.stringify(document))
+    localStorage.setItem(CONSTRUCTOR_STORAGE_KEY, JSON.stringify(document))
+  }
+  const selectScheme = (id: string) => {
+    if (id === activeSchemeId) return
+    try {
+      persistDocument(currentDocument())
+      const number = Number(id.replace('tp-', ''))
+      const document = id.startsWith('custom-') ? library.find(item => item.schemeId === id)
+        : readStoredScheme(stationSchemeKey(number)) ?? getDefaultScheme(number) ?? createSchemeDocument([], [], number)
+      if (document) { persistDocument(document); setPreviousDocument(null); applySchemeDocument(document, 'Схема открыта. Предыдущие изменения сохранены.'); setIsCreating(false) }
+    } catch { setSchemeMessage('Не удалось сохранить текущую схему. Экспортируйте её перед переключением.') }
   }
   const saveScheme = () => {
-    const schemeDocument = createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)
-
-    localStorage.setItem(CONSTRUCTOR_STORAGE_KEY, JSON.stringify(schemeDocument))
-    localStorage.setItem(stationSchemeKey(substationNumber), JSON.stringify(schemeDocument))
-    setSchemeMessage(`Сохранено локально: ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`)
+    try {
+      persistDocument(currentDocument())
+      setSchemeMessage(`Сохранено в этом браузере в ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`)
+    } catch { setSchemeMessage('Не удалось сохранить схему: память браузера недоступна или заполнена. Используйте экспорт.') }
   }
+  const createNewScheme = () => {
+    const name = newSchemeName.trim()
+    if (!name) { setCreationError('Введите название схемы.'); newNameRef.current?.focus(); return }
+    if (library.some(document => document.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      setCreationError('Схема с таким названием уже есть. Укажите другое.'); return
+    }
+    try {
+      persistDocument(currentDocument())
+      const base = newSchemeBasis === 'copy' ? currentDocument() : createSchemeDocument([], [], newSchemeStation)
+      const document = { ...base, schemeId: `custom-${crypto.randomUUID()}`, name, substationNumber: newSchemeStation }
+      persistDocument(document)
+      applySchemeDocument(document, 'Новая схема создана и сохранена в этом браузере.')
+      setPreviousDocument(null); setIsCreating(false); setCreationError(''); setNewSchemeName('')
+    } catch { setCreationError('Не удалось сохранить новую схему. Проверьте доступность памяти браузера или экспортируйте текущую.') }
+  }
+  useEffect(() => { if (isCreating) newNameRef.current?.focus() }, [isCreating])
 
   const exportScheme = () => {
-    const schemeDocument = createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)
+    const schemeDocument = currentDocument()
     const blob = new Blob([JSON.stringify(schemeDocument, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
 
     link.href = url
-    link.download = `tp-${substationNumber}-scheme.json`
+    link.download = `${schemeName.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'scheme'}.json`
     link.click()
     URL.revokeObjectURL(url)
     setSchemeMessage('Экспорт схемы подготовлен')
@@ -753,7 +803,10 @@ export function ConstructorPage() {
         return
       }
 
-      applySchemeDocument(rawDocument, `Импортировано: ${file.name}`)
+      persistDocument(currentDocument())
+      const imported = { ...rawDocument, schemeId: `custom-${crypto.randomUUID()}` }
+      persistDocument(imported)
+      applySchemeDocument(imported, `Импортировано: ${file.name}`)
     } catch {
       setSchemeMessage('Не удалось импортировать схему')
     } finally {
@@ -775,6 +828,17 @@ export function ConstructorPage() {
       setIsFullscreenClosing(false)
     }, 180)
   }
+
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (isCreating) setIsCreating(false)
+      else if (placementTool) { setPlacementTool(null); setPlacementPoint(null) }
+      else if (isExpanded) { setIsExpanded(false); setIsFullscreenClosing(false) }
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [isCreating, placementTool, isExpanded])
 
   const updateElement = (id: string, patch: Partial<SchemeElement>) => {
     setElements((current) =>
@@ -811,7 +875,7 @@ export function ConstructorPage() {
     )
 
     setElements((current) => [...current, element])
-    setSelected({ type: 'element', id })
+    selectObject({ type: 'element', id })
   }
 
   const addLine = (hasArrow: boolean, withBend = false, point?: Point) => {
@@ -838,7 +902,7 @@ export function ConstructorPage() {
     }
 
     setLines((current) => [...current, line])
-    setSelected({ type: 'line', id })
+    selectObject({ type: 'line', id })
   }
 
   const updateSelectedLine = (patch: Partial<SchemeLine>) => {
@@ -904,7 +968,7 @@ export function ConstructorPage() {
           : currentLine,
       ),
     )
-    setSelected({ type: 'line-point', id: line.id, pointIndex: segmentIndex + 1 })
+    selectObject({ type: 'line-point', id: line.id, pointIndex: segmentIndex + 1 })
   }
 
   const removeSelected = useCallback(() => {
@@ -957,12 +1021,12 @@ export function ConstructorPage() {
   }, [isExpanded])
 
   const resetCanvas = () => {
-    const source = getDefaultScheme(substationNumber)
-    const current = createSchemeDocument(elements, lines, substationNumber, canvasBounds, schemeSections)
+    const source = activeSchemeId.startsWith('custom-') ? null : getDefaultScheme(substationNumber)
+    const current = currentDocument()
     localStorage.setItem(`${stationSchemeKey(substationNumber)}:previous`, JSON.stringify(current))
     setPreviousDocument(current)
     if (source) applySchemeDocument(source, 'Загружена схема из макета. Предыдущая версия сохранена локально.')
-    else applySchemeDocument(createSchemeDocument([], [], substationNumber), 'Создана пустая схема')
+    else applySchemeDocument({ ...current, elements: [], lines: [], sections: [] }, 'Холст очищен. Можно восстановить предыдущую версию.')
   }
 
   const handleElementPointerDown = (event: PointerEvent<SVGGElement>, element: SchemeElement) => {
@@ -971,7 +1035,7 @@ export function ConstructorPage() {
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = getPointerPoint(event)
 
-    setSelected({ type: 'element', id: element.id })
+    selectObject({ type: 'element', id: element.id })
     setDragState({
       type: 'element',
       id: element.id,
@@ -983,7 +1047,7 @@ export function ConstructorPage() {
   const handleLinePointerDown = (event: PointerEvent<SVGElement>, line: SchemeLine) => {
     event.preventDefault()
     event.stopPropagation()
-    setSelected({ type: 'line', id: line.id })
+    selectObject({ type: 'line', id: line.id })
   }
 
   const handleLinePointPointerDown = (
@@ -994,7 +1058,7 @@ export function ConstructorPage() {
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
-    setSelected({ type: 'line-point', id: line.id, pointIndex })
+    selectObject({ type: 'line-point', id: line.id, pointIndex })
     setDragState({ type: 'line-point', id: line.id, pointIndex })
   }
 
@@ -1006,7 +1070,7 @@ export function ConstructorPage() {
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
-    setSelected({ type: 'element', id: element.id })
+    selectObject({ type: 'element', id: element.id })
     setDragState({
       type: 'voltage-bus-resize',
       id: element.id,
@@ -1149,7 +1213,7 @@ export function ConstructorPage() {
       : null
 
   const propertiesPanel = (
-    <div className="constructor-properties constructor-properties--canvas">
+    <div className="constructor-properties constructor-properties--docked">
       <div className="constructor-properties__title">
         <span>
           <Move aria-hidden="true" size={18} />
@@ -1189,7 +1253,7 @@ export function ConstructorPage() {
           </label>
 
           <label>
-            Поворот: {selectedElement.rotation}°
+            Поворот: {Number(selectedElement.rotation.toFixed(1))}°
             <input
               max="360"
               min="0"
@@ -1354,7 +1418,7 @@ export function ConstructorPage() {
       </button>
       <button className="constructor-secondary-button" onClick={resetCanvas} type="button">
         <RotateCcw aria-hidden="true" size={17} />
-        Схема из макета
+        {activeSchemeId.startsWith('custom-') ? 'Очистить холст' : 'Восстановить макет'}
       </button>
       {previousDocument ? <button className="constructor-secondary-button" type="button" onClick={() => { applySchemeDocument(previousDocument, 'Предыдущая схема восстановлена'); setPreviousDocument(null) }}>Отменить замену</button> : null}
     </div>
@@ -1362,187 +1426,48 @@ export function ConstructorPage() {
 
   const constructorContent = (
     <>
-      {isExpanded && (
-        <button className="constructor-back-button" onClick={closeFullscreen} type="button">
-          Назад
-        </button>
-      )}
-      {!isExpanded && (
-        <div className="constructor-page__heading">
-          <div>
-            <h1>Конструктор</h1>
-            <CustomSelect className="constructor-station-select" label="Тяговая подстанция" ariaLabel="Подстанция конструктора" value={String(substationNumber)} onChange={(value) => selectSubstation(Number(value))}
-              options={Array.from({ length: 8 }, (_, index) => ({ label: `ТП №${index + 1}`, value: String(index + 1) }))} />
-            <p>Графический редактор однолинейных схем на базе элементов из schema_1.svg</p>
+      {!isExpanded && <div className="constructor-page__heading"><h1>Конструктор схем</h1><p>Разместите элементы, соедините их линиями и сохраните схему.</p></div>}
+      <div className="constructor-workbench">
+        <header className="constructor-document-bar">
+          <div className="constructor-document-picker">
+            {isExpanded && <button className="constructor-icon-button" type="button" onClick={closeFullscreen} aria-label="Выйти из полноэкранного режима" title="Выйти из полного экрана"><ArrowLeft size={18} aria-hidden="true" /></button>}
+            <label htmlFor="constructor-document">Схема</label>
+            <select id="constructor-document" value={activeSchemeId} onChange={event => selectScheme(event.target.value)}>
+              <optgroup label="Схемы подстанций">{Array.from({ length: 8 }, (_, index) => <option key={index} value={`tp-${index + 1}`}>Тяговая подстанция №{index + 1}</option>)}</optgroup>
+              {library.length > 0 && <optgroup label="Мои схемы">{library.map(document => <option key={document.schemeId} value={document.schemeId}>{document.name}</option>)}</optgroup>}
+            </select>
+          </div>
+          <div className="constructor-file-actions">
+            <button type="button" className="constructor-action constructor-action--primary" aria-expanded={isCreating} onClick={() => { setIsCreating(current => !current); setNewSchemeStation(substationNumber); if (!isCreating) setNewSchemeBasis('empty'); setCreationError('') }}><Plus size={17} aria-hidden="true" />Новая схема</button>
+            <button type="button" className="constructor-action" onClick={saveScheme}><Save size={17} aria-hidden="true" />Сохранить</button>
+            <span className="constructor-command-divider" aria-hidden="true" />
+            <button type="button" className="constructor-icon-button" aria-label="Импортировать схему" title="Импорт схемы из JSON" onClick={() => importInputRef.current?.click()}><Upload size={17} aria-hidden="true" /></button>
+            <button type="button" className="constructor-icon-button" aria-label="Экспортировать схему" title="Экспорт схемы в JSON" onClick={exportScheme}><Download size={17} aria-hidden="true" /></button>
+            <input accept="application/json" className="constructor-import-input" ref={importInputRef} type="file" onChange={event => void importScheme(event.target.files?.[0])} />
+          </div>
+        </header>
+        {isCreating && <form className="constructor-create-form" onSubmit={event => { event.preventDefault(); createNewScheme() }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setIsCreating(false) } }}>
+          <label className="constructor-create-name" htmlFor="new-scheme-name">Название новой схемы<input id="new-scheme-name" ref={newNameRef} value={newSchemeName} maxLength={80} aria-invalid={Boolean(creationError)} aria-describedby="new-scheme-help" placeholder="Например, резервный ввод ТП №3" onChange={event => { setNewSchemeName(event.target.value); setCreationError('') }} /></label>
+          <label htmlFor="new-scheme-station">Подстанция<select id="new-scheme-station" value={newSchemeStation} onChange={event => setNewSchemeStation(Number(event.target.value))}>{Array.from({ length: 8 }, (_, index) => <option key={index} value={index + 1}>ТП №{index + 1}</option>)}</select></label>
+          <label htmlFor="new-scheme-basis">Начать с<select id="new-scheme-basis" aria-label="Начать с" value={newSchemeBasis} onChange={event => setNewSchemeBasis(event.target.value)}><option value="empty">Пустого холста</option><option value="copy">Копии текущей схемы</option></select></label>
+          <div className="constructor-create-actions"><button className="constructor-action constructor-action--primary" type="submit">Создать схему</button><button className="constructor-icon-button" type="button" aria-label="Отменить создание схемы" title="Отменить" onClick={() => setIsCreating(false)}><X size={18} aria-hidden="true" /></button></div>
+          <p id="new-scheme-help" className={creationError ? 'constructor-form-error' : ''} role={creationError ? 'alert' : undefined}>{creationError || 'Текущая работа сохранится. Новая схема появится в списке «Мои схемы».'}</p>
+        </form>}
+        <div className="constructor-viewbar">
+          <div className="constructor-panel-toggles">
+            <button className="constructor-action" type="button" aria-pressed={!isToolbarHidden} onClick={() => setIsToolbarHidden(current => !current)}><PanelLeftOpen size={16} aria-hidden="true" />Палитра</button>
+            <button className="constructor-action" type="button" aria-pressed={!isPropertiesHidden} onClick={() => setIsPropertiesHidden(current => !current)}><Move size={16} aria-hidden="true" />Свойства</button>
+            {placementTool && <button className="constructor-action" type="button" onClick={() => { setPlacementTool(null); setPlacementPoint(null) }}><MousePointer2 size={16} aria-hidden="true" />Выбрать</button>}
+          </div>
+          <div className="constructor-view-controls" aria-label="Масштаб и вид">
+            <button className="constructor-icon-button" type="button" aria-label="Отдалить полотно" title="Отдалить" onClick={() => updateCanvasZoom(0.8)}><ZoomOut size={18} aria-hidden="true" /></button>
+            <output className="constructor-zoom-value" aria-label="Текущий масштаб">{Math.round(canvasZoom * 100)}%</output>
+            <button className="constructor-icon-button" type="button" aria-label="Приблизить полотно" title="Приблизить" onClick={() => updateCanvasZoom(1.25)}><ZoomIn size={18} aria-hidden="true" /></button>
+            <button className="constructor-icon-button" type="button" aria-label="Показать схему целиком" title="Показать схему целиком" onClick={resetCanvasView}><Scan size={18} aria-hidden="true" /></button>
+            <span className="constructor-command-divider" aria-hidden="true" />
+            <button className="constructor-icon-button" type="button" aria-label={isExpanded ? 'Свернуть редактор' : 'Развернуть редактор на весь экран'} title={isExpanded ? 'Свернуть' : 'На весь экран'} onClick={isExpanded ? closeFullscreen : openFullscreen}>{isExpanded ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}</button>
           </div>
         </div>
-      )}
-
-      <div className={`constructor-shell ${isToolbarHidden ? 'constructor-shell--toolbar-hidden' : ''}`}>
-        {!isToolbarHidden && (
-        <aside className="constructor-toolbar" aria-label="Панель элементов">
-          <div className="constructor-toolbar__header">
-            <div>
-              <p className="constructor-toolbar__eyebrow">Элементы SVG</p>
-              <h2>Палитра схемы</h2>
-            </div>
-            <button
-              aria-label="Скрыть палитру схемы"
-              className="constructor-toolbar__hide"
-              onClick={() => setIsToolbarHidden(true)}
-              title="Скрыть палитру"
-              type="button"
-            >
-              <PanelLeftClose aria-hidden="true" size={17} />
-            </button>
-          </div>
-
-          <div className="constructor-palette-tabs" role="tablist" aria-label="Категории палитры">
-            {paletteCategories.map((category) => (
-              <button
-                aria-selected={activePaletteTab === category.id}
-                className={`constructor-palette-tab ${
-                  activePaletteTab === category.id ? 'constructor-palette-tab--active' : ''
-                }`}
-                key={category.id}
-                onClick={() => setActivePaletteTab(category.id as PaletteTab)}
-                role="tab"
-                type="button"
-              >
-                {category.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="constructor-tool-list">
-            {activePaletteCategory.tools.map((tool) => {
-              const Icon = tool.icon
-              const isActive = placementTool?.type === 'element' && placementTool.kind === tool.kind
-
-              return (
-                <button
-                  className={`constructor-tool ${isActive ? 'constructor-tool--active' : ''}`}
-                  key={tool.kind}
-                  onClick={() => startElementPlacement(tool.kind)}
-                  type="button"
-                >
-                  <span className="constructor-tool__icon">
-                    <Icon aria-hidden="true" size={18} />
-                  </span>
-                  <span>
-                    <strong>{tool.label}</strong>
-                    <small>{tool.description}</small>
-                  </span>
-                  <MousePointer2 aria-hidden="true" size={17} />
-                </button>
-              )
-            })}
-          </div>
-        </aside>
-        )}
-
-        <section className="constructor-canvas-card" aria-label="Холст конструктора">
-          {isToolbarHidden && (
-            <button
-              className="constructor-toolbar-restore"
-              onClick={() => setIsToolbarHidden(false)}
-              type="button"
-            >
-              <PanelLeftOpen aria-hidden="true" size={16} />
-              Палитра
-            </button>
-          )}
-          <div className="constructor-canvas-card__header">
-            <div>
-              <strong>Редактор схемы</strong>
-              <span>
-                {placementTool
-                  ? 'Кликните по рабочей области, чтобы поставить выбранный элемент.'
-                  : schemeMessage}
-              </span>
-            </div>
-            <div className="constructor-canvas-controls">
-              <span>{elements.length} элементов · {lines.length} линий · {Math.round(canvasZoom * 100)}%</span>
-              <input
-                accept="application/json"
-                className="constructor-import-input"
-                onChange={(event) => void importScheme(event.target.files?.[0])}
-                ref={importInputRef}
-                type="file"
-              />
-              <button
-                aria-label="Сохранить схему"
-                className="constructor-icon-button"
-                onClick={saveScheme}
-                title="Сохранить локально"
-                type="button"
-              >
-                <Save aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label="Импортировать схему"
-                className="constructor-icon-button"
-                onClick={() => importInputRef.current?.click()}
-                title="Импорт JSON"
-                type="button"
-              >
-                <Upload aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label="Экспортировать схему"
-                className="constructor-icon-button"
-                onClick={exportScheme}
-                title="Экспорт JSON"
-                type="button"
-              >
-                <Download aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label={isToolbarHidden ? 'Показать панель инструментов' : 'Скрыть панель инструментов'}
-                className="constructor-icon-button"
-                onClick={() => setIsToolbarHidden((current) => !current)}
-                title={isToolbarHidden ? 'Показать панель' : 'Скрыть панель'}
-                type="button"
-              >
-                {isToolbarHidden ? <PanelLeftOpen aria-hidden="true" size={18} /> : <PanelLeftClose aria-hidden="true" size={18} />}
-              </button>
-              <button
-                aria-label="Отдалить полотно"
-                className="constructor-icon-button"
-                onClick={() => updateCanvasZoom(0.8)}
-                title="Отдалить"
-                type="button"
-              >
-                <ZoomOut aria-hidden="true" size={18} />
-              </button>
-              <button
-                className="constructor-zoom-reset"
-                onClick={resetCanvasView}
-                type="button"
-              >
-                100%
-              </button>
-              <button
-                aria-label="Приблизить полотно"
-                className="constructor-icon-button"
-                onClick={() => updateCanvasZoom(1.25)}
-                title="Приблизить"
-                type="button"
-              >
-                <ZoomIn aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label={isExpanded ? 'Свернуть редактор' : 'Развернуть редактор на весь экран'}
-                className="constructor-icon-button"
-                onClick={isExpanded ? closeFullscreen : openFullscreen}
-                title={isExpanded ? 'Свернуть' : 'На весь экран'}
-                type="button"
-              >
-                {isExpanded ? <Minimize2 aria-hidden="true" size={18} /> : <Maximize2 aria-hidden="true" size={18} />}
-              </button>
-            </div>
-          </div>
-
           {!isTopToolsHidden && (
             <div className="constructor-top-tools" aria-label="Основные элементы устройства">
               {topTools.map((tool) => {
@@ -1594,6 +1519,68 @@ export function ConstructorPage() {
             </button>
           )}
 
+        <div className={`constructor-shell ${isToolbarHidden ? 'constructor-shell--toolbar-hidden' : ''} ${isPropertiesHidden ? 'constructor-shell--properties-hidden' : ''}`}>
+        {!isToolbarHidden && (
+        <aside className="constructor-toolbar" aria-label="Панель элементов">
+          <div className="constructor-toolbar__header">
+            <div>
+
+              <h2>Палитра</h2>
+            </div>
+            <button
+              aria-label="Скрыть палитру схемы"
+              className="constructor-toolbar__hide"
+              onClick={() => setIsToolbarHidden(true)}
+              title="Скрыть палитру"
+              type="button"
+            >
+              <PanelLeftClose aria-hidden="true" size={17} />
+            </button>
+          </div>
+
+          <div className="constructor-palette-tabs" role="group" aria-label="Категории палитры">
+            {paletteCategories.map((category) => (
+              <button
+                aria-pressed={activePaletteTab === category.id}
+                className={`constructor-palette-tab ${
+                  activePaletteTab === category.id ? 'constructor-palette-tab--active' : ''
+                }`}
+                key={category.id}
+                onClick={() => setActivePaletteTab(category.id as PaletteTab)}
+                type="button"
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="constructor-tool-list">
+            {activePaletteCategory.tools.map((tool) => {
+              const Icon = tool.icon
+              const isActive = placementTool?.type === 'element' && placementTool.kind === tool.kind
+
+              return (
+                <button
+                  className={`constructor-tool ${isActive ? 'constructor-tool--active' : ''}`}
+                  key={tool.kind}
+                  onClick={() => startElementPlacement(tool.kind)}
+                  type="button"
+                >
+                  <span className="constructor-tool__icon">
+                    <Icon aria-hidden="true" size={18} />
+                  </span>
+                  <span>
+                    <strong>{tool.label}</strong>
+                    <small>{tool.description}</small>
+                  </span>
+
+                </button>
+              )
+            })}
+          </div>
+        </aside>
+        )}
+        <section className="constructor-canvas-card" aria-label="Холст конструктора">
           <div className="constructor-canvas-workspace">
             <svg
               className="constructor-canvas"
@@ -1725,21 +1712,15 @@ export function ConstructorPage() {
                 </g>
               )}
             </svg>
+            {elements.length === 0 && lines.length === 0 && !placementTool && <div className="constructor-empty-canvas"><strong>Здесь будет ваша схема</strong><span>Выберите элемент в панели инструментов<br />и нажмите на холст, чтобы разместить его.</span></div>}
 
-            {!isPropertiesHidden && propertiesPanel}
-            {isPropertiesHidden && (
-              <button
-                className="constructor-properties-restore"
-                onClick={() => setIsPropertiesHidden(false)}
-                type="button"
-              >
-                <Move aria-hidden="true" size={16} />
-                Свойства
-              </button>
-            )}
           </div>
         </section>
+        {!isPropertiesHidden && <aside className="constructor-properties-pane" aria-label="Свойства выбранного элемента">{propertiesPanel}</aside>}
+        </div>
+        <footer className="constructor-statusbar"><span role="status">{placementTool ? 'Нажмите на холст, чтобы разместить элемент.' : schemeMessage}</span><span>{elements.length} элементов · {lines.length} линий</span></footer>
       </div>
+      <p className="constructor-storage-note">Схемы сохраняются в этом браузере. Используйте экспорт, чтобы перенести схему или сделать копию.</p>
     </>
   )
 

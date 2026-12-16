@@ -102,6 +102,7 @@ export type SchemeLine = {
 }
 
 export type ConstructorSchemeDocument = {
+  schemeId?: string
   geometryRevision?: number
   voltageOutletRevision?: number
   substationNumber?: number
@@ -584,7 +585,7 @@ export function isSchemeDocument(value: unknown): value is ConstructorSchemeDocu
   if (doc.canvas && (![doc.canvas.x, doc.canvas.y, doc.canvas.width, doc.canvas.height].every(Number.isFinite) || doc.canvas.width <= 0 || doc.canvas.height <= 0)) return false
   if (doc.substationNumber !== undefined && (!Number.isInteger(doc.substationNumber) || doc.substationNumber < 1 || doc.substationNumber > 8)) return false
   if (doc.sections && (!Array.isArray(doc.sections) || !doc.sections.every((section) => section && typeof section.id === 'string' && typeof section.title === 'string' && typeof section.kind === 'string' && (!section.messages || Array.isArray(section.messages) && section.messages.every((message) => message && typeof message.id === 'string' && typeof message.label === 'string' && (message.active === undefined || typeof message.active === 'boolean') && (message.elementId === undefined || typeof message.elementId === 'string'))) && (!section.hitAreas || Array.isArray(section.hitAreas) && section.hitAreas.every((area) => area && [area.x, area.y, area.width, area.height].every(Number.isFinite) && area.width > 0 && area.height > 0)) && Array.isArray(section.elementIds) && section.elementIds.every((id) => typeof id === 'string') && Array.isArray(section.lineIds) && section.lineIds.every((id) => typeof id === 'string')))) return false
-  return doc.version === 1 && typeof doc.name === 'string' && Array.isArray(doc.elements) && Array.isArray(doc.lines)
+  return (doc.schemeId === undefined || typeof doc.schemeId === 'string') && doc.version === 1 && typeof doc.name === 'string' && Array.isArray(doc.elements) && Array.isArray(doc.lines)
     && doc.elements.every((e) => e && typeof e.id === 'string' && Object.hasOwn(elementSize, e.kind) && typeof e.label === 'string' && Number.isFinite(e.x) && Number.isFinite(e.y) && Number.isFinite(e.rotation) && Number.isFinite(e.scale) && e.scale > 0 && (e.autoSize === undefined || typeof e.autoSize === 'boolean') && (e.labelLineId === undefined || typeof e.labelLineId === 'string') && (e.labelTop === undefined || Number.isFinite(e.labelTop)))
     && doc.lines.every((line) => line && typeof line.id === 'string' && Array.isArray(line.points) && line.points.length >= 2 && line.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y)))
 }
@@ -611,6 +612,7 @@ export function getAvailableSchemeNumbers() {
 
 // Upgrade known source documents without replacing unrelated custom diagrams.
 export function prepareSchemeDocument(document: ConstructorSchemeDocument): ConstructorSchemeDocument {
+  if (document.schemeId) return { ...document, elements: alignSchemeLabels(document) }
   const base = builtinSchemes[document.substationNumber ?? 1]
   if (!base) return { ...document, elements: alignSchemeLabels(document) }
   const elementDefaults = new Map(base.elements.map((element) => [element.id, element]))

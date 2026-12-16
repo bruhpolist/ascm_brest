@@ -70,8 +70,21 @@ test('trend prediction uses dated observations and keeps its provenance after sn
   const reloaded = normalizeAnalysis(result, input)
   assert.equal(reloaded.telemetry.deviceAnalyses[0].forecast.source, 'report-trend')
   assert.equal(reloaded.loadForecast.source, 'report-trend-with-ai-assessment')
-  assert(reloaded.dataQuality.some(item => item.message.includes('устарели')))
+  assert(reloaded.dataQuality.some(item => item.code === 'source-report-age'))
   const missing = buildReportTelemetry(reports, [])
   const again = buildReportTelemetry(reports, missing.deviceAnalyses)
   assert.equal(again.deviceAnalyses[0].source, 'unavailable')
+})
+
+test('measurement age is distinct from analysis completion and clears only with a fresh source report', async () => {
+  const { normalizeAnalysis } = await import('../src/modules/analytics/ai-statistics.ts')
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' }).format(new Date())
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
+  const input = { generatedAt: new Date().toISOString(), periodStart: yesterday, periodEnd: yesterday,
+    reports: [{ reportDate: yesterday, completionStatus: 'ready', rows: [device('one')] }], repairs: [], warnings: [], thresholds: [] }
+  const completed = normalizeAnalysis({ telemetry: { deviceAnalyses: [assessment('one')] } }, input)
+  assert(completed.dataQuality.some(item => item.code === 'source-report-age'))
+  const freshInput = { ...input, periodStart: today, periodEnd: today, reports: [{ ...input.reports[0], reportDate: today }] }
+  const fresh = normalizeAnalysis(completed, freshInput)
+  assert.equal(fresh.dataQuality.some(item => item.code === 'source-report-age'), false)
 })

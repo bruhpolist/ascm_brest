@@ -90,6 +90,7 @@ export type AiStatisticsAnalysis = {
   }
   telemetry?: ReportTelemetry
   dataQuality?: Array<{
+    code?: string
     affectedDeviceIds?: string[]
     level?: 'info' | 'warning' | 'critical' | string
     message?: string
