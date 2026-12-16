@@ -1,5 +1,5 @@
 import { Agent } from 'undici'
-import { config, isCloudflareAiConfigured } from '../../config.js'
+import { config, isCloudflareAiConfigured, isOpenRouterAiConfigured } from '../../config.js'
 import { db } from '../../db.js'
 import { buildReportTelemetry, normalizeDeviceAssessments, reportTrend } from './equipment-analysis.js'
 
@@ -60,7 +60,13 @@ type DailyReportRow = {
 
 type AnalysisInput = Awaited<ReturnType<typeof getAnalysisInput>>
 
-type CloudflareAttempt = {
+type AnalysisRouting = { skipCloudflare: boolean; models: Set<string> }
+class AiProviderError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: number) { super(message) }
+  get canRetryFormat() { return this.status === 400 && this.code !== 4006 }
+}
+
+type EquipmentAnalysisAttempt = {
   compact: boolean
   model: string
   name: string
@@ -564,14 +570,14 @@ function extractJson(content: string) {
   }
 
   if (trimmed.includes('{')) {
-    throw new Error('Cloudflare вернул обрыв JSON без закрывающей скобки')
+    throw new Error('ИИ-сервис вернул обрыв JSON без закрывающей скобки')
   }
 
   if (/^(the user wants|we need|i need|first,? let|let'?s|нам нужно|пользователь хочет)/i.test(trimmed)) {
-    throw new Error('Cloudflare вернул reasoning-only ответ вместо JSON')
+    throw new Error('ИИ-сервис вернул reasoning-only ответ вместо JSON')
   }
 
-  throw new Error('Cloudflare не вернул JSON')
+  throw new Error('ИИ-сервис не вернул JSON')
 }
 
 function getMessageContent(content: unknown) {
@@ -957,7 +963,7 @@ function normalizeReportMetrics(metrics: unknown): Record<string, number | strin
   )
 }
 
-async function requestCloudflareAttempt(input: AnalysisInput, attempt: CloudflareAttempt, timeoutMs: number) {
+async function requestEquipmentAnalysisAttempt(input: AnalysisInput, attempt: EquipmentAnalysisAttempt, timeoutMs: number, provider: 'cloudflare' | 'openrouter' = 'cloudflare', routing?: AnalysisRouting) {
   const devices = input.reports[0]?.rows ?? []
   const payload = compactAnalysisInput(input, 32, false)
   const numeric = { type: ['number', 'null'] }
@@ -977,12 +983,15 @@ async function requestCloudflareAttempt(input: AnalysisInput, attempt: Cloudflar
       required: ['forecastHour', 'forecastDay', 'forecastWeek', 'forecastMonth', 'explanation'],
     },
   }, required: ['devices', 'stationForecast'] }
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.cloudflareAccountId)}/ai/v1/chat/completions`, {
-    method: 'POST', headers: { Authorization: `Bearer ${config.cloudflareApiToken}`, 'Content-Type': 'application/json' },
+  const openrouter = provider === 'openrouter'
+  const endpoint = openrouter ? 'https://openrouter.ai/api/v1/chat/completions'
+    : `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.cloudflareAccountId)}/ai/v1/chat/completions`
+  const response = await fetch(endpoint, {
+    method: 'POST', headers: { Authorization: `Bearer ${openrouter ? config.openrouterApiKey : config.cloudflareApiToken}`, 'Content-Type': 'application/json' },
     dispatcher: cloudflareDispatcher,
     signal: AbortSignal.timeout(timeoutMs), body: JSON.stringify({
-      model: attempt.model, max_completion_tokens: 8192, temperature: 0.1, stream: false,
-      ...(attempt.responseFormat ? { response_format: { type: 'json_schema', json_schema: schema } } : {}),
+      model: attempt.model, ...(openrouter ? { max_tokens: 8192, provider: { max_price: { prompt: 0, completion: 0 } } } : { max_completion_tokens: 8192 }), temperature: 0.1, stream: false,
+      ...(attempt.responseFormat ? { response_format: { type: 'json_schema', json_schema: openrouter ? { name: 'equipment_analysis', strict: true, schema } : schema } } : {}),
       messages: [
         { role: 'system', content: [
           'Analyze traction substation equipment from daily reports. Return only JSON matching the provided schema. All human-readable text MUST be Russian.',
@@ -998,8 +1007,8 @@ async function requestCloudflareAttempt(input: AnalysisInput, attempt: Cloudflar
       ],
     }),
   } as RequestInit & { dispatcher: Agent })
-  const data = await response.json().catch(() => null) as { success?: boolean; errors?: Array<{ message?: string }>; error?: { message?: string }; choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }> } | null
-  if (!response.ok || data?.success === false) throw new Error(data?.error?.message || data?.errors?.map(item => item.message).join('; ') || `Cloudflare HTTP ${response.status}`)
+  const data = await response.json().catch(() => null) as { model?: string; success?: boolean; errors?: Array<{ message?: string; code?: number }>; error?: { message?: string; code?: number }; choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }> } | null
+  if (!response.ok || data?.success === false || data?.error) throw new AiProviderError(data?.error?.message || data?.errors?.map(item => item.message).join('; ') || `${provider} HTTP ${response.status}`, response.status, data?.error?.code ?? data?.errors?.[0]?.code)
   const choice = data?.choices?.[0]
   if (choice?.finish_reason === 'length') throw new Error('ИИ-сервис обрезал ответ по лимиту токенов')
   const parsed = extractJson(getMessageContent(choice?.message?.content)) as { devices?: Record<string, unknown>; stationForecast?: Record<string, unknown> }
@@ -1008,6 +1017,7 @@ async function requestCloudflareAttempt(input: AnalysisInput, attempt: Cloudflar
   const assessments = normalizeDeviceAssessments(rawAssessments, devices)
   if (assessments.some(item => item.source !== 'ai')) throw new Error('ИИ не оценила все приборы группы')
   if (assessments.some(item => !item.recommendations.length)) throw new Error('ИИ не дала рекомендации каждому прибору')
+  routing?.models.add(`${provider}:${data?.model || attempt.model}`)
   const elevated = assessments.filter(item => item.level !== 'low')
   const station = devices[0]?.substationCode
   return normalizeAnalysis({
@@ -1029,13 +1039,13 @@ async function requestCloudflareAttempt(input: AnalysisInput, attempt: Cloudflar
   }, input)
 }
 
-export async function requestCloudflareAnalysis(input: AnalysisInput) {
+export async function requestCloudflareAnalysis(input: AnalysisInput, routing?: AnalysisRouting) {
   if (!isCloudflareAiConfigured()) {
     throw new Error('CLOUDFLARE_ACCOUNT_ID (или CLOUDFLARE_APP_ID) и CLOUDFLARE_API_TOKEN не заданы')
   }
 
   const model = config.cloudflareModel
-  const attempts: CloudflareAttempt[] = [
+  const attempts: EquipmentAnalysisAttempt[] = [
     { compact: true, model, name: `${model}:compact-json-mode`, responseFormat: true },
     { compact: true, model, name: `${model}:compact-plain`, responseFormat: false },
   ]
@@ -1047,19 +1057,52 @@ export async function requestCloudflareAnalysis(input: AnalysisInput) {
       const remaining = deadline - Date.now()
       if (remaining <= 0) break
       // Keep both format attempts within a single overall deadline.
-      return await requestCloudflareAttempt(input, attempt, remaining)
+      return await requestEquipmentAnalysisAttempt(input, attempt, remaining, 'cloudflare', routing)
     } catch (error) {
       const message = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
         ? 'Cloudflare не ответил за отведённое время'
         : error instanceof Error ? error.message : 'неизвестная ошибка'
       errors.push(`${attempt.name}: ${message}`)
+      if (error instanceof AiProviderError && !error.canRetryFormat) break
+      if (error instanceof Error && ['TimeoutError', 'AbortError', 'TypeError'].includes(error.name)) break
     }
   }
 
   throw new Error(`ИИ-сервис не вернул пригодный анализ: ${errors.join(' | ')}`)
 }
 
+async function requestAnalysisWithFallback(input: AnalysisInput, routing: AnalysisRouting) {
+  let cloudflareError = ''
+  if (!routing.skipCloudflare && isCloudflareAiConfigured()) {
+    try { return await requestCloudflareAnalysis(input, routing) }
+    catch (error) {
+      cloudflareError = error instanceof Error ? error.message : 'Ошибка Cloudflare'
+      // Once a provider fails, keep the remaining batches of this run on the reserve.
+      routing.skipCloudflare = true
+    }
+  }
+  if (!isOpenRouterAiConfigured()) throw new Error(cloudflareError || 'OPENROUTER_API_KEY не задан, Cloudflare недоступен')
+  if (config.openrouterModel !== 'openrouter/free' && !config.openrouterModel.endsWith(':free')) {
+    throw new Error('Для бесплатного резерва OPENROUTER_MODEL должен быть openrouter/free или моделью :free')
+  }
+  const errors = cloudflareError ? [cloudflareError] : []
+  const deadline = Date.now() + config.openrouterTimeoutMs
+  for (const responseFormat of [true, false]) {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) break
+    try {
+      return await requestEquipmentAnalysisAttempt(input, { compact: true, model: config.openrouterModel, name: 'OpenRouter', responseFormat }, remaining, 'openrouter', routing)
+    } catch (error) {
+      errors.push(`OpenRouter: ${error instanceof Error ? error.message : 'Ошибка анализа'}`)
+      if (error instanceof AiProviderError && !error.canRetryFormat) break
+      if (error instanceof Error && ['TimeoutError', 'AbortError', 'TypeError'].includes(error.name)) break
+    }
+  }
+  throw new Error(errors.join(' | ') || 'OpenRouter не ответил за отведённое время')
+}
+
 export async function requestStationAnalyses(input: AnalysisInput) {
+  const routing: AnalysisRouting = { skipCloudflare: !isCloudflareAiConfigured(), models: new Set() }
   const stations = Array.from(new Set(input.reports[0]?.rows.map(row => row.substationCode) ?? []))
   // Small groups keep model output bounded and allow validating coverage of every inventory number.
   const batches = stations.flatMap(station => {
@@ -1076,7 +1119,7 @@ export async function requestStationAnalyses(input: AnalysisInput) {
         warnings: input.warnings.filter(item => normalizeTractionSubstation(item.location) === station),
         repairs: input.repairs.filter(item => normalizeTractionSubstation(item.substation) === station),
       }
-      try { return await requestCloudflareAnalysis(stationInput) }
+      try { return await requestAnalysisWithFallback(stationInput, routing) }
       catch (error) { throw new Error(`${station} (${devices.map(device => device.inventoryNumber).join(', ')}): ${error instanceof Error ? error.message : 'Ошибка анализа'}`) }
     }))
     results.push(...group)
@@ -1093,7 +1136,7 @@ export async function requestStationAnalyses(input: AnalysisInput) {
     }
   })
   const warnings = results.flatMap(result => result.warnings?.upsert ?? [])
-  return normalizeAnalysis({
+  const analysis = normalizeAnalysis({
     summary: { headline: `Анализ ${stations.length} подстанций и ${input.reports[0]?.rows.length ?? 0} приборов` },
     telemetry: { deviceAnalyses: results.flatMap(result => normalizeArray(result.telemetry?.deviceAnalyses)) },
     risks: { equipment: results.flatMap(result => normalizeArray(result.risks?.equipment)),
@@ -1102,6 +1145,7 @@ export async function requestStationAnalyses(input: AnalysisInput) {
     repairs: { proposedRepairs: results.flatMap(result => normalizeArray(result.repairs?.proposedRepairs)), recommendations: results.flatMap(result => normalizeArray(result.repairs?.recommendations)) },
     loadForecast: { substations: forecastStations },
   }, input)
+  return { ...analysis, modelsUsed: Array.from(routing.models) }
 }
 
 async function applyAnalysis(analysis: AnalysisResult) {
@@ -1249,13 +1293,14 @@ export async function runStatisticsAiAnalysis(triggerType: AnalysisTrigger, user
       `
         update statistics_ai_analyses
         set status = 'completed',
+            model = $3,
             response_payload = $2::jsonb,
             completed_at = now()
         where id = $1
         returning id, period_start::text as "periodStart", period_end::text as "periodEnd", status, model, trigger_type as "triggerType",
           response_payload as "responsePayload", error_message as "errorMessage", created_at as "createdAt", completed_at as "completedAt"
       `,
-      [analysisId, JSON.stringify(analysis)],
+      [analysisId, JSON.stringify(analysis), analysis.modelsUsed.join(' + ')],
     )
 
     return result.rows[0]

@@ -96,7 +96,7 @@ production-тесты на отдельных временных базах пр
 
 Разрешённые серверные настройки берутся из `client/.env.local`, `.env`, `.env.local`, `server/.env.local`, `.env.railway`, `.env.railway.main` / `.env.railway.stand`, затем из переменных процесса; более поздний источник имеет приоритет.
 
-Передаются только настройки Cloudflare Workers AI/Analytics; MQTT и STAND-параметры передаются **только в stand**. `CLOUDFLARE_APP_ID` нормализуется в `CLOUDFLARE_ACCOUNT_ID`; ID и токен также читаются из `client/.env.local`. Trello, локальный DATABASE_URL, VITE-секреты и параметры локальных cookie не копируются. Значения передаются CLI через stdin и не выводятся.
+Передаются только настройки Cloudflare Workers AI/OpenRouter/Analytics; MQTT и STAND-параметры передаются **только в stand**. `CLOUDFLARE_APP_ID` нормализуется в `CLOUDFLARE_ACCOUNT_ID`; ID и токен также читаются из `client/.env.local`. Trello, локальный DATABASE_URL, VITE-секреты и параметры локальных cookie не копируются. Значения передаются CLI через stdin и не выводятся.
 
 DATABASE_URL связывается с Postgres целевого проекта; CLIENT_ORIGIN — с его публичным Railway-доменом. Без ключа ИИ приложение работает без анализа. Для MQTT нужен доступный из облака брокер; подключённый интерфейс не означает, что частный адрес брокера стал доступен из Railway.
 

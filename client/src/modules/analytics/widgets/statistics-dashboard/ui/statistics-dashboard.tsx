@@ -213,7 +213,7 @@ export function StatisticsDashboard({
       />
       {aiStatus && !aiStatus.configured ? (
         <p className="statistics-ai-error">
-          ИИ-анализ не настроен: задайте CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN на сервере.
+          ИИ-анализ не настроен: задайте Cloudflare или OpenRouter на сервере.
         </p>
       ) : null}
       {aiStatus?.job?.status === 'failed' ? (

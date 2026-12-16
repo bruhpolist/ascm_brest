@@ -7,7 +7,7 @@ dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? '.env.local' })
 dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? './server/.env.local' })
 dotenv.config()
 
-// Read only Cloudflare credentials from the existing local client file.
+// Read only AI credentials from the existing local client file.
 // Do not inject client variables into the server environment or expose the token via VITE_.
 const clientEnvPath = new URL('../../client/.env.local', import.meta.url)
 const clientAiEnv = existsSync(clientEnvPath) ? dotenv.parse(readFileSync(clientEnvPath)) : {}
@@ -33,8 +33,19 @@ export const config = {
   cloudflareApiToken: (process.env.CLOUDFLARE_API_TOKEN ?? clientAiEnv.CLOUDFLARE_API_TOKEN ?? '').trim(),
   cloudflareModel: process.env.CLOUDFLARE_MODEL?.trim() || '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
   cloudflareTimeoutMs: Number(process.env.CLOUDFLARE_TIMEOUT_MS ?? 600_000),
+  openrouterApiKey: (process.env.OPENROUTER_API_KEY ?? process.env.API_KEY ?? clientAiEnv.OPENROUTER_API_KEY ?? clientAiEnv.API_KEY ?? '').trim(),
+  openrouterModel: process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free',
+  openrouterTimeoutMs: Number(process.env.OPENROUTER_TIMEOUT_MS ?? 180_000),
 }
 
 export function isCloudflareAiConfigured() {
   return Boolean(config.cloudflareAccountId && config.cloudflareApiToken)
+}
+
+export function isOpenRouterAiConfigured() {
+  return Boolean(config.openrouterApiKey)
+}
+
+export function isStatisticsAiConfigured() {
+  return isCloudflareAiConfigured() || isOpenRouterAiConfigured()
 }

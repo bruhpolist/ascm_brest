@@ -20,6 +20,7 @@ test(
     source.pathname = `/${name}`
     config.databaseUrl = source.toString()
     config.cloudflareAccountId = 'synthetic-account'
+    config.openrouterApiKey = ''
     config.cloudflareApiToken = 'synthetic-test-key'
     const { db } = await import('../src/db.ts')
     try {

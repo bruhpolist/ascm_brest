@@ -1,4 +1,4 @@
-import { isCloudflareAiConfigured } from '../../config.js'
+import { isStatisticsAiConfigured } from '../../config.js'
 import {
   enqueueStatisticsAi,
   processStatisticsAiJob,
@@ -11,7 +11,7 @@ export function startStatisticsAiAnalysisScheduler() {
   let busy = false
 
   async function tick() {
-    if (stopped || busy || !isCloudflareAiConfigured()) return
+    if (stopped || busy || !isStatisticsAiConfigured()) return
     busy = true
     try {
       if (isAnalysisDue(new Date(), await getAnalysisSchedule())) await enqueueStatisticsAi('scheduled')

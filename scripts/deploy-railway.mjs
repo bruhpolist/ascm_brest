@@ -138,13 +138,15 @@ function preserveResponseDescriptions(source) {
   return source
 }
 function integrations() {
-  const ai = /^(CLOUDFLARE_(ACCOUNT_ID|APP_ID|API_TOKEN|MODEL|TIMEOUT_MS)|ANALYTICS_AI_SCHEDULE_ENABLED)$/
+  const ai = /^(CLOUDFLARE_(ACCOUNT_ID|APP_ID|API_TOKEN|MODEL|TIMEOUT_MS)|OPENROUTER_(API_KEY|MODEL|TIMEOUT_MS)|ANALYTICS_AI_SCHEDULE_ENABLED)$/
   const mqtt = /^(MQTT_(HOST|PORT|PROTOCOL|USER|PASSWORD|TOPIC|ENABLED|RECONNECT_MS|CONNECT_TIMEOUT_MS|MAX_PAYLOAD_BYTES)|STAND_(IP|PORT|PROTOCOL|NAME|PASS))$/
   const values = {}
   const sources = ['client/.env.local', '.env', '.env.local', 'server/.env.local', '.env.railway', `.env.railway.${branch}`].filter(p => existsSync(path.join(root, p))).map(p => ({ file: p, values: parseEnv(readFileSync(path.join(root, p), 'utf8')) }))
   sources.push({ file: 'process', values: process.env })
   for (const source of sources) {
     for (const [key, value] of Object.entries(source.values)) if (value && (ai.test(key) || (branch === 'stand' && mqtt.test(key)))) values[key] = value
+    const openrouterKey = source.values.OPENROUTER_API_KEY ?? source.values.API_KEY
+    if (openrouterKey) values.OPENROUTER_API_KEY = openrouterKey
     const accountId = source.values.CLOUDFLARE_ACCOUNT_ID ?? source.values.CLOUDFLARE_APP_ID
     if (accountId) values.CLOUDFLARE_ACCOUNT_ID = accountId
   }
