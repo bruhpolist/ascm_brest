@@ -654,6 +654,7 @@ export function ConstructorPage() {
   const nextElementId = useRef(getNextNumericId(initialDocument?.elements ?? initialElements))
   const nextLineId = useRef(getNextNumericId(initialDocument?.lines ?? initialLines))
   const importInputRef = useRef<HTMLInputElement | null>(null)
+  const expandedRootRef = useRef<HTMLDivElement | null>(null)
 
   const selectObject = (selection: Selected) => {
     setSelected(selection)
@@ -1013,17 +1014,26 @@ export function ConstructorPage() {
     }
 
     const previousOverflow = document.body.style.overflow
+    const appRoot = document.getElementById('root')
+    const previousInert = appRoot?.inert ?? false
+    if (appRoot) appRoot.inert = true
     document.body.style.overflow = 'hidden'
+    expandedRootRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
 
     return () => {
       document.body.style.overflow = previousOverflow
+      if (appRoot) appRoot.inert = previousInert
+      window.setTimeout(() => document.querySelector<HTMLButtonElement>('.constructor-page:not(.constructor-page--expanded) button[aria-label="Развернуть редактор на весь экран"]')?.focus(), 0)
     }
   }, [isExpanded])
 
   const resetCanvas = () => {
     const source = activeSchemeId.startsWith('custom-') ? null : getDefaultScheme(substationNumber)
     const current = currentDocument()
-    localStorage.setItem(`${stationSchemeKey(substationNumber)}:previous`, JSON.stringify(current))
+    try {
+      const previousKey = activeSchemeId.startsWith('custom-') ? `ascm:constructor:scheme:${activeSchemeId}:previous` : `${stationSchemeKey(substationNumber)}:previous`
+      localStorage.setItem(previousKey, JSON.stringify(current))
+    } catch { setSchemeMessage('Не удалось сохранить предыдущую версию. Экспортируйте схему перед заменой.'); return }
     setPreviousDocument(current)
     if (source) applySchemeDocument(source, 'Загружена схема из макета. Предыдущая версия сохранена локально.')
     else applySchemeDocument({ ...current, elements: [], lines: [], sections: [] }, 'Холст очищен. Можно восстановить предыдущую версию.')
@@ -1726,7 +1736,7 @@ export function ConstructorPage() {
 
   if (isExpanded) {
     return createPortal(
-      <div className={`constructor-fullscreen-root ${isFullscreenClosing ? 'constructor-fullscreen-root--closing' : ''}`}>
+      <div ref={expandedRootRef} role="dialog" aria-modal="true" aria-label="Полноэкранный конструктор схем" tabIndex={-1} className={`constructor-fullscreen-root ${isFullscreenClosing ? 'constructor-fullscreen-root--closing' : ''}`}>
         <PageContainer className={pageClassName}>{constructorContent}</PageContainer>
       </div>,
       document.body,

@@ -87,9 +87,11 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Развернуть редактор на весь экран',exact=True).click();page.wait_for_timeout(200)
   no_overlap()
   assert page.locator('.constructor-fullscreen-root').is_visible()
+  assert page.locator('#root').evaluate('(element)=>element.inert')
   page.screenshot(path=f'/tmp/constructor-full-{width}.png',full_page=True)
   page.get_by_role('button',name='Выйти из полноэкранного режима',exact=True).click();page.wait_for_timeout(230)
   assert not page.locator('.constructor-fullscreen-root').count()
+  assert not page.locator('#root').evaluate('(element)=>element.inert')
  print('Creation, copy, duplicate validation, reload, independent built-ins: OK')
  print('Panel overlap checks: desktop/tablet/mobile, normal/fullscreen: OK')
  print('Browser exceptions:',errors);assert not errors,errors
