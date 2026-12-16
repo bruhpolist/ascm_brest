@@ -1441,11 +1441,20 @@ export function ConstructorPage() {
         <header className="constructor-document-bar">
           <div className="constructor-document-picker">
             {isExpanded && <button className="constructor-icon-button" type="button" onClick={closeFullscreen} aria-label="Выйти из полноэкранного режима" title="Выйти из полного экрана"><ArrowLeft size={18} aria-hidden="true" /></button>}
-            <label htmlFor="constructor-document">Схема</label>
-            <select id="constructor-document" value={activeSchemeId} onChange={event => selectScheme(event.target.value)}>
-              <optgroup label="Схемы подстанций">{Array.from({ length: 8 }, (_, index) => <option key={index} value={`tp-${index + 1}`}>Тяговая подстанция №{index + 1}</option>)}</optgroup>
-              {library.length > 0 && <optgroup label="Мои схемы">{library.map(document => <option key={document.schemeId} value={document.schemeId}>{document.name}</option>)}</optgroup>}
-            </select>
+            <span className="constructor-document-label">Схема</span>
+            <CustomSelect
+              className="constructor-document-select"
+              label="Схема"
+              ariaLabel="Схема"
+              hideLabel
+              name="constructor-document"
+              value={activeSchemeId}
+              onChange={selectScheme}
+              options={[
+                ...Array.from({ length: 8 }, (_, index) => ({ label: `Тяговая подстанция №${index + 1}`, value: `tp-${index + 1}`, group: 'Схемы подстанций' })),
+                ...library.map(document => ({ label: document.name, value: document.schemeId!, group: 'Мои схемы' })),
+              ]}
+            />
           </div>
           <div className="constructor-file-actions">
             <button type="button" className="constructor-action constructor-action--primary" aria-expanded={isCreating} onClick={() => { setIsCreating(current => !current); setNewSchemeStation(substationNumber); if (!isCreating) setNewSchemeBasis('empty'); setCreationError('') }}><Plus size={17} aria-hidden="true" />Новая схема</button>
@@ -1458,8 +1467,8 @@ export function ConstructorPage() {
         </header>
         {isCreating && <form className="constructor-create-form" onSubmit={event => { event.preventDefault(); createNewScheme() }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setIsCreating(false) } }}>
           <label className="constructor-create-name" htmlFor="new-scheme-name">Название новой схемы<input id="new-scheme-name" ref={newNameRef} value={newSchemeName} maxLength={80} aria-invalid={Boolean(creationError)} aria-describedby="new-scheme-help" placeholder="Например, резервный ввод ТП №3" onChange={event => { setNewSchemeName(event.target.value); setCreationError('') }} /></label>
-          <label htmlFor="new-scheme-station">Подстанция<select id="new-scheme-station" value={newSchemeStation} onChange={event => setNewSchemeStation(Number(event.target.value))}>{Array.from({ length: 8 }, (_, index) => <option key={index} value={index + 1}>ТП №{index + 1}</option>)}</select></label>
-          <label htmlFor="new-scheme-basis">Начать с<select id="new-scheme-basis" aria-label="Начать с" value={newSchemeBasis} onChange={event => setNewSchemeBasis(event.target.value)}><option value="empty">Пустого холста</option><option value="copy">Копии текущей схемы</option></select></label>
+          <CustomSelect label="Подстанция" ariaLabel="Подстанция новой схемы" name="new-scheme-station" value={String(newSchemeStation)} onChange={value => setNewSchemeStation(Number(value))} options={Array.from({ length: 8 }, (_, index) => ({ label: `ТП №${index + 1}`, value: String(index + 1) }))} />
+          <CustomSelect label="Начать с" ariaLabel="Начать с" name="new-scheme-basis" value={newSchemeBasis} onChange={setNewSchemeBasis} options={[{ label: 'Пустого холста', value: 'empty' }, { label: 'Копии текущей схемы', value: 'copy' }]} />
           <div className="constructor-create-actions"><button className="constructor-action constructor-action--primary" type="submit">Создать схему</button><button className="constructor-icon-button" type="button" aria-label="Отменить создание схемы" title="Отменить" onClick={() => setIsCreating(false)}><X size={18} aria-hidden="true" /></button></div>
           <p id="new-scheme-help" className={creationError ? 'constructor-form-error' : ''} role={creationError ? 'alert' : undefined}>{creationError || 'Текущая работа сохранится. Новая схема появится в списке «Мои схемы».'}</p>
         </form>}

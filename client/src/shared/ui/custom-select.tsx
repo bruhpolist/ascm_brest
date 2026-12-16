@@ -1,10 +1,11 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { FloatingMenu } from './floating-menu'
 import { ChevronDown } from 'lucide-react'
 
 export type CustomSelectOption<TValue extends string = string> = {
   label: string
   value: TValue
+  group?: string
 }
 
 type CustomSelectProps<TValue extends string = string> = {
@@ -68,11 +69,13 @@ export function CustomSelect<TValue extends string = string>({
 
       {isOpen ? (
         <FloatingMenu open={isOpen} anchorRef={rootRef} onClose={() => setOpen(false)} className="custom-select__menu" role="listbox" label={label}>
-          {options.map((option) => (
+          {options.map((option, index) => (
+            <Fragment key={option.value}>
+              {option.group && option.group !== options[index - 1]?.group ? <div className="custom-select__group" role="presentation">{option.group}</div> : null}
             <button
               aria-selected={option.value === selectedValue}
+              data-value={option.value}
               className={option.value === selectedValue ? 'custom-select__option custom-select__option--active' : 'custom-select__option'}
-              key={option.value}
               onClick={() => selectOption(option.value)}
               onPointerDown={(event) => handleOptionPointerDown(event, option.value)}
               role="option"
@@ -80,6 +83,7 @@ export function CustomSelect<TValue extends string = string>({
             >
               {option.label}
             </button>
+            </Fragment>
           ))}
         </FloatingMenu>
       ) : null}
